@@ -1,0 +1,358 @@
+# vm
+
+Scope: a virtual machine kept running by a driver, updated in place when its spec changes, with its state, pid and ports published. The only driver is `smolvm`, which runs an OCI image as a hardware-virtualized microVM with the smolvm CLI. Everything above the machine (hooks, the runy binary, ssh, the daemon link, proxy names, in-place updates) belongs to the kind and does not depend on the driver.
+
+Status: Unreleased (nightly). The kind was called `smolvm` before. There is no alias: `kind: smolvm` is an unknown kind, and ids are `vm/<name>`.
+
+Documentation: [vm](https://runy.dev/kinds/vm/). Related: [template.md](template.md), [machines.md](../machines.md), [secrets.md](../secrets.md#secrets-in-machines), [names.md](../names.md).
+
+## Spec
+
+`driver` is required. Without it the resource is `Error` ("`driver` is required (known drivers: smolvm)"). A name the daemon does not know is "unknown driver `x` (known drivers: smolvm)". One of `image`, `smolvm.smolfile`, `from`, `template` or `branch` must be given. Unknown keys are rejected.
+
+| field | default | meaning |
+|---|---|---|
+| `driver` | required | the machine backend, `smolvm` |
+| `image` | required unless `smolvm.smolfile` or `from` gives one | the OCI image |
+| `from` | none | a pack to create the machine from instead of an image, see [From a pack](#a-machine-from-a-pack). Exclusive with `image`, `cmd` and `smolvm.smolfile` |
+| `template` | none | a template to create the machine from, see [Instances of a template](#instances-of-a-template) |
+| `branch` | none | a running vm to branch the machine from, see [Branches](#branches). Exclusive with `image`, `from`, `template`, `cmd` and `smolvm.smolfile` |
+| `branchable` | `false` | start the machine as a branch source |
+| `pack` | none | where the `pack` signal writes a pack of this machine |
+| `cmd` | the image's `ENTRYPOINT`/`CMD` | the workload command, a list |
+| `machine` | `<namespace>-<name>`, `<name>` at the top level | the machine's name in the driver |
+| `cpus` | smolvm's | CPU count |
+| `memory` | smolvm's | memory in MiB |
+| `net` | smolvm's | network on or off |
+| `egress` | none | `{ allow, deny, block_private }`, see [Egress](#egress). Turns `net` on |
+| `ports` | `[]` | `HOST:GUEST[/udp]` entries, passed as written |
+| `volumes` | `[]` | `HOST:GUEST[:ro]` entries. A host path is resolved against the workspace root |
+| `env` | `{}` | a mapping of scalars like a process's |
+| `workdir` | smolvm's | working directory |
+| `user` | smolvm's | the user |
+| `runy` | `true` | copy a Linux build of the runy binary into the machine |
+| `hooks.create` | `[]` | shell commands run inside the machine once it first runs |
+| `hooks.start` | `[]` | shell commands run inside the machine after every start |
+| `hooks.remove` | `[]` | shell commands run inside the machine before it is deleted |
+| `ssh` | off | `true` or `{ user, keys }`: authorize keys and start sshd |
+| `daemon` | `false` | link to the runy daemon inside the machine. Needs `runy: true` |
+| `routes` | all with `daemon: true`, none without | the guest's `port` resources the proxy routes. An explicit selection needs `daemon: true` |
+| `workspaces` | `[workdir]` | remote paths registered as workspaces on that daemon |
+| `metrics` | `true`, every 60 s | `true`, `false`, or `{ interval }` in seconds (5 to 3600) |
+| `journal.max_lines` | `5000` | lines the resource's journal keeps, metrics samples included |
+| `storage` | smolvm's | disk size in GiB |
+| `stop_timeout` | smolvm's | seconds |
+| `persistent` | `false` | keep the machine when the resource is removed, and report an `Error` instead of recreating it |
+| `secrets` | none | the secrets the machine may use and how, see [Secrets](#secrets) |
+| `tasks` | none | the host's tasks the machine may ask the hub to run: a list of `{ task: ${ task.<name> } }`. Needs `daemon: true`. A change touches neither the machine nor its link |
+| `smolvm` | none | options only the smolvm driver understands |
+
+The `smolvm` block takes `smolfile` (a Smolfile in TOML, relative to the workspace, overridden by spec fields) and `overlay` (GiB). The flat keys `smolfile` and `overlay` are unknown keys. A block for a driver other than the selected one is an error. A common key the driver cannot honour is an `Error` naming the driver ("driver `x` does not support ..."). The environment variable `RUNY_SMOLVM` names the smolvm binary to run instead of `smolvm` from the `PATH`.
+
+### Ownership
+
+The machine is created with the labels `runy.workspace`, `runy.resource` and `runy.spec` (a hash of the keys the driver cannot change on an existing machine: for smolvm `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout` and `machine`). A machine of that name that has no `runy.resource` label, or another resource's, is never touched. The resource is `Error` with "machine `x` exists and runy does not own it". The same holds for a machine another workspace's resource of the same id owns. Changing `machine` stops and, unless `persistent`, deletes the old machine before the new one is set up. A machine deleted by hand reads as `stopped` with `reason: "the machine is gone"` until the next apply or `restart`.
+
+## Status
+
+```json
+{
+  "driver": "smolvm", "machine": "acme-sandbox", "state": "running", "pid": 11874, "image": "alpine",
+  "cpus": 2, "memory": 2048,
+  "ports": [{ "host": 8080, "guest": 8080, "proto": "tcp", "name": null, "domain": "8080.acme-sandbox.localhost", "url": "http://8080.acme-sandbox.localhost" }],
+  "ssh": null, "restarts": 0, "reason": null, "ready": true,
+  "runy": { "version": "0.7.0", "sha256": "9b1f4c0e..." }, "daemon": null,
+  "metrics": { "time": 1794441600000, "cpu_percent": 4.87, "cpus": 8,
+    "memory": { "used": 4294967296, "total": 16750000000, "available": 11811160064 },
+    "disk": { "used": 13207470080, "total": 64424509440 } },
+  "egress": null
+}
+```
+
+| field | meaning |
+|---|---|
+| `driver`, `machine`, `image`, `cpus`, `memory` | as configured or reported by the driver |
+| `state` | the driver's (`created`, `running`, `stopped`), `starting` between create and the first `running` seen, `updating` while an in-place update runs, `packing` while a pack is written, `failed` when the resource is `Error` |
+| `pid`, `restarts`, `reason` | the driver's pid, restart count and state reason |
+| `ready` | `true` once the runy binary is in place and the create and start hooks have passed (at once when there are none) |
+| `ports` | parsed from the spec's entries. The protocol is `tcp` unless the entry says `/udp`. A bare `PORT` is the same on both sides. `name`, `domain` and `url` are the entry's [proxy name](../names.md#machine-mappings): `name` is `null` for a mapping named by its guest port, `domain` and `url` are `null` for udp |
+| `runy` | `{ version, sha256 }` of the binary copied in, `null` with `runy: false` |
+| `ssh` | `{ domain, port, user, command }` with `ssh`, `null` without |
+| `daemon` | `{ state, version, reason }` with `daemon`, `null` without. `state` is `connecting`, `connected`, `disconnected` or `incompatible` |
+| `routes` | `[{ domain, protocol, resource, url }]`, the names the proxy routes into the machine |
+| `metrics` | the latest sample, `null` before the first and while stopped. `time` is unix milliseconds, sizes are bytes, a part the driver could not read is left out |
+| `pack` | `{ path, size, created }` of the last pack this daemon wrote, `null` until then |
+| `template` | `{ id, build, stamp }` for an instance of a template, else `null` |
+| `branchable` | `true` while the machine runs as a branch source, as runy started it |
+| `branch` | `{ of, at }` for a branch: the source vm and when, else `null` |
+| `egress` | `{ refused, recent }` with an egress policy, else `null` |
+
+`${ vm.<name> }` reads `status.ready`.
+
+The daemon polls the machine every 5 seconds and publishes again when `state`, `pid`, `reason` or `branchable` changed. A machine found `stopped` on its own, because the workload exited or someone stopped it by hand, is published as `stopped` and not restarted. The `restart` signal or a new apply starts it. The workload's output is streamed to the resource's journal from each start on: a restart does not replay the lines of the previous run.
+
+## Ensure
+
+The machine is brought up in the background, never inside `apply`.
+
+| the machine | what runy does |
+|---|---|
+| does not exist | create, then start |
+| is ours, spec unchanged | start, unless it is running |
+| is ours, spec changed in place | the driver's resize or update, then start. The machine is not recreated |
+| is ours, its identity changed, not `persistent` | stop it, delete it, create and start again. The journal says "spec changed: recreating machine x" |
+| is ours, its identity changed, `persistent` | the resource is `Error` |
+
+A failing driver command makes the resource `Error` with the command and the driver's message. Without smolvm on the `PATH` the resource is `Error`, with install instructions.
+
+## In-place updates
+
+A changed spec does not recreate the machine unless its identity changed. The kind fixes the prepare keys and treats `driver` as an identity key. The driver classes every other key. For smolvm:
+
+| class | keys | on a change |
+|---|---|---|
+| identity | `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout`, `machine`, `egress.deny`, `egress.block_private` | the machine is recreated, or the resource is `Error` with `persistent: true` |
+| live | `cpus`, `memory`, `storage`, `smolvm.overlay` | when the value only grows, a resize on the running machine, no reboot |
+| stopped | `ports`, `volumes`, `env`, `workdir`, `net`, `egress.allow`, `branchable`, and `cpus` or `memory` when they shrink | stop, one update, start. The guest reboots once, the disk and the work of the create hooks survive, and the create hooks do not run again |
+| prepare | `persistent`, `hooks`, `runy`, `ssh`, `daemon`, `routes`, `workspaces`, `metrics`, `journal`, `pack`, `secrets`, `tasks` | the machine is not touched, except by a `credential` entry of `secrets`: another binding recreates the machine, and a new value of its secret restarts it |
+| create | `from`, `template`, `branch` | used when the machine is created, never again. A change moves only the record |
+
+- The journal lists the change ("updating the machine in place: ports +3031:3030 -3030:3030, env +FOO", "resizing the machine: cpus 4 -> 8") and `state` is `updating` meanwhile.
+- Ports are compared by mapping (`3000` and `3000:3000` are one), volumes and the allow list as sets, env by key. A reorder is no change.
+- A failed resize or update makes the resource `Error` with the driver's message and leaves the machine as that step left it (stopped after a failed update). The next apply or `restart` retries. runy never recreates the machine instead.
+- A disk never shrinks. Lowering `storage` or `smolvm.overlay` is an `Error` and nothing runs: `storage cannot shrink (60 -> 40 GiB); smolvm disks only grow`.
+- Three changes cannot be made with the driver's update and count as identity changes: removing `workdir`, removing a volume that is a bare guest path, and removing a port while the same host and guest pair stays mapped for the other protocol.
+- A `cpus`, `memory`, `storage` or `smolvm.overlay` removed from the spec keeps the machine's value, with a note in the journal.
+
+The daemon records what it last applied to each machine, because the driver cannot report labels, ports and mounts. For an existing machine it decides in this order: a record that describes the machine (same name, `runy.spec` label and creation time) compares its identity with the spec's and diffs its settings against the spec. Without one, a label equal to the hash of the whole current spec (a machine made by an earlier runy) is adopted and nothing runs. A label equal to the identity hash is adopted with a journal warning that the settings could not be verified. Any other label is an identity change. The record is removed when the machine is deleted.
+
+## persistent
+
+With `persistent: false` (the default) the machine is deleted, disks included, when the resource's document is removed or when its identity changes. With `persistent: true` a removed resource leaves the machine stopped with its disks, and a changed identity is an `Error` that tells the user to delete the machine by hand to have it recreated.
+
+## Stop keeps the machine
+
+Only removing the document destroys the machine. `runy stop vm/sandbox`, disabling its namespace, stopping its parent, or an `autorun: false` resource that nothing references any more make the resource idle: the machine is stopped and kept with its disks and its record, without running the remove hooks.
+
+- Starting the resource again finds that machine and starts it. With an unchanged spec nothing is created and the create hooks do not run again, though the start hooks do. With a changed spec the stopped machine is updated in place.
+- If the document is removed while the resource is idle, the daemon deletes the stopped machine (unless `persistent`) from what it recorded.
+- Stopping the daemon or a workspace stops the machine the same way, whatever `persistent` says, and the next start finds it. An in-place daemon upgrade does not stop it. A daemon that restarts while the resource is idle leaves the machine stopped.
+
+## Hooks
+
+Hooks are lists of shell strings. Each runs inside the machine with `sh -c`, one after the other, through the driver, and its output goes to the resource's journal. The spec's `workdir`, `user` and `env` apply. These variables are set for every hook, after the spec's `env`:
+
+| variable | value |
+|---|---|
+| `RUNY_MACHINE` | the driver's machine name |
+| `RUNY_RESOURCE` | the resource's id, `namespace/kind/name` |
+| `RUNY_WORKSPACE` | the workspace's alias, not a path |
+
+### Create hooks
+
+They run after the runy binary was copied in, when the machine was newly created or the record of a finished run inside it is missing or stale. That record is `/var/lib/runy/hooks` in the machine, a hash of the hooks written once the create hooks pass. Editing the hooks makes it stale, so they run again in place on the next apply. A machine that finished them and is started again skips them. One whose hooks failed gets them again, after a daemon restart too. The `setup` signal always runs them again.
+
+A failing create hook stops the sequence. The machine keeps running, `ready` is `false` and the resource is `Error` with "create hook N failed: ...". `state` is left alone. The journal numbers hooks from 1. The `setup` signal retries.
+
+### Start hooks
+
+`hooks.start` has the same shape and environment but runs every time the machine starts, for work that has to be current each time. They run:
+
+- after every start runy makes (a new machine, a started or restarted one, the start that ends an in-place update), once the runy binary is in place and the create hooks have passed. While the create hooks are pending or failing, the start hooks wait;
+- on the `sync` signal, on a running machine, without a restart and without the create hooks;
+- after `setup`, once the create hooks have run;
+- when the list changes while the machine runs, and while an earlier run has not passed;
+- on a cold start that finds the machine running, when the list differs from the one that last passed. A machine with no stored hash is taken as passed.
+
+They run before sshd and before the link to the daemon inside is opened. They SHOULD be idempotent. They do not run for a machine runy only adopts across a daemon upgrade, or finds already running after a daemon restart with an unchanged list. The journal numbers them from 1 and tags their output lines with `{ "hook": "start", "index": N }`. A failing start hook stops the sequence, leaves the machine running, sets `ready` to `false` and makes the resource `Error` with "start hook N failed: ...". `sync` runs them again. Adding or editing `hooks.start` never recreates or reboots the machine and does not make the create hooks run again.
+
+### Remove hooks
+
+They run before the machine is deleted, only for a machine that is not `persistent` and is running when the resource is removed. A `persistent` machine is only stopped. Renaming `machine` removes the old machine with the old spec's remove hooks. A failure is journaled and the removal goes on. Each hook is cut off after 60 seconds.
+
+## runy inside the machine
+
+With `runy: true`, the default, runy copies a Linux build of itself for the machine's architecture (the host's, `aarch64` or `x86_64`) to `/usr/local/bin/runy` after every start it makes, before the hooks. The binary comes from the first of these that has it:
+
+1. the folder named by `RUNY_GUEST_BINARIES`, holding `runy-linux-<arch>` and optionally its `.sha256`. When it is set but lacks the file, the resource is `Error` with `RUNY_GUEST_BINARIES (<dir>) has no runy-linux-<arch>`, and nothing else is tried;
+2. for a released runy, the release of the daemon's own version, downloaded from `https://runy.dev/cli/<version>/runy-linux-<arch>`, checked against its `.sha256` and cached in the daemon's cache folder, so it is fetched once per version. `RUNY_RELEASES_URL` replaces the base URL.
+
+A development build never downloads a release, since it carries the version of the last release without being it. Without a guest binary it is `Error`.
+
+- Before a new binary replaces the installed one, runy runs it in the machine. A binary that does not run is removed, the installed one and the link stay, and the resource is `Error` with `the new runy binary does not run in machine <m>: <its output>`. A `sync` looks for the binary again and retries.
+- When the release is not there, the resource is `Error`: `no runy <version> release for linux/<arch> at runy.dev; set RUNY_GUEST_BINARIES to a folder with runy-linux-<arch>, or `runy: false``. A checksum mismatch is an `Error` too: `<path or url> has sha256 <actual>, but its .sha256 says <expected>`. runy never falls back to a release of another version.
+- `runy: false` copies nothing.
+- The binary in the machine follows the hub. When the machine is running and its copy is not the one the hub resolves, runy copies the new one without stopping the machine and without the create hooks. That happens when a hub is upgraded while the vm keeps running, when a daemon cold start finds the machine running, and on the `sync` and `setup` signals. The journal says `runy in the machine: <old sha> -> <new sha>; relinking`, and with `daemon: true` the link is closed and opened again, so the new bridge upgrades the daemon inside in place and the processes it runs keep running. A failed copy makes the resource `Error` and keeps the old link.
+
+## Ports
+
+A [port](port.md) resource can pick the host side of a mapping: `ports: ["${ port.web }:80"]`. Another resource reads the mapping back as `${ vm.sandbox.status.ports[0].host }`. When the ports belong to the machine, they are declared as children and read as `child.port.<name>`. They are wanted with the machine and go idle with it. The names the proxy gives mappings are in [names.md](../names.md#machine-mappings).
+
+## ssh
+
+`ssh: true` or `ssh: { user, keys }` makes the machine reachable over ssh. It needs a mapping to guest port 22 or `daemon: true`, or the resource is `Error`: ``ssh: map a host port to guest 22, e.g. `${ port.ssh }:22`, or set `daemon: true` to reach it through the link``.
+
+| field | default | meaning |
+|---|---|---|
+| `user` | the spec's `user` when it is a name, else `root` | the guest login |
+| `keys` | every `~/.ssh/*.pub` of the daemon's user | public keys: a key string, or a path relative to the workspace (`~` is expanded) |
+
+- Without `keys` and without a `.pub` file the resource is `Error`: `ssh: no public keys in ~/.ssh (*.pub); set ssh.keys`.
+- After every start runy writes the keys to `authorized_keys` in the user's home (`.ssh` created with mode 700, the file mode 600). After the create and start hooks pass, on every boot and on `setup`, it checks for `/usr/sbin/sshd`, runs `ssh-keygen -A` for missing host keys and starts `sshd` detached unless it already runs.
+- sshd is not installed by runy. Without it the resource is `Error` and `ready` is `false`: `ssh: /usr/sbin/sshd is not in the machine; install openssh-server in hooks.create`.
+- `ready` is `true` only once sshd was started as well.
+- The machine has one ssh name, `ssh.<machine>.localhost`, served by the mapping to guest 22 when there is one, else, with `daemon: true`, by the link (and `status.ssh.port` is `null`). `status.ssh.command` is for instance `ssh root@ssh.acme-sandbox.localhost`. See [names.md](../names.md#ssh).
+
+## daemon
+
+`daemon: true` makes the machine a [machine](../machines.md) of the hub. Once it is running and the binary, the create hooks and the start hooks are done, the hub links to the runy daemon inside it through the driver's stdio exec, with no ssh needed. `runy apply -m <machine>` and the other addressed commands then reach it by the machine's name. It needs `runy: true`, or the resource is `Error`.
+
+- `workspaces` lists the paths registered as workspaces on that daemon on every connect. The first is the default. It defaults to `[workdir]`.
+- The machine is prepared in a fixed order: the binary copy, the create hooks, the start hooks, the ssh keys and sshd, then the link.
+- `restart` and `setup` close the link first and open it again after. It closes with the machine when the machine stops.
+- The machine's workspaces show nested in the console, where each resource inside has its own Output. This resource's journal has only its own lines.
+
+## routes
+
+With `daemon: true`, the hub's proxy can serve the `port` resources the daemon inside the machine runs, with no `ports:` mapping and no host port. `routes` selects them: absent or `true` routes all, `false` routes none, and a list of `<namespace>/<port>` globs routes those that match (`*` matches any run of characters, `?` one, `_` is the top level). Without `daemon: true`, an absent `routes` routes nothing, and an explicit `true` or list makes the resource `Error` (`routes needs daemon: true`). Changing it does not touch the machine or the link. Names, limits and checks are in [machines.md](../machines.md#machine-routes).
+
+## Metrics
+
+While the machine runs, runy samples its CPU, memory and disk usage and writes each sample to the resource's own journal, on the daemon that holds the resource. The first sample is taken once the machine is up, then one every `interval` seconds (60 by default). Sampling stops with the machine and resumes when it starts again.
+
+- The smolvm driver reads CPU and memory with the driver's stats command and the root filesystem with `df -B1 -P /` inside the machine. A part that cannot be read is left out. A sample with nothing in it is not written. Three failed samples in a row are one warning in the journal.
+- Each sample is an info line whose message reads `cpu 4.9% · mem 4.0/15.6 GiB · disk 12.3/60.0 GiB` and whose fields hold the numbers (`stream: metrics`, `cpu_percent`, `cpus`, `memory_used`, `memory_total`, `memory_available`, `disk_used`, `disk_total`).
+- Samples share the journal's cap with the other lines. At the default 5000 lines and interval a quiet machine keeps about three days. The API returns the stored samples, at most the last 1440.
+- Changing `metrics` or `journal` does not touch the machine.
+
+## Egress
+
+`egress` limits what the guest may reach on the network. Without it the machine reaches what `net` allows. `egress` turns the network on, so `net` may be left out, and `egress` with `net: false` is an error.
+
+| field | meaning |
+|---|---|
+| `allow` | when present, the machine reaches only what it lists. Each entry is a hostname, a `*.domain` pattern, a CIDR or an IP address |
+| `deny` | CIDRs or IP addresses the machine never reaches, checked before anything is allowed |
+| `block_private` | `true`: private, internal and link-local destinations are refused (the LAN, cloud metadata, CGNAT, the host's loopback), while the public internet stays open |
+
+- A hostname (`github.com`) allows the name and its subdomains. A pattern (`*.npmjs.org`) allows the subdomains of the domain, and `*` is allowed only as a leading `*.`. A CIDR is `address/prefix`, IPv4 or IPv6. A bare address is the one address (`/32` or `/128`). Anything else is a spec error naming the entry: a URL, a port, a wildcard elsewhere, an empty entry. `deny` takes CIDRs and addresses only.
+- `allow: []` allows nothing but the hosts of the machine's credentials.
+- Hostnames are resolved when the machine starts. A name whose addresses change while it runs is reached at the addresses it had then. A restart resolves it again. A name that is not allowed fails to resolve in the guest, and a connection to an address that is not allowed is refused. DNS itself is not restricted: only the answer for a refused name is empty.
+- When `allow` is present, the hosts of every `credential` entry of `secrets` (the secret's `inject.hosts`) are added to it as hostnames, so a credential always reaches its hosts. Without `allow` nothing is added.
+- A changed `allow` is applied to the stopped machine (stop, one update with the whole new list, start). Removing `allow` opens the network again. A changed `deny` or `block_private` recreates the machine, and is an `Error` with `persistent: true`.
+- While the machine runs and has a policy, the daemon reads what the policy refused every 5 seconds. Each new refusal is a warning in the resource's journal with the fields `{ "stream": "egress", "operation", "dest", "count" }`. `operation` is `resolve` for a name and `connect` for an address and port. `status.egress` is `{ refused, recent }`: `refused` counts the refusals read since the machine last started, and `recent` lists the 20 latest distinct ones, newest first, as `{ at, operation, dest, count }`. More than 200 refusals between two reads lose the oldest. Refusals from before a start, or from while the daemon was down, are not journaled.
+- A driver that cannot enforce a policy reports `egress` as an `Error` naming the driver.
+
+A template may set `egress` too: its builder machine gets the policy (without credential hosts) and its instances inherit it. An instance's own `egress` replaces the template's whole key.
+
+## Secrets
+
+A machine gets no secret unless its spec lists it. `secrets` is a list of entries, each naming a secret and how the machine may use it.
+
+```yaml
+secrets:
+  - secret: ${ secret.github }
+    credential: GITHUB_TOKEN
+  - secret: ${ ns.notes.secret.db }
+    resource: true
+  - secret: ${ secret.anthropic }
+    proxy: true
+```
+
+| field | meaning |
+|---|---|
+| `secret` | an expression naming the secret, `${ secret.<name> }` or `${ ns.<namespace>.secret.<name> }`. A plain name is an error |
+| `credential` | a variable the guest gets. The driver puts the value on the guest's HTTPS requests to the secret's `inject.hosts` |
+| `resource` | `true`: resources in the machine may use the secret. The runy daemon inside reads the value from this daemon |
+| `proxy` | `true`: processes in the machine may send requests through this daemon's gateway for the secret |
+
+An entry needs at least one of `credential`, `resource` and `proxy`, and they combine. A secret may appear in one entry only. The vm waits until every secret it names has a value, and an unknown secret is an `Error`. The vm's errors name the entry (`secrets[1] (...)`): an entry with no flag, a secret named by two entries, a `secret` that is not exactly one placeholder, a `credential` that is not a variable name or is also a key of `env` or of another entry, two secrets with the same credential name, and `credential` or `proxy` on a secret that has no `inject`. A driver that cannot substitute credentials reports a `credential` entry as an error.
+
+Only `credential` entries touch the machine: a changed binding recreates it (an `Error` with `persistent: true`), and a rotated value or a changed value format restarts it. A change to `proxy` or `resource` is applied in place. What each flag allows is in [secrets.md](../secrets.md#secrets-in-machines).
+
+## Signals
+
+| signal | effect |
+|---|---|
+| `restart` | stops and starts the machine. It does not recreate it, and the create hooks do not run again (the start hooks do) |
+| `stop` | stops the machine through the driver. The next poll publishes `stopped` |
+| `setup` | runs the create hooks again, then the start hooks. Needs a running machine |
+| `sync` | runs the start hooks on a running machine, without a restart, without the create hooks and without touching the daemon link. It also copies the runy binary if it differs. Needs a running machine |
+| `pack` | writes a pack of the machine, see [From a pack](#a-machine-from-a-pack) |
+
+`setup` and `sync` on a machine that is not running fail with "machine `x` is not running". Like `restart` and `stop`, they wait for a running ensure. Other signals are ignored.
+
+## A machine from a pack
+
+`from` creates the machine from a pack of another machine (smolvm: a `.smolmachine` file) instead of an image. A relative path is resolved against the workspace folder. Only a driver that can pack accepts it. The new machine starts with the packed machine's whole disk: its tools, checkout, build outputs, the runy binary, and the daemon's loaded sources and enabled namespaces. With `daemon: true` it starts the same stacks. It is its own machine, with its own name, hostname, labels, ports, link and routes.
+
+```yaml
+kind: vm
+name: task
+spec:
+  driver: smolvm
+  from: packs/sandbox.smolmachine
+  daemon: true
+```
+
+- `from` is read when the machine is created. Changing it, or writing a new pack to the same path, never recreates or updates a machine that exists. The journal says `from changed to PATH: machine x keeps its disk; delete it to have it created from the new pack`. A file that does not exist is an `Error` (`from: there is no pack at PATH`).
+- The marker `/var/lib/runy/hooks` decides the create hooks: hooks equal to the packed machine's do not run, and different ones all run.
+- The first time the machine starts, runy removes what it must not share with the packed machine: the guest daemon's mesh identity, pid file and logs, and with `ssh: true` sshd's host keys, which are generated again. It writes the machine's name to `/var/lib/runy/machine` in the guest.
+- `pack` names the file the `pack` signal writes. The signal syncs the guest's disks, stops the machine, writes the pack, moves it into place and starts the machine again with its link. A machine that was stopped is packed and left stopped. `state` is `packing` meanwhile and `status.pack` holds the result. A failed pack keeps the previous file, starts the machine again and is an `Error` on the resource. The signal on a vm without `pack` is an error from the signal. Changing `pack` alone does not restart anything.
+- Packing may run 30 minutes and creating from a pack 10. Other driver commands keep 60 seconds.
+
+## Instances of a template
+
+A vm with `template` is created from the current build of a [template](template.md) instead of an image. The value is the template's name, or `<namespace>/<name>` for a template of another namespace.
+
+```yaml
+kind: vm
+name: task-42
+spec:
+  template: sandbox
+  env: { TASK_REF: feature/x }
+  memory: 4096
+```
+
+- An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, `routes`, `metrics`, `journal` and `secrets`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
+- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `egress` and `branchable`. `env` is merged over the template's key by key, `secrets` entry by entry (an instance's entry for a secret replaces the template's), and the others replace. Any other key is ignored with a diagnostic naming it.
+- The instance is `Pending` until the template has a build.
+- A new build never touches an instance that exists: the machine keeps its disk, and only vms created afterwards use the new build. Edits to the template that apply to a running vm, such as `ports` or `hooks.start`, are applied to its instances in place.
+- `runy vm run` applies such a document and `runy vm rm` deletes it, see [cli.md](../cli.md#runy-vm). Instances made this way are applied documents.
+
+## Branches
+
+A branch is a second machine made from a running one, with its memory and disks copied copy-on-write, so the processes that ran in the source keep running in the branch.
+
+The source runs with `branchable: true`, which starts its machine as a branch source. It applies at a start, so changing it stops the machine and starts it again with or without the flag. `status.branchable` is `true` while the machine runs and runy last started it with the flag. A daemon restart or upgrade keeps it. A machine runy finds running without it is stopped and started once with the flag.
+
+A vm with `branch` is made by branching that vm. The value is the source's name, or `<namespace>/<name>` for a vm of another namespace.
+
+```yaml
+kind: vm
+name: try-fix
+spec:
+  branch: sandbox
+  env: { FEATURE: fix }
+```
+
+- It is exclusive with `image`, `from`, `template`, `cmd` and `smolvm.smolfile`. A source without `branchable: true` is an `Error` ("vm `ns/sandbox` is not a branch source: set `branchable: true` on it").
+- The branch takes the source's spec the way an instance takes its template's, without `image`, `cmd`, `user`, `stop_timeout`, `machine`, `persistent`, `pack`, `branchable` and `hooks.create`, and sets the keys an instance sets. Its own `branchable: true` makes it a branch source in turn. The source's children are cloned under the branch.
+- The branch is `Pending` ("waiting for vm/sandbox to run as a branch source") until the source runs as a branch source. Its create hooks do not run. Its start hooks do. `cpus`, `memory`, `storage` or `smolvm.overlay` larger than the source's are applied after the branch. Any other setting that differs from the source's machine (a smaller size, `volumes`, `net`, `egress`) is an `Error` on the branch before anything runs, naming the key.
+- The source's guest daemon keeps running in the branch. Before the runy binary, the hooks and the daemon link, runy removes the guest daemon's mesh identity and the copied hub socket and writes the branch's machine name. The guest daemon's processes, workspaces and logs stay. When the branch's `secrets` differ from the source's, runy also stops the guest daemon, which asks the hub anew, so its processes start again.
+- A branch's identity does not include its source: a later change to the source never branches it again. A branch is branched again when its own identity changes or its machine is gone, from the source as it is at that moment, and what the old branch had is lost.
+- A source cannot be deleted while branches of it exist. When the source's document is removed and branch documents remain, the source's resource stays, running, with the `Error` "vm/try-fix was branched from it: remove them first", and is removed once the branches are gone. `runy stop` of a source with running branches leaves it running.
+
+Limits:
+
+- A mapping with a literal host port collides with the source's own. Give the source's ports `port` children, which a branch clones.
+- A smaller size, other volumes, another `net` or `egress` cannot be given to a new branch.
+- A persistent branch keeps its machine when its document is removed, and the source's machine then cannot be deleted either. Both are removed by hand.
+- Memory and disks are shared with the source until either side writes.
+- A source kept for its branches after its document was removed is kept by the running daemon only. After a daemon restart its machine stays, stopped, and is removed by hand.
+
+## Open questions
+
+- Unspecified: whether any driver other than `smolvm` is planned, and the contract a driver has to meet.
+- Unspecified: the exact limits and defaults that are "smolvm's" (cpus, memory, storage, stop timeout), since they depend on the smolvm version.
+- Unspecified: the behaviour when two resources in different workspaces name the same `machine`, beyond the ownership rule above.

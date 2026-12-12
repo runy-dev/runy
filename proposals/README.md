@@ -1,0 +1,61 @@
+# Proposals
+
+A proposal describes a change to runy's behaviour, or a new feature, as users will see it. Proposals are written here, discussed on pull requests, and implemented in runy's closed source. This page describes the process. For the general rules of contributing, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## When a proposal is needed
+
+| change | needs a proposal |
+|---|---|
+| a correction to the specs, or a spec statement the documentation supports | no, open a pull request |
+| a new command, flag, resource kind, key, name, file format or state | yes |
+| a change to existing behaviour, including removing or renaming something | yes |
+| an implementation detail users cannot observe | no, and it does not belong here |
+
+## Numbering and files
+
+A proposal is one Markdown file, `proposals/NNNN-short-name.md`. `NNNN` is a four-digit number, the next free one when the pull request is opened. `short-name` is lowercase words joined by hyphens. [0000-template.md](0000-template.md) is the template and is not a proposal. Numbers are not reused. A number taken by a withdrawn or declined proposal stays taken.
+
+## The template
+
+A proposal has these sections, in this order:
+
+| section | content |
+|---|---|
+| Summary | one paragraph a reader can take in within a minute |
+| Motivation | what cannot be done today or is awkward, and for whom |
+| Behaviour | what users see: commands, files, keys, states, names and errors, with examples. Write it so a spec could be derived from it |
+| Compatibility | what happens to existing resource files, commands and users. Say what breaks and how a user migrates |
+| Alternatives | other designs considered and why they were set aside |
+| Open questions | what is undecided |
+| Status | one of the statuses below, with the date it last changed |
+
+A proposal MUST NOT depend on knowledge of runy's source and MUST NOT quote it. Names in examples are neutral (`web`, `api`, `sandbox`, `laptop`, `desk`, `example.com`).
+
+## Statuses
+
+| status | meaning |
+|---|---|
+| Draft | the author is still writing. Not yet ready for review |
+| Discussion | open for review on its pull request or issue |
+| Accepted | the maintainers agree on the behaviour. It is not built yet |
+| Implemented in `<version>` | released. `<version>` is the stable release that contains it. A proposal in the nightly channel only is marked `Accepted` with a note that it is in the nightly channel |
+| Declined | the maintainers will not build it. The reason is recorded in the proposal |
+| Withdrawn | the author withdrew it |
+
+The Status section carries the current status and the date of the last change. Moving a proposal between statuses is a pull request that edits that section.
+
+## From proposal to spec
+
+When a proposal is Accepted, the behaviour it describes is added to the specs under [`spec/`](../spec/README.md) with the status marker `Proposed`. When it is released, the marker becomes `Released in <version>` and the proposal's status becomes `Implemented in <version>`. The proposal stays in the repository as the record of why the behaviour is what it is. A later change to the same behaviour is a new proposal.
+
+A proposal that is Declined or Withdrawn does not change the specs.
+
+## Review
+
+Review is by the maintainers of runy and anyone who comments. It is best effort and no response time is promised. A maintainer may ask for a proposal to be narrowed or split. The decision to accept or decline rests with the maintainers.
+
+## Index
+
+| number | title | status |
+|---|---|---|
+| [0001](0001-workspace-documents.md) | Workspace documents and a board | Draft |

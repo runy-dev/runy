@@ -1,0 +1,239 @@
+# Resources, namespaces, sources and workspaces
+
+Scope: the unit runy manages (a resource, written as a YAML document), how documents are grouped (namespaces), where they come from (sources, applied documents), the folder that holds them (a workspace), how the daemon turns them into running things (conditions, reconciling), and how they are enabled, stopped and signalled. Per-kind keys are in the specs under [kinds/](kinds/). Expressions are in [expressions.md](expressions.md).
+
+Status: Released in 0.7.0, except where a statement is marked (Unreleased). Namespaces as names (including the top level), sources, idle resources, children and applied documents are all (Unreleased). In 0.7.0 a namespace is a `.runy/` folder inside the workspace.
+
+Documentation: [Resources](https://runy.dev/concepts/resources/), [Workspaces and namespaces](https://runy.dev/concepts/workspaces/).
+
+## Documents
+
+A resource file is YAML. One file holds any number of documents separated by `---`. Each document is a resource.
+
+| field | type | meaning |
+|---|---|---|
+| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm`, `template`, `agent`, `watcher`, `secret`, `task`. Required |
+| `name` | string | unique per kind within a namespace. Required |
+| `namespace` | string | optional. The document's namespace. Without it the default namespace of its source applies, else the top level |
+| `spec` | mapping | the kind's input. Any string in it may hold an [expression](expressions.md) |
+| `needs` | list of expressions | optional. The resource is not applied until each evaluates to a truthy value |
+| `autorun` | boolean | optional, default `true`. Valid on every kind. Any other type is a diagnostic. (Unreleased) |
+| `children` | list | optional. Documents this resource owns, see [Children](#children). (Unreleased) |
+
+`status` is never written in a document. The kind publishes it at runtime, and other resources read it through expressions.
+
+The `kind: smolvm` of earlier releases is gone: it is an unknown kind. The kind is `vm` with `driver: smolvm`.
+
+### Ids
+
+A resource id is `<namespace>/<kind>/<name>`. Kinds may share a name: `port/web` and `process/web` are two resources. Two namespaces may each hold a `process/web`. Wherever an id is typed, a top-level resource's id can be written `<kind>/<name>`. The full form of a top-level id is `_/<kind>/<name>`. (Unreleased)
+
+### Diagnostics
+
+The following are diagnostics, not fatal errors: a duplicate id, an unknown kind, a YAML parse error, an unknown key in a `spec`, a value of the wrong type in a `spec`. A diagnostic is shown per workspace by `runy ns` and in the console's workspace journal, and the file's other documents still load. A key of a document other than the ones in the table above (such as `specs:`) is ignored with a warning. `runy check` reports all of them without a daemon, see [cli.md](cli.md#runy-check).
+
+## Conditions
+
+Before a resource is applied, every expression in its `spec` and `needs` is evaluated. The result is the resource's condition.
+
+| condition | meaning |
+|---|---|
+| `Resolved` | every expression evaluated. The rendered spec is what the kind runs |
+| `Pending` | an expression read a status that is not published yet, or a `needs` entry is falsy. `waiting_on` lists what it waits for. The resource is not applied |
+| `Error` | an unknown resource, a misspelled field, an evaluation error or a reference cycle. The message names it |
+
+A resource whose condition turns `Pending` or `Error` after it was `Resolved` keeps running on its last applied spec. The new condition is shown and nothing is stopped.
+
+`runy ps` prints the condition next to the status. The console shows it in the tree and on the resource's Overview.
+
+## Reconciling
+
+The daemon holds one running unit per resource id. After any change (a file saved, a status published, a namespace switched) it renders every resource again and compares each result with what that unit last received:
+
+- a new id starts a unit;
+- a changed rendered spec is applied. What a change does depends on the kind, see the kind specs. For a `process`, a changed command, args, env, cwd, restart policy, watch set or health check restarts it, and a change of only `journal.max_lines` keeps the child. A `port` keeps its value while it still fits the spec. `folder`, `worktree` and `watcher` apply again idempotently. A `file` is written again only when its content or mode differs;
+- an id whose document is gone (file edited, `runy delete`, source unloaded) is removed;
+- an id that is still declared but left the run set (namespace disabled, `runy stop`, a stopped parent, an `autorun: false` resource nothing references any more) goes idle, see [Idle resources](#autorun-idle-resources-and-startstop).
+
+A status change renders its readers again. A reader whose rendered spec came out equal is not applied again: a port that publishes the same value twice does not touch the process that uses it.
+
+## Children
+
+(Unreleased) A document may own other resources, listed under `children`. Each child is `{ kind, name, spec?, needs?, children? }`.
+
+```yaml
+kind: vm
+name: sandbox
+autorun: false
+children:
+  - { kind: port, name: ssh }
+  - { kind: port, name: notes, spec: { preferred: 3030 } }
+spec:
+  driver: smolvm
+  image: debian:bookworm-slim
+  net: true
+  ports:
+    - ${ child.port.ssh }:22
+    - ${ child.port.notes }:3030
+```
+
+- A child is an ordinary resource of the parent's namespace. Its name is scoped by the parent's name: `ssh` under `vm/sandbox` is `port/sandbox.ssh`. The scope is the parent's name, not its kind, so `vm/sandbox` and `process/sandbox` share it. Children nest (`sandbox.db.data`). Journals, `runy get`, URLs and the API use the scoped id.
+- Another document reads the child as `port["sandbox.ssh"]`. The parent reads it as `child.port.ssh`. The child reads its parent as `parent`. See [expressions.md](expressions.md#children-and-the-parent).
+- A child runs exactly when its parent runs. It has no `autorun` and takes the parent's namespace. Setting either on a child, or a `.` in its name, is a diagnostic and the child is skipped.
+- When the parent is stopped or its namespace is disabled, its children go idle with it, which frees a port's value. Starting the parent starts them again.
+- `runy start` and `runy stop` on a child are refused with: "`port/sandbox.ssh` is a child of `vm/sandbox`; start or stop that". Other signals such as `restart` work on a child.
+- `runy apply` or `runy delete` of a child's id is refused: edit or delete the parent. `children` is accepted in `runy apply`.
+- `runy get vm/sandbox` prints the parent with its children. `runy get port/sandbox.ssh` prints the flattened child with `parent: vm/sandbox`. A document cannot set `parent` itself.
+- `runy ps` and the console list a child under its parent with its own name (`ssh`).
+
+## Applying documents through the API
+
+(Unreleased) A document does not have to live in a file. `runy apply` sends YAML to the daemon, which stores it with its other state and reconciles it like any resource.
+
+```sh
+cat <<EOF | runy apply -f - -n scratch --enabled
+kind: process
+name: sleeper
+spec: { cmd: sleep, args: ["600"] }
+EOF
+```
+
+- The namespace comes from the document's own `namespace:` key, else `-n`, else the top level (`-n _` is the same). A `namespace:` that contradicts `-n` is an error.
+- The batch is validated as a whole (YAML, `kind` and `name`, a known kind, no `kind: namespace`, no duplicate id, no id a file declares, no unknown spec keys) and rejected on any error, with the document's index.
+- Each id comes back `created`, `configured` or `unchanged`.
+- Nothing is enabled unless `--enabled` is given. `--dry-run` validates and reports without storing or enabling anything.
+- Applying into a namespace nobody declares creates it.
+- Applied documents survive `workspace restart`, daemon restarts and daemon upgrades, and persist until `runy delete`. `runy get <id>` prints one with its source (`applied`).
+- Files win. An id that a file declares cannot be applied. If a file later declares an id that was applied, the file's document is the one that runs and the namespace shows a diagnostic naming the applied document.
+- A top-level resource is always enabled.
+
+## Following the files
+
+With watchman installed, the daemon follows every source and applies every save. Without it, the files are read when the workspace starts and on `runy signal workspace restart`. Applied documents need neither.
+
+## Signals
+
+```sh
+runy signal <namespace>/<kind>/<name> <signal>   # or <kind>/<name> for the top level
+runy signal workspace restart
+```
+
+A signal is a word, or a JSON object for a signal with arguments. The signals each kind takes are in its spec. In summary:
+
+| kind | signals |
+|---|---|
+| `process` | `restart`, `stop` |
+| `vm` | `restart`, `stop`, `setup`, `sync`, `pack` |
+| `template` | `build`, `adopt`, `remove`, `prune` |
+| `worktree` | `setup` |
+| `agent` | `restart`, `setup` |
+| `task` | `run`, `cancel`, `restart` (accepted, does nothing) |
+| `port`, `file`, `secret` | `restart` |
+
+`workspace restart` re-reads every resource file and re-snapshots the environment that `${ env }` reads. A signal a kind does not take is ignored, except for a template, which answers it with an error.
+
+Stopping a process sends `SIGTERM` to its process group, waits five seconds and sends `SIGKILL`. Ports release their value and their domains.
+
+## Workspaces
+
+A workspace root is a folder that holds one of `.runy.yaml`, `.runy.yml`, `.runy.json` or `.runy.toml`. runy resolves the workspace of a command by walking up from the current directory to the nearest such file. `-w <name>` names one explicitly.
+
+The config keys are `sources` and `recipients` (see [secrets.md](secrets.md#recipients)). `{}` is a valid config.
+
+```json
+{
+  "sources": [".runy", { "path": "products/notes/.runy", "namespace": "notes" }]
+}
+```
+
+The daemon registers a workspace the first time a command runs in it and starts it again at every daemon start. A workspace is named `<folder>-<hash>`, the name `runy ps` prints. Where a folder part is unique among known workspaces, it can be used in its place.
+
+State that cannot be regenerated is in the daemon's state folder: the workspace list, the enabled namespaces, the loaded sources and the applied documents. These survive daemon restarts and upgrades. Output that can be regenerated is in the cache folder: journals, template builds, folders of `folder` resources with `cache: true`, worktrees and guest binaries. See [daemon.md](daemon.md#folders).
+
+### Removing a workspace
+
+`runy workspace rm <name> [--purge]` takes a workspace off the daemon's list. The name is required.
+
+- It forgets the workspace's state (enabled namespaces, loaded sources, applied documents, the records of what its resources keep) and deletes its folder in the cache. The workspace's own folder is not touched, apart from the `.runy/.out` (or `.runy`) link into the cache.
+- Without `--purge` the command refuses to remove anything that would be lost, and lists it: resources that run, applied documents, a vm's machine kept stopped or `persistent`, a file a `file` resource wrote (with its path), what an idle vm or worktree left behind, and child workspaces.
+- A workspace whose documents are all declared in files, with nothing running and nothing left behind, is removed without `--purge`.
+- With `--purge` every resource is removed first, as when its document is deleted: processes stop, machines are deleted unless `persistent`, worktrees are removed with their child workspaces. Files of `file` resources are deleted when they still have the content runy wrote.
+- A worktree's own workspace cannot be removed while its parent is known. The error names the `worktree` resource.
+- A removed workspace is not started at the next daemon start. Running a command in its folder registers it again under the same name, with no namespace enabled.
+
+## Sources
+
+(Unreleased) A workspace reads its resources from its sources: folders whose YAML files hold them.
+
+```sh
+runy load products/notes/.runy                 # load a folder and watch it
+runy load --ns notes products/notes/.runy      # its documents without a namespace: go to notes
+runy unload products/notes/.runy
+runy sources                                   # PATH, NAMESPACE, FILES, RESOURCES, ORIGIN, STATE
+```
+
+- A source holds every `*.yaml` and `*.yml` below the folder, at any depth. Symlinks are not followed. Nested workspace roots and the workspace's output folder are skipped.
+- A loaded source is remembered per workspace and comes back when the daemon starts.
+- A source declared in the config's `sources` is always loaded. `runy unload` refuses it and says to remove it from the config. An entry is a path or a `{ "path", "namespace" }` object, and paths are relative to the root.
+- Two sources may not overlap: loading a folder inside or around an existing source is refused. Loading an already loaded folder is not an error. Loading it with another namespace is refused.
+- The `resources` key of older configs is ignored, with a warning in the workspace journal.
+- A source folder that goes away is shown with the state `missing: <why>`. Its resources keep running on their last documents.
+
+## Namespaces
+
+(Unreleased) A namespace is a name, not a folder. A document is in the namespace its `namespace:` key names. Without one it takes the default namespace of its source (`runy load --ns`, or the `namespace` of a `sources` entry). Without that it is at the top level.
+
+### The top level
+
+Documents with no namespace live at the top level, the reserved namespace `_`. Its ids are `_/kind/name`, and the `_/` can be left off wherever an id is typed. A top-level resource has no switch. It is always enabled, so it runs as soon as it is loaded unless it has `autorun: false`. `runy ns enable _` is an error. A namespaced document reads a top-level resource as `ns._.<kind>.<name>`.
+
+### Created namespaces
+
+A namespace exists when a document names it. It can exist before any document does:
+
+```sh
+runy ns create scratch     # an empty namespace
+runy ns delete scratch     # removes its applied documents, stops them and forgets it
+```
+
+`create` fails when any namespace already has the name, and for `_`. `runy apply` into a namespace nobody declares creates it, and it stays until `runy ns delete`. A namespace that documents in files declare cannot be deleted this way: the error names the files.
+
+### Enabled namespaces
+
+The daemon parses every namespace it finds and lists them, with diagnostics, in `runy ns` and the console. It reconciles only the enabled ones, plus the top level.
+
+```sh
+runy ns                    # list: name, enabled, resource count, files, diagnostics
+runy ns enable <NAMES>...  # names are required
+runy ns disable <NAMES>... # stops its resources, frees its ports
+```
+
+- Nothing is enabled implicitly. The enabled set is persisted and restored when the daemon starts.
+- A disabled namespace's documents are parsed for diagnostics only. Disabling one takes its resources idle, which stops what they run, frees their ports and clears their statuses. Resources in other namespaces that read them become `Pending` and keep running on their last applied spec.
+- Disabling a namespace forgets what was started or stopped by hand in it.
+
+## Autorun, idle resources and start/stop
+
+(Unreleased) An enabled namespace (or the top level) does not necessarily run everything in it. The daemon runs the documents with `autorun: true` plus every resource they reference, directly or through other references. A reference into a disabled namespace is not followed: the reader stays `Pending` until that namespace is enabled.
+
+A resource of an enabled namespace that is not run is idle. It has no condition and no live status. `runy ps` lists it with the condition `idle`, and `runy get` prints `idle: true`. When the resource left something behind, the status column says what: `stopped` for a vm machine that is kept, `kept` for a worktree.
+
+```sh
+runy start web/process/seed   # run an idle resource and what it needs
+runy stop web/process/api     # take a resource out of the run set
+runy start vm/sandbox         # a top-level resource
+```
+
+- `stop` reports `still running` and names the resources that need the resource when something that runs references it.
+- Both commands need the namespace enabled (the top level always is).
+- Idle is not removed. A resource that is declared but not run keeps what it made: a `vm` machine is stopped and kept with its disks, a `worktree` stays in place with its workspace. Only removing the document (editing it out of its file, `runy delete`, unloading its source) deletes them, even when the resource was idle.
+- Stopping a worktree suspends its child workspace: its resources go idle, `runy ps` labels it `(suspended)`, and starting the worktree resumes it.
+- `runy signal <id> stop` is different: it stops the process once and sets nothing.
+
+A daemon stop leaves a `vm` machine stopped and a `worktree` in place, see [daemon.md](daemon.md).
+
+## Open questions
+
+- Unspecified: the characters allowed in a resource name, except for secrets and children (see [kinds/secret.md](kinds/secret.md#naming) and [Children](#children)).
+- Unspecified: which of the four config file names wins when a folder holds more than one.
+- Unspecified: the order in which resources that have no dependency on each other are applied.

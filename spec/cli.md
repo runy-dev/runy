@@ -1,0 +1,331 @@
+# Command line
+
+Scope: the grammar of the `runy` command: global options, the addressing flags, each command's form and exit codes where documented. Behaviour that belongs to a resource kind is in its spec and is not repeated here.
+
+Status: Released in 0.7.0 for `ns` (as `up` and `down`), `signal`, `daemon` and `info folder`. Every other command and flag on this page is Unreleased (nightly).
+
+Documentation: [CLI reference](https://runy.dev/reference/cli/).
+
+```
+runy [OPTIONS] <COMMAND>
+```
+
+## Global options
+
+| option | meaning |
+|---|---|
+| `--port <PORT>` | the daemon's API port, default `4122` |
+| `-w`, `--workspace <NAME>` | the workspace, instead of the one enclosing the current directory |
+| `-m`, `--machine <NAME>` | send the call to that machine's daemon, through a tunnel the daemon this command talks to opens on its link (or through the mesh peer that holds the machine). The current directory is not consulted. `-w` defaults to the machine's default workspace |
+| `--host <LABEL>` | a mesh peer's host label. Alone, send the call to that peer's own daemon (`-w` defaults to its only workspace). With `-m`, to that peer's machine, which is needed when two computers of the mesh hold a machine of that name |
+| `--json` | machine-readable output |
+| `--verbose` | debug logging |
+| `-n`, `--no-daemon` | run the daemon inside this process instead of connecting to one |
+| `--daemonize <true\|false>` | whether a daemon this command starts detaches, default `true` |
+
+`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `task`, `load`, `unload`, `sources` and `ps`. `workspace rm` and `gc` take `-m` and `--host`, not `-w`.
+
+Every command connects to the daemon and starts one when none runs. A daemon of another build is upgraded in place first, see [daemon.md](daemon.md#in-place-upgrades). `runy check`, `runy schema`, `runy ssh-config` and `runy self` run in the CLI alone. `runy self finish`, which `use` and `upgrade` run, contacts a daemon but never starts one.
+
+### Ids
+
+A resource id is `<namespace>/<kind>/<name>`, or `<kind>/<name>` for the top level.
+
+## `runy ns`
+
+```sh
+runy ns                     # list the workspace's namespaces
+runy ns enable <NAMES>...   # enable. Names are required
+runy ns disable <NAMES>...  # disable, which stops their resources
+runy ns create <NAME>       # a namespace with no documents yet
+runy ns delete <NAME>       # remove a namespace and its applied documents
+```
+
+`enable` and `disable` have no default: they need names, whatever the current directory. The list has each namespace's name, whether it is enabled, its resource count (`4 (2 applied, 1 idle)`, zero parts omitted), its file count and its diagnostics count, followed by the diagnostics themselves and the proxy's state when its bind failed. The top level shows as `_ (top level)`, enabled `always`. `ns enable _` fails with ``the top level is always enabled; `runy stop <kind>/<name>` keeps one of its resources idle``. `up` and `down` are hidden aliases of `enable` and `disable`. See [resources.md](resources.md#namespaces).
+
+## `runy load`, `runy unload` and `runy sources`
+
+```sh
+runy load [--ns <NAME>] <DIR>...
+runy unload <DIR>...
+runy sources
+```
+
+`--ns` (long form only) is the default namespace of documents that carry no `namespace:` key. A relative path is taken against the current directory (with `-m`, as given). `load` prints the file count and, for a disabled namespace, the `runy ns enable` to run. `sources` prints PATH, NAMESPACE, FILES, RESOURCES, ORIGIN (`.runy.json` or `loaded`) and STATE (`watching`, `one-shot` or `missing: <why>`). The resources of a missing source keep running on their last documents, and the workspace reports `source <dir> is missing; its N resources keep running on their last documents`. See [resources.md](resources.md#sources).
+
+## `runy check`
+
+```sh
+runy check [<DIR>...] [--source <DIR>]... [--ns <NAME>] [--format text|json] [--strict]
+```
+
+Checks a workspace's config and resource files without a daemon. No daemon is contacted or started, no state or cache folder is created, and no smolvm, key or network is needed. Without `<DIR>` it checks the workspace enclosing the current directory. Each `<DIR>` is checked as its own workspace root. The sources are the ones the config declares. Sources added with `runy load` are kept by the daemon, so `runy check` does not know them: `--source` adds a folder (repeatable), and `--ns` is the default namespace of the documents of every `--source` folder without a `namespace:` key.
+
+It reports what the daemon reports once it reads the files (parse errors, unknown kinds, duplicate ids, unknown keys, values of the wrong type, `kind: namespace`, a template instance or branch that cannot be expanded), every expression that does not parse, every reference to a resource, field, child or namespace that does not exist, and, for a spec that renders without any status, what the kind refuses before it starts (a port's range and domains, a file's mode, a secret's source and gateway name, a vm's driver, keys, egress and `secrets` entries). It does not report what depends on running state: a `needs` that is false, a resource waiting for a status, secret values, ports in use, whether a namespace is enabled. It has two warnings of its own: `<kind>.<a>-<b>` in an expression where `<a>-<b>` is a resource and `<a>` is not, and an unknown key of the config.
+
+Each finding is one line, grouped by file, then a summary:
+
+```
+.runy/dev.yaml:14:5: error: unknown resource web/port/api [web/process/server]
+.runy/dev.yaml:23:1: warning: document 2: web/process/x: `specs` is not a key of a document and is ignored (keys: kind, name, namespace, needs, autorun, children, spec)
+
+checked 12 documents in 3 files: 1 error, 1 warning
+```
+
+`--format json` prints `{ findings: [{ file, line, column, severity, message, resource }], documents, files, errors, warnings }`.
+
+| exit code | meaning |
+|---|---|
+| 0 | no errors |
+| 1 | errors (and warnings under `--strict`) |
+| 2 | a usage error or a folder that cannot be read |
+
+## `runy schema`
+
+```sh
+runy schema [--kind <KIND>|config] [-o <FILE>]
+```
+
+Prints the JSON Schema (draft 2020-12) of a resource document, generated from the kinds this runy knows. `--kind <KIND>` prints the schema of a document of that kind only, `--kind config` the schema of the workspace config, and `-o` writes it to a file. It needs no daemon. Every value may also be a `${ ... }` expression.
+
+## `runy start` and `runy stop`
+
+```sh
+runy start <ID>...    # run idle resources and what they need
+runy stop <ID>...     # take resources out of the run set, keeping what they made
+```
+
+One line per id: `started`, `already running`, `stopped`, `already idle`, or `still running, needed by <ids>`. An unknown id or a disabled namespace is printed as the error, the other ids are still processed, and the exit code is 1. A child is refused, see [resources.md](resources.md#children). See [Autorun, idle resources and start/stop](resources.md#autorun-idle-resources-and-startstop).
+
+## `runy ps`
+
+```sh
+runy ps
+```
+
+Every resource of the top level and of every enabled namespace: workspace, namespace, id, condition and a one-line status (`running healthy`, `stopped (exit 0)`, `3010 -> http://web.localhost`, a folder's path). Applied resources are marked. A child is listed right under its parent, indented two spaces per level, with its own name in place of the id. An idle resource shows `idle` in the condition column and, when it left something behind, that as its status: `stopped` for a vm whose machine is kept, `kept` for a worktree (`-` otherwise). The workspace of an idle worktree is labelled `<name> (suspended)`.
+
+With machines, `ps` asks each connected machine's daemon for its resources and lists them with `<machine>:<workspace>` in the workspace column, and a second table follows:
+
+```
+Machine  Kind    State      Version  Held by
+sandbox  vm      connected  0.7.0    app/vm/sandbox
+box      agent   connected  0.7.0    app/agent/box
+```
+
+A machine that is not connected prints `<name>: <message>` on stderr. A connected one that does not answer within 5 seconds prints `<name>: no answer in 5s`. The command still succeeds. `runy ps -m <name>` shows only that machine, also one a mesh peer holds. `runy ps --host <label>` shows a mesh peer's daemon instead of yours, with the machines it holds. `-w <name>` keeps only the workspaces of that name.
+
+## `runy apply`
+
+```sh
+runy apply -f <FILE|-> [-n <NAMESPACE>] [--enabled] [--dry-run]
+```
+
+| option | meaning |
+|---|---|
+| `-f`, `--filename <FILE\|->` | the file to apply, `-` for stdin. May repeat |
+| `-n`, `--namespace <NAMESPACE>` | the namespace for documents without a `namespace:` key. Default: the top level (`-n _` is the same). A `namespace:` that contradicts it is an error |
+| `--enabled` | enable the namespaces the batch touched. Prints `namespace <name>: enabled` for each one that changed. Without it nothing is enabled |
+| `--dry-run` | validate and report the outcomes without storing or enabling anything |
+
+Each id is printed as `<id> created`, `configured` or `unchanged`. See [resources.md](resources.md#applying-documents-through-the-api).
+
+## `runy delete`
+
+```sh
+runy delete <ID>...
+runy delete -f <FILE>
+```
+
+Removes applied documents, by id or by the ids in a file, and prints `<id> deleted`. An id declared by a resource file is an error naming the file. A child cannot be deleted on its own ("`port/sandbox.ssh` is a child of `vm/sandbox`; delete or edit its parent"). Deleting the parent deletes its children.
+
+## `runy get`
+
+```sh
+runy get <ID> [-o yaml|json]
+```
+
+Prints the resource's source (a file path or `applied`), its condition, its one-line status and its document. An idle resource shows `idle` in place of the condition and, when it left something behind, `Status: stopped` or `Status: kept`. A document with `autorun: false` shows that line. A document with `children` prints them under `children`. A child prints flattened, with `parent: <kind>/<name>`. `-o yaml|json` prints the whole record as one object: the id, kind, source, document, `autorun`, `idle`, condition, rendered spec, status and `summary`.
+
+## `runy build`
+
+```sh
+runy build <TEMPLATE> [-n <NAMESPACE>] [--clean] [--wait]
+```
+
+Builds a template's pack, see [kinds/template.md](kinds/template.md#building). The template must be running: an idle template, or one in a disabled namespace, is an error that says which `runy start` or `runy ns enable` to run. `--wait` follows the build, prints its state as it changes and exits 1 when it fails. Without it the command returns once the build has started.
+
+## `runy vm`
+
+```sh
+runy vm run <TEMPLATE> --name <NAME> [-e KEY=VALUE]... [--memory <MIB>] [--cpus <N>] [--branchable] [-n <NAMESPACE>] [--wait]
+runy vm branch <SOURCE> --name <NAME> [-e KEY=VALUE]... [--memory <MIB>] [--cpus <N>] [-n <NAMESPACE>] [--wait]
+runy vm rm <NAME>... [-n <NAMESPACE>]
+```
+
+- `run` applies a vm document whose spec names the template, see [kinds/vm.md](kinds/vm.md#instances-of-a-template). `TEMPLATE` is `<name>`, `<namespace>/<name>`, `template/<name>` or `<namespace>/template/<name>`. `--name` is required. `-e` is repeatable and is read by the vm's start hooks. `--memory` is in MiB. `--branchable` starts the vm as a branch source whatever the template says. `-n` is the vm's namespace (default the top level). `--wait` waits until the vm is ready, exits 1 when it fails, and exits 1 with a hint when the vm is idle.
+- `branch` applies a vm document whose spec names a running vm, see [kinds/vm.md](kinds/vm.md#branches). `SOURCE` is `<name>`, `<namespace>/<name>`, `vm/<name>` or `<namespace>/vm/<name>`. A source without `branchable: true` is refused at once. `--memory` and `--cpus` may only grow the source's.
+- `rm` deletes vms by name, the same as `runy delete vm/<name>`. The machine is deleted unless the vm is `persistent`.
+
+## `runy task`
+
+```sh
+runy task ls [--format text|json]
+runy task run <NAME> [-p KEY=VALUE]... [--detach] [--hub]
+runy task runs [<NAME>] [--format text|json]
+runy task cancel <NAME> <RUN> [--hub]
+```
+
+`NAME` is `<name>`, `task/<name>` or `<namespace>/task/<name>`. `ls` lists each task with where it runs (`here`, or `hub` for a task the hub grants this machine), its state, parameters and description. `run` prints the run's id on stderr, waits for the end and exits with the program's code. Ctrl-C cancels the run. `--detach` returns once it started. `runs` lists recent runs, newest first. `cancel` ends a run by id. In a machine of a hub, the hub's tasks that the machine's vm grants run on the hub, with `--hub` or when the machine has no task of that name. All take `-w`, `-m` and `--host` (not with `--hub`).
+
+| exit code of `runy task run` | meaning |
+|---|---|
+| the program's code | the program exited |
+| 128+n | the program ended by signal n |
+| 64 | a bad argument |
+| 69 | the hub, link or daemon was lost. The run goes on |
+| 75 | busy |
+| 77 | refused by the hub |
+| 124 | timed out |
+| 130 | cancelled |
+
+## `runy workspace`
+
+```sh
+runy workspace rm <NAME> [--purge]
+```
+
+See [resources.md](resources.md#removing-a-workspace). `NAME` is required. A file that is no longer what runy wrote is left and printed as `warning: left <path>: <reason>`. Takes `-m` and `--host`, not `-w`.
+
+## `runy gc`
+
+```sh
+runy gc [--apply] [--format text|json]
+```
+
+Reports what the daemon made and nothing uses any more, with its size and why, and removes it with `--apply`. Without `--apply` nothing is removed. The classes:
+
+- template builds that the template's own pruning would remove now: not the current build, not being built, and not the build any instance was created from;
+- machines that carry runy's labels and that no resource holds;
+- folders in the cache of workspaces the daemon does not know;
+- guest runy binaries of other versions than the daemon's;
+- the vm driver's cache of unpacked packs, shown as the driver prints it.
+
+Each class is a table of name, size and reason, or `nothing to reclaim`. Then come the totals per class, the size of the cache, the builds each template keeps and the machines resources hold. Sizes are in binary units with one decimal, and `--format json` prints the same data with sizes in bytes.
+
+`--apply` collects again and removes only what still qualifies. A machine is stopped if it runs and deleted, branches before the machine they were branched from. A machine that is the source of a machine that stays is kept and says so. A template's builds are pruned through the template when it runs. Folders are deleted. The driver's pack cache is pruned last, keeping what machines use. It prints what was removed and what was left and why, and exits 1 when something it reported was left. It is refused while the daemon upgrades itself. A machine without runy's labels, the state folder, a workspace's own folder and anything outside the cache and the driver's store are never touched. `runy gc` assumes this daemon is the only runy using the vm driver's machines.
+
+## `runy signal`
+
+```sh
+runy signal <ID> <SIGNAL>
+runy signal workspace restart
+```
+
+Sends a signal to a resource. The signal is a word, or a JSON object for a signal with arguments:
+
+```sh
+runy signal template/sandbox '{"build":{"clean":true}}'
+runy signal template/sandbox '{"remove":{"build":2}}'
+```
+
+The signals each kind takes are in [resources.md](resources.md#signals) and in the kind specs.
+
+## `runy self`
+
+```sh
+runy self upgrade [stable|nightly] [--daemon]
+runy self upgrade (--host <label> | --all) [--check]
+runy self use <stable|nightly> [--daemon]
+runy self status [--format text|json]
+runy self remove <stable|nightly>
+```
+
+See [releases.md](releases.md). `runy self upgrade --host <label>` and `--all` address mesh peers (Unreleased, see [mesh.md](mesh.md#upgrading-a-peer)).
+
+## `runy secret`
+
+```sh
+runy secret key
+runy secret set <NAME> [-n <NAMESPACE>] [--file <YAML>] [--source <FOLDER>]
+runy secret get <NAME> [-n <NAMESPACE>] [--file <YAML>]
+runy secret rekey [--source <FOLDER>]...
+runy secret ls
+```
+
+Works on the secrets of the workspace enclosing the current folder. Values are encrypted and decrypted by the CLI itself, with this machine's key and the workspace's `recipients`. No daemon call returns a value. Behaviour is in [secrets.md](secrets.md#encryption-and-recipients). `set` takes `-n` for the secret's namespace (default the top level), `--source <folder>` to choose the folder, and `--file <YAML>` to name the file, which asks the daemon nothing. `ls` lists the secrets declared in the workspace's sources in the columns SECRET, FILE, FROM and STATE.
+
+## `runy connect`
+
+```sh
+runy connect <host> <port>
+```
+
+Tunnels stdin and stdout to a proxy route, for ssh's `ProxyCommand`. It asks the daemon where the proxy listens, sends `CONNECT <host>:<port>` and, on a `200`, copies stdin to the connection and the connection to stdout until either side ends, then exits 0. The port is ignored by the proxy: the host decides the route. When the proxy is not bound it exits 1 with `proxy: not listening on <addr>: <error>`. Any other answer exits 1 with `runy connect: <host>: <status text>` and the first text line of the proxy's page on stderr.
+
+## `runy ssh-config`
+
+```sh
+runy ssh-config [--install [--ssh-config <FILE>] | --path]
+```
+
+The daemon keeps an ssh config file, `ssh/config` in its state folder, and rewrites it when its machines or its base domain change. It has a `Host <machine>.runy` entry per vm with `ssh` that has a machine, with `HostName` the vm's `ssh.<machine>.localhost` and `User` its login, and a `Host *.localhost` stanza (`*.<base>` under another base domain) for every other routed name. Each entry runs `runy connect` as its `ProxyCommand` with the absolute path of the daemon's binary, and turns known-hosts checking off, since host keys change whenever a machine is recreated. Machines of mesh peers have no alias entry. The wildcard reaches them.
+
+`--install` adds `Include <that file>` at the top of `~/.ssh/config` (`--ssh-config` names another file), once, and prints what it did. runy never edits the user's ssh config unless this is run. `--path` prints the file's path.
+
+Without a flag the command prints the wildcard stanza alone, for those who keep their ssh config by hand. No daemon is asked. The base comes from `daemon.json`.
+
+```
+# runy: ssh into machines by name (`runy ssh-config >> ~/.ssh/config`).
+Host *.localhost
+  ProxyCommand /path/to/runy connect %h %p
+  UserKnownHostsFile /dev/null
+  StrictHostKeyChecking no
+  LogLevel ERROR
+```
+
+It has no `User` line. The status' `ssh.command` names the login.
+
+## `runy daemon`
+
+```sh
+runy daemon start [--addr <ADDR>] [--proxy-addr <ADDR>] [--mesh <on|off>] [--mesh-addr <ADDR>] [--stdout <FILE>] [--stderr <FILE>] [--pidfile <FILE>] [--daemonize <true|false>]
+runy daemon stop
+runy daemon restart
+runy daemon host [<label>]
+runy daemon host --clear
+runy daemon domain [<base>]
+runy daemon domain --clear
+```
+
+`--addr` is the API (default `127.0.0.1:4122`). `--proxy-addr` (env `RUNY_PROXY_ADDR`) is the proxy (default `0.0.0.0:80`). `--mesh` (env `RUNY_MESH`) turns the mesh endpoint on or off (default `on`). `--mesh-addr` is the UDP address it binds (default `0.0.0.0:0`). `start --adopt <record>` is what an upgrading daemon passes to its successor and is not for hand use. `host` and `domain` are described in [names.md](names.md). Each `host` command prints `<label> (<source>)`, the source being `override`, `mesh name` or `host name`.
+
+## `runy mesh`
+
+```sh
+runy mesh
+runy mesh ls
+runy mesh invite
+runy mesh join <ticket>
+runy mesh forget <name|id>
+runy mesh name <name>
+runy mesh relay off|n0|<url>...
+```
+
+See [mesh.md](mesh.md). `invite` prints a ticket and `on the other box: runy mesh join <ticket>`. `ls` has the alias `routes`.
+
+## `runy info`
+
+```sh
+runy info folder
+runy info host
+```
+
+`folder` prints `state <path>`, `cache <path>` and `data <path>`. `host` prints the host label and where it comes from, as `runy daemon host` does (`desk (mesh name)`).
+
+## Open questions
+
+- Unspecified: how `-n` is resolved where it is both the global `--no-daemon` and a command's `--namespace` (`apply`, `build`, `vm`, `secret set`). The documentation lists both.
+- Unspecified: shell completion.
+- Unspecified: exit codes of commands other than `check`, `start`, `stop`, `gc`, `task run`, `connect`, `ps`, and the machine-addressing errors (which exit 1).
+- Unspecified: the output format of `--json` for each command.
