@@ -265,7 +265,7 @@ The runner of stage 6 is not designed here. In outline, a resource on some daemo
 
 ## Status
 
-Draft (2026-12-12). Stages 1 (a local document, the board and the ticket commands on one daemon), 2 (sync of documents between paired computers), 3 (the console board) and 4 (access from a vm) are implemented in the nightly channel and described in [spec/workspaces.md](../spec/workspaces.md) and [spec/cli.md](../spec/cli.md#runy-board-and-runy-ticket). The other stages (claims, the runner) are not built.
+Draft (2026-12-12). Stages 1 (a local document, the board and the ticket commands on one daemon), 2 (sync of documents between paired computers), 3 (the console board), 4 (access from a vm) and 5 (claims) are implemented in the nightly channel and described in [spec/workspaces.md](../spec/workspaces.md) and [spec/cli.md](../spec/cli.md#runy-board-and-runy-ticket). The remaining stage (the runner) is not built.
 
 Where the implemented stages differ from the text above:
 
@@ -290,3 +290,9 @@ Where the implemented stages differ from the text above:
 - Dragging by keyboard and by touch is untested, and the phone layout moves tickets with Move to.
 - A vm has no `workspace: none|read|write` key. Every vm with `daemon: true` reads every workspace its host holds and writes tickets in any of them, with `-w` naming one, and the workspace of the checkout that declares the vm is the default. The host refuses a vm deleting, archiving or restoring a ticket, changing a title and starting a document, and the CLI in a vm refuses `workspace trash`, `restore`, `sync` and `id --write`. The author of a vm's write is `human:<user>@<machine>.<host>` or `agent:<name>@<machine>.<host>`, decided by the host. Each refusal is journaled on the vm.
 - A console page may trash and restore a workspace, recorded as the page's user. It cannot change sync.
+- A claim has no session held by a daemon: it is released by its claimant, stolen, or freed by its custodian when it yields or its vm is gone. A session that is killed without a chance to release keeps its claim until it is released or stolen. `ticket work` stops the command when the claim is lost and exits 77.
+- A steal deletes the claims it takes over and their attempts end as `stolen`, where the proposal has a `supersedes` list that keeps them.
+- There is no `ticket watch` and no presence beyond the page count. Attempts carry who, custodian, start, end and outcome, and no branch, worktree, pull request, vm or task run.
+- The environment variable is `RUNY_TICKET`, with `RUNY_WORKSPACE` and `RUNY_CLAIM`. The exit codes are 69, 75 and 77 for `claim`, `release`, `next`, `work` and `done`, and 127 when the command does not start.
+- A vm cannot steal and may edit, move, link or finish only a ticket it holds, which narrows the guest policy above. A console page may add and release only its own claims and may take one over.
+- `ticket next` orders by priority (1, 2, 3, none), then column order, position and id, and `--wait` waits for a ready ticket.

@@ -224,12 +224,16 @@ All take `-w`, `-m` and `--host`. With `--format json`: `ls` prints `{ "workspac
 runy board [--format text|json]
 runy ticket add <TITLE> [-d <TEXT>|-d -] [--column <COLUMN>] [--label <LABEL>]... [--priority <N>]
               [--parent <TICKET>] [--blocked-by <TICKET>]... [--top|--bottom|--before <TICKET>|--after <TICKET>]
-runy ticket ls [--column <COLUMN>|--kind <KIND>] [--label <LABEL>]... [--all]
+runy ticket ls [--column <COLUMN>|--kind <KIND>] [--label <LABEL>]... [--ready] [--mine] [--all]
 runy ticket show <TICKET>
 runy ticket edit <TICKET> [--title <TITLE>] [-d <TEXT>|-d -] [--priority <N>] [--label [+|-]<LABEL>]...
                [--parent <TICKET>] [--blocked-by [+|-]<TICKET>]...
 runy ticket mv <TICKET> <COLUMN> [--top|--bottom|--before <TICKET>|--after <TICKET>]
 runy ticket done <TICKET> [--comment <TEXT>]
+runy ticket claim <TICKET> [--steal] [--note <TEXT>]
+runy ticket release <TICKET> [--outcome <TEXT>] [--claim <TOKEN>]
+runy ticket next [--label <LABEL>]... [--claim] [--wait] [--note <TEXT>]
+runy ticket work <TICKET>|--next [--label <LABEL>]... [--wait] [--done] [--note <TEXT>] -- <COMMAND>...
 runy ticket comment <TICKET> <TEXT>|-
 runy ticket link <TICKET> [--branch <BRANCH>] [--pr <URL>] [--worktree <NAME>] [--vm <NAME>]
 runy ticket archive <TICKET> [--restore]
@@ -240,11 +244,11 @@ Every command takes `--format text|json` (default `text`) and `-w`, `-m` and `--
 
 - `board` shows the columns with their tickets. Archived tickets and hidden columns are left out.
 - `ticket add` prints the new ticket's id and puts it in the first `backlog` column, last, unless `--column` or a place is given. `-d -` reads the description from standard input. `--priority` is 0 to 3: 1 is the highest and 0 is none. `--label` and `--blocked-by` repeat. A checkout with no workspace id gets one with its first ticket.
-- `ticket ls` lists tickets in board order: id, column, priority, title, labels. `--column` takes a column's id, title or kind, and is exclusive with `--kind`. Several `--label` select the tickets that have all of them. `--all` includes archived tickets.
-- `ticket show` prints a ticket's fields, description, comments and activity.
+- `ticket ls` lists tickets in board order: id, column, priority, title, labels. `--column` takes a column's id, title or kind, and is exclusive with `--kind`. Several `--label` select the tickets that have all of them. `--all` includes archived tickets. (Unreleased) `--ready` lists only ready tickets and `--mine` only those the caller holds. A row ends with the holder or what the ticket waits for.
+- `ticket show` prints a ticket's fields, description, comments and activity, and (Unreleased) its holder, a yielding claim, its blockers, whether it is ready and its attempts.
 - `ticket edit` changes only what is given. `--label` and `--blocked-by` add with `x` or `+x` and remove with `-x`. An empty `--parent` clears the parent.
 - `ticket mv` moves a ticket to a column, last unless a place is given. `.` as the column means the one the ticket is in, to reorder it.
-- `ticket done` moves a ticket to the first `done` column and adds `--comment` as a comment.
+- `ticket done` moves a ticket to the first `done` column and adds `--comment` as a comment. (Unreleased) It also releases the caller's claim as `done`, and refuses a ticket someone else holds with exit 77 and a message naming `ticket mv <ticket> done`.
 - `ticket comment -` reads the comment from standard input.
 - `ticket link` sets what a ticket's work lives in. An empty value clears that link.
 - `ticket archive` takes a ticket off the board and keeps it. `--restore` puts it back.
@@ -252,9 +256,27 @@ Every command takes `--format text|json` (default `text`) and `-w`, `-m` and `--
 
 With `--format json`, `board` prints `{ "workspace": { "id", "title" }, "columns": [ { "id", "title", "kind", "wip"?, "hidden", "tickets": [...] } ], "problems": [ { "ticket"?, "message" } ] }`. `ticket ls` prints `{ "tickets": [...] }`, `ticket rm` prints `{ "removed": "<id>" }`, and every other `ticket` command prints `{ "ticket": <ticket> }`. A ticket is `{ "id", "title", "body", "column", "kind", "priority", "labels", "parent"?, "blocked_by", "links", "created": { "at", "by" }, "archived"?: { "at", "by" }, "comments": [ { "id", "at", "by", "text" } ], "activity": [ { "at", "by", "type", "detail" } ] }`, with times in RFC 3339. A ticket's `holder`, `claims` and `attempts` are present and are not written yet.
 
+### Claims
+
+(Unreleased) See [workspaces.md](workspaces.md#claims). `--as <NAME>` makes the caller the agent `agent:<NAME>@<host>`.
+
+- `ticket claim` claims a ticket and prints `<id> claimed (claim <token>)`. Claiming what the caller already holds writes nothing. A ticket held by someone else exits 75 with a message naming `--steal`. `--steal` takes it over, and ends the other claims as `stolen`. `--note` adds a one-line note.
+- `ticket release` releases the caller's claims on a ticket and prints `<id> released`. It never releases another principal's claim. With no claim of the caller's it exits 77. `--outcome` gives the attempt's outcome (default `released`). `--claim` releases only the claim with that token.
+- `ticket next` prints the ready ticket to take first: priority 1, 2, 3, then none, then column order, position and id. Every `--label` must match. With nothing ready it prints `no ticket is ready` and exits 75, and `--wait` waits for one instead. `--claim` claims it in the same commit that picks it.
+- `ticket work <TICKET>|--next -- <COMMAND>...` claims the ticket, or with `--next` the next ready one (`--label` and `--wait` as for `next`), and runs the command with `RUNY_WORKSPACE` (the workspace id), `RUNY_TICKET` and `RUNY_CLAIM` (the claim's token) in its environment.
+  - On exit 0 it moves the ticket to the first `review` column, or the first `done` column with `--done` or when there is no `review` column, and releases the claim as `finished`.
+  - On any other exit it comments with the command and its exit code or signal, releases the claim as `failed` and exits with that code. A command that does not start exits 127.
+  - If the claim stops holding the ticket, the command gets SIGTERM, and SIGKILL after 10 seconds, and `ticket work` exits 77.
+  - If the board cannot be read for 30 seconds the command is stopped, the claim is kept and the exit code is 69.
+  - SIGINT and SIGTERM sent to `ticket work` are passed on to the command.
+
+Exit codes of `claim`, `release`, `next`, `work` and `done`: 69 the daemon or host was lost, 75 the ticket is held by someone else or nothing is ready, 77 refused or the claim was lost. Older commands exit 1.
+
+With `--format json`, a ticket has `"ready"`, `"open_blockers"`, `"holder"?`, `"yielding"` and `"claims": [ { "token", "by", "custodian", "at", "state", "supersedes", "note"? } ]`, where `state` is `holder`, `yielding` or `superseded`, and `"attempts": [ { "token", "by", "custodian", "started", "ended"?, "outcome"? } ]`. `claim` and `next --claim` print `{ "ticket", "claim": "<token>" }`, and `release` and `next` print `{ "ticket" }`.
+
 ### In a vm
 
-(Unreleased) Inside a vm run with `daemon: true`, `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link` and `runy workspace ls|show|id` act on the host's documents, see [workspaces.md](workspaces.md#from-a-vm). `-w` names any workspace the host holds. `runy workspace trash`, `restore`, `sync` and `id --write` are refused in a vm with exit 1 and `` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link``. The host refuses a vm deleting or archiving a ticket, restoring an archived one, changing a workspace's title and starting a workspace's document, with exit 1 and nothing changed. A vm without a link, or with a host that does not serve documents, is told so and is not given a board of its own.
+(Unreleased) Inside a vm run with `daemon: true`, `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link|claim|release|next|work` and `runy workspace ls|show|id` act on the host's documents, see [workspaces.md](workspaces.md#from-a-vm). `-w` names any workspace the host holds. `runy workspace trash`, `restore`, `sync` and `id --write` are refused in a vm with exit 1 and `` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link``. The host refuses a vm deleting or archiving a ticket, restoring an archived one, changing a workspace's title and starting a workspace's document, with exit 1 and nothing changed. A vm may edit, move, link or finish only a ticket it holds and cannot steal a claim. A vm without a link, or with a host that does not serve documents, is told so and is not given a board of its own.
 
 ## `runy gc`
 

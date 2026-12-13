@@ -2,7 +2,7 @@
 
 Scope: a workspace's shared id, the document the daemon keeps for it, and the board that is the document's first section: columns, tickets, how they are named and changed, who a change is recorded as, and what a write guarantees. The folder a workspace root is, its sources and its resources are in [resources.md](resources.md).
 
-Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm is Unreleased too. Claims are Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
+Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm and claims are Unreleased too. The runner is Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
 
 Documentation: none yet.
 
@@ -138,13 +138,51 @@ runy workspace restore [<workspace>] [--as <name>]
 
 ### Trust
 
-Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the same line: any paired computer reads and writes every workspace document, and can trash or restore a workspace for the whole mesh. Updates from paired computers are checked as described in [Sync](#sync), which does not make them right: a peer can still write content that is valid and wrong.  (Unreleased) Changes made on a console page are checked by the daemon, see [the console board](#the-console-board). (Unreleased) A vm run with `daemon: true` reads every workspace its host holds and can write tickets in any of them with `-w`: there is no per-vm grant yet, see [From a vm](#from-a-vm). Every paired computer stores every workspace's board and comments unencrypted. Secrets MUST NOT be written into a ticket. The only narrowing is `sync off`, which stops this daemon sending and taking one document.
+Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the same line: any paired computer reads and writes every workspace document, and can trash or restore a workspace for the whole mesh. Updates from paired computers are checked as described in [Sync](#sync), which does not make them right: a peer can still write content that is valid and wrong.  (Unreleased) Changes made on a console page are checked by the daemon, see [the console board](#the-console-board). (Unreleased) A vm run with `daemon: true` reads every workspace its host holds, adds tickets and comments in any of them with `-w` and works on the tickets it claims: there is no per-vm grant yet, see [From a vm](#from-a-vm). Every paired computer stores every workspace's board and comments unencrypted. Secrets MUST NOT be written into a ticket. The only narrowing is `sync off`, which stops this daemon sending and taking one document.
+
+## Claims
+
+(Unreleased) A claim says who works on a ticket. It is a record on the ticket, not a lock.
+
+A claim has a token (`c-` and 8 digits), who made it (a principal, see [Who made a change](#who-made-a-change)), its custodian (the host label of the daemon that wrote it), the time, an optional note of one line (at most 200 characters) and the claims it superseded. Each claim has an attempt: its start, its end and an outcome. An outcome is `finished`, `failed`, `released`, `done`, `yielded`, `stolen`, `abandoned`, or the text given to `runy ticket release --outcome`. An attempt carries no branch, worktree or pull request: those are the ticket's links.
+
+### Holder and ready
+
+The holder of a ticket is the claim made first. A claim made on another computer before the two met yields to it. The ticket's `holder` and `yielding` claims are shown by `runy ticket show` and in JSON.
+
+A ticket is ready when it is in a column of kind `ready`, is not archived, has no holder and has no open blocker. An open blocker is a `blocked_by` ticket that is on the board, not archived and not in a column of kind `done`.
+
+### What frees a claim
+
+A claim never ends because it is old. It ends when:
+
+- its claimant releases it (`runy ticket release`, `runy ticket done`, the end of `runy ticket work`);
+- someone steals it (`runy ticket claim --steal`, or Take over on the console). Any principal on a daemon or a console page can; a vm cannot. A steal deletes the claims it takes over, and their attempts end as `stolen`;
+- its custodian daemon releases it: as `yielded` when another claim holds the ticket, as `stolen` when it is superseded and still there, and as `abandoned` when the claimant is a vm of that host that no longer exists. A stopped vm keeps its claims. A vm that is deleted or recreated loses them.
+
+A claim whose custodian has left for good is freed only by a steal. A session that is killed without a chance to release keeps its claim until it is released or stolen.
+
+### Races
+
+On one daemon the second claim of a ticket fails with exit 75. On two computers that are apart, both claims succeed locally. After they sync the earlier claim holds the ticket, and ties are broken by token. The later one shows as yielding, its custodian removes it as `yielded`, a running `runy ticket work` for it stops and exits 77, and a later `done` or `release` by it exits 77. Claim times have a resolution of one second and trust the writers' clocks.
+
+### Commands
+
+The commands are in [cli.md](cli.md#claims): `ticket claim`, `release`, `next`, `work`, and `ticket done`, `ticket ls --ready|--mine`. `ticket next --claim` picks and claims in one commit, so two callers of one daemon never get the same ticket. The order of `next` is priority 1, 2, 3, then none, then column order, position and id.
+
+### Checks
+
+A console page may add and release only its own claims and may take one over. An update from a paired computer may not rewrite an existing claim, or an attempt's who, custodian or start.
+
+### The console
+
+The board marks tickets ready, or blocked with a count. A ticket's page has a Claimed by row with Claim, Release and Take over, which asks for a confirmation. The `a` key and a command menu item claim the ticket. A Claimed by filter offers Anyone, Me, Nobody and each holder. The activity shows claim lines. Claim and release cannot be undone.
 
 ## From a vm
 
 (Unreleased) A vm run with `daemon: true` works on the documents of its host, through its link to the host (see [machines.md](machines.md#what-the-remote-can-ask-of-the-hub)). The vm keeps no document of its own.
 
-- `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
+- `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link|claim|release|next|work` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
 - `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "minted": false, "config": null, "written": false }`.
 - A write is recorded as `human:<user>@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`.
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
@@ -152,7 +190,11 @@ Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the sa
 - The CLI in a vm refuses `runy workspace trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
 - Errors that start with `this vm keeps no workspace documents (its board is the host's), and `: `the host's runy <version> does not serve them to its machines: upgrade runy on the host`; `it has no link to the host: <path> is missing; the vm needs `daemon: true` on the host`; `the host could not be asked: <why>`. A machine that is not a vm gets `the host does not serve its workspace documents to this machine`.
 
-There is no per-vm grant yet: every vm with `daemon: true` reads every workspace its host holds and writes tickets in any of them.
+A vm claims, releases and works as itself, with its host as custodian. It may add tickets and comment on any ticket. It may edit, move, link or finish only a ticket that a principal of that vm holds. Otherwise it is refused with `the ticket <t> is not claimed: claim it first`, or `the ticket <t> is held by <by>: claim it first`. A vm cannot steal: `a machine cannot take over someone else's claim: do it on the host`. Each refusal is journaled on the vm.
+
+A daemon inside a vm refuses to start a document of its own. `runy -m <vm> ticket add` run on the host answers that the vm keeps no workspace documents, and to run the command in the vm without `-m` or on the host. `runy workspace show` in a vm says the host.
+
+There is no per-vm grant yet: every vm with `daemon: true` reads every workspace its host holds, adds tickets and comments in any of them, and claims tickets in any of them.
 
 ## The console board
 
@@ -163,7 +205,7 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - A ticket can be dragged within a column and between columns, and added inline in a column. Several tickets can be selected to move or archive together. There are text and label filters and a list view.
 - A ticket opens as its own page, at its own address. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with a field to add more, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, links, holder and creator. Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
 - Undo and redo, a command menu and keyboard shortcuts are available.
-- The board shows how many pages have it open. It does not show who they are, and claims are not shown.
+- The board shows how many pages have it open. It does not show who they are.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
 
 ### A workspace in the trash
@@ -200,5 +242,7 @@ Undo writes the inverse change. Undoing a move leaves both moves in the ticket's
 - Unspecified: dragging by keyboard and by touch on a page is untested, and the announcements a screen reader makes during a drag name raw ids.
 - Unspecified: what the list shows for two peers that have the same name.
 - Unspecified: a computer that was offline for longer than 30 days and never saw the removal brings the workspace back when it reconnects.
-- Unspecified: `runy -m <vm> ticket add` run on the host addresses the vm's own daemon, which keeps no documents: with `daemon: false` the vm has no link and the command fails with the no-link error.
-- Proposed, not built: claims and attempts (`ticket claim`, `release`, `next`), a per-vm grant for documents (`workspace: none|read|write`), `runy workspace export|import|revert|doctor|migrate`, and editing columns and labels. See [proposal 0001](../proposals/0001-workspace-documents.md).
+- Unspecified: a vm with `daemon: false` has no link, so a command that needs the host fails with the no-link error.
+- Unspecified: a session killed without a chance to release keeps its claim until it is released or stolen.
+- Unspecified: `runy ticket watch`, and attempts that record a branch, worktree or pull request, are not built.
+- Proposed, not built: the runner (a resource that watches a board and starts vm instances per ticket), a per-vm grant for documents (`workspace: none|read|write`), `runy workspace export|import|revert|doctor|migrate`, and editing columns and labels. See [proposal 0001](../proposals/0001-workspace-documents.md).
