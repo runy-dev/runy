@@ -2,7 +2,7 @@
 
 Scope: a workspace's shared id, the document the daemon keeps for it, and the board that is the document's first section: columns, tickets, how they are named and changed, who a change is recorded as, and what a write guarantees. The folder a workspace root is, its sources and its resources are in [resources.md](resources.md).
 
-Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm and claims are Unreleased too. The runner is Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
+Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm and claims are Unreleased too, and so are workspace files on their file host, see [Files](#files). The runner is Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
 
 Documentation: none yet.
 
@@ -76,7 +76,7 @@ A ticket is named in a command by its stable key, by its identifier in any case 
 
 **The workspace key** has 2 to 5 characters, a letter first and then letters or digits. It can be typed in any case and is stored in upper case.
 
-- `runy workspace key` prints it, `runy workspace key <KEY>` sets it and `--clear` removes the stored one. In the console it is set from Ticket key... in the workspace menu.
+- `runy workspace key` prints it, `runy workspace key <KEY>` sets it and `--clear` removes the stored one. In the console it is set in the workspace settings, see [The workspace settings page](#the-workspace-settings-page).
 - While none is stored, the key comes from the workspace title: the ASCII letters and digits of the title, leading digits dropped, the first three, in upper case. A title with fewer than two such characters gives `TKT`. A key derived from the title follows a rename of the title. `runy workspace show` prints the key and says when it comes from the title.
 - Changing the key changes every identifier at once. The old prefix no longer names anything.
 - A vm cannot change the key: `a machine cannot change a workspace's key: do it on the host`.
@@ -157,6 +157,63 @@ runy workspace restore [<workspace>] [--as <name>]
 
 Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the same line: any paired computer reads and writes every workspace document, and can trash or restore a workspace for the whole mesh. Updates from paired computers are checked as described in [Sync](#sync), which does not make them right: a peer can still write content that is valid and wrong.  (Unreleased) Changes made on a console page are checked by the daemon, see [the console board](#the-console-board). (Unreleased) A vm run with `daemon: true` reads every workspace its host holds, adds tickets and comments in any of them with `-w` and works on the tickets it claims: there is no per-vm grant yet, see [From a vm](#from-a-vm). Every paired computer stores every workspace's board and comments unencrypted. Secrets MUST NOT be written into a ticket. The only narrowing is `sync off`, which stops this daemon sending and taking one document.
 
+## Files
+
+(Unreleased) A workspace can hold files. This is the first part of [proposal 0002](../proposals/0002-workspace-files.md): files are stored on one computer, the workspace's file host, and do not travel between computers yet.
+
+### The file host
+
+A workspace's file host is one computer: the one the command runs on, or a paired computer. The document names it by the computer's identity in the mesh, with its host label kept as a hint, so renaming the computer leaves it the file host.
+
+- `runy workspace files host` prints it, `runy workspace files host <computer>` sets it, and `--clear` removes it. `<computer>` is `this`, or the host label, the mesh name or the identity of this computer or of a paired computer. An unknown name is refused. A vm and a machine reached over ssh cannot be a file host.
+- The console sets or clears it in the Files section of the workspace settings.
+- While none is set, the first file added sets it to the computer that takes it, in the same change.
+- Changing the file host affects new files only. The files already kept stay where they are.
+- `runy workspace show` prints the file host, with its state: `this computer`, `online`, `offline`, or `not paired` for a computer this one is not paired with.
+
+### Records
+
+The document holds one record per file, and never the bytes. A record has an identifier minted by the daemon that writes it, the sha256 of the bytes, the size, the type decided from the bytes, the name, the file host that holds the bytes, who added it and when, and, once it is deleted, when and by whom. A record is never removed: deleting a file marks it deleted, and a reference to it shows as removed.
+
+A workspace holds at most 20,000 live records.
+
+### Who may write what
+
+- A console page may set or clear the file host. It never writes a record: it sends the file to its daemon, which stores it and writes the record.
+- A vm may do neither. Its `runy file` commands and `runy workspace files host` are refused as commands for the host: `a machine cannot change a workspace's file host: do it on the host`. Reading and adding files from a vm is not built yet.
+- An update from a paired computer may add records and mark them deleted. It may not remove a record, restore a deleted one or rewrite one.
+- A workspace in the trash takes none of these changes.
+
+### Limits
+
+A file is at most 50 MiB, a workspace holds at most 5 GiB of files, and an upload is refused when it would leave the disk of the file host under 2 GiB free. The size is checked while the bytes arrive, whatever the client announced. A refused upload keeps nothing.
+
+### References
+
+A ticket's description or a comment refers to a file by its record identifier: `![name](runy-file:<id>)` for an image and `[name](runy-file:<id>)` for anything else. `runy file add` prints the reference to paste. The reference holds no workspace or computer, so it does not change if the file host does.
+
+### How the console reads files
+
+The console uploads a file with a request to `/files/<workspace>`, with the file as the body, its size announced and its name given, and reads it at `/files/<workspace>/<id>`, with `?download=1` to force a download.
+
+- An upload needs the console's own origin and an announced size. A request from another site is refused, and a body without a size is refused.
+- A file is served with the type decided from its bytes, never the one the client claimed. Only recognised raster images, audio, video and plain text that is clean UTF-8 are shown inline. Everything else, including SVG, HTML, XML and PDF, is a download.
+- Every response forbids the browser from guessing the type, carries a content security policy that allows nothing to run and sandboxes the document, and allows only the same origin to use it. A read from another site is refused. A read with no fetch metadata, such as a link typed in the address bar or the command line, is allowed.
+- A part of a file can be requested, and a repeat request is answered as not modified.
+- A file over the limit is answered with 413, and a full workspace or disk with 507.
+
+### Where the bytes are kept
+
+The file host keeps a workspace's files in its data folder, one folder per workspace, and in it one folder per file, named by the file's hash under two levels of folders made from the first four hex digits of the hash. A file is written under a temporary name, checked for its size and hash, and then moved into place whole, so a crash never leaves a half-written one. The same bytes added twice to a workspace are kept once. Two workspaces never share bytes.
+
+### Not built yet
+
+- Files do not travel between computers. A workspace whose file host is another computer refuses adding and reading files here, and says so.
+- A vm cannot add or read files.
+- Nothing cleans up: a file nothing refers to stays, and the bytes of a deleted file stay on the file host.
+- There is no command to move files to a new file host.
+- There is no S3-compatible store.
+
 ## Claims
 
 (Unreleased) A claim says who works on a ticket. It is a record on the ticket, not a lock.
@@ -225,6 +282,15 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - The board shows how many pages have it open. It does not show who they are.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
 
+### The workspace settings page
+
+(Unreleased) The settings of a workspace are at `/board/<workspace>/settings`, opened from Settings in the workspace menu and Workspace settings in the command menu. The top bar steps back to the board, and so does Escape. A workspace in the trash, or written by a newer runy, has its controls disabled. Edits go through the board's changes, so undo and the save state work as on the board.
+
+- **General:** the title, the ticket key with the key the title gives while none is stored, the workspace id with a copy action, and the checkouts on this computer.
+- **Sync:** whether this computer syncs the workspace and the state of each paired computer, read only, with the command that changes it.
+- **Files:** the file host, as a choice between this computer, each paired computer and none.
+- **Danger zone:** move the workspace to the trash, and restore it.
+
 ### A workspace in the trash
 
 A workspace in the trash shows a banner, `This workspace is in the trash: its board takes no changes.`, with who moved it there and when, when every computer drops its copy, and a Restore button. Writes are disabled, and the workspace switcher marks the workspace `in the trash`. `Move <title> to the trash...` in the switcher and the command menu asks for a confirmation that says the board stays readable, takes no changes on every paired computer, is dropped after 30 days unless restored, and that checkouts and files are not touched. A page may trash and restore a workspace, recorded as the page's user. It cannot change sync.
@@ -251,6 +317,7 @@ Undo writes the inverse change. Undoing a move leaves both moves in the ticket's
 
 ## Open questions
 
+- Unspecified: what happens to a file that a deleted ticket referred to: nothing cleans up yet.
 - Unspecified: the exact text output of `runy board`, `runy ticket ls` and `runy ticket show`.
 - Unspecified: the limits on the size of a title, body, comment, or the number of tickets.
 - Unspecified: what the document keeps of history, and how it grows.

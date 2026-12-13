@@ -203,6 +203,7 @@ runy workspace show [--document] [--format text|json]
 runy workspace id [--write] [--format text|json]
 runy workspace sync [on|off] [--format text|json]
 runy workspace key [<KEY>] [--clear] [--as <NAME>] [--format text|json]
+runy workspace files host [<COMPUTER>] [--clear] [--as <NAME>] [--format text|json]
 runy workspace trash [<WORKSPACE>] [--as <NAME>] [--format text|json]
 runy workspace restore [<WORKSPACE>] [--as <NAME>] [--format text|json]
 ```
@@ -212,6 +213,7 @@ runy workspace restore [<WORKSPACE>] [--as <NAME>] [--format text|json]
 - `ls` lists the workspaces the daemon knows: id, title, tickets by column kind and checkouts, then the state of each peer. A line looks like `ws_4k7m2q9x1a8c  proj  (1 backlog)  [laptop: current]`. It ends in `[sync off]` when sync is off here. A removed workspace shows `removed <time> by <who>, dropped in <N> days`, and `(removed, dropped here)` once this daemon's copy is gone. The workspaces of other computers are listed with no checkouts.
 - `show` lists a workspace's checkouts, the size of its document and the content that could not be read. `--document` prints the whole document as JSON. It adds a line `sync: on (laptop: current)`, `sync: on` (no peers) or `sync: off (the document stays on this daemon)`. A removed workspace has a `removed:` line. For a checkout whose document has not arrived it says `document: not on this daemon yet`.
 - `id` prints the id of the workspace of the checkout the current directory is in, or nothing when it has none. `--write` mints an id if there is none and writes it as the first key, `id`, of the checkout's config file, so other clones of the repository share it. A root with no config file gets a `.runy.json`. When the config already has an id, `--write` changes nothing: it prints the id and says `already in <file>`. A config `id` that is not a workspace id is an error. The id in a config wins over the one the daemon holds for the checkout.
+- `files host` prints the workspace's file host as `<label> (<state>)`, where the state is `this computer`, `online`, `offline` or `not paired`, see [workspaces.md](workspaces.md#the-file-host). `files host <COMPUTER>` sets it: `this`, or this computer's or a paired computer's host label, mesh name or mesh id. `--clear` unsets it. An unknown computer is refused, and so is a vm. It prints the file host, and on standard error `the file host was <label> (<state>) already` or `no file host was set` when nothing changed. With none set it prints a hint that the first upload sets it. With `--format json` it prints `{ "file_host", "changed" }`, where a file host is `{ "id", "label", "state", "set_at", "set_by" }` or null, and a workspace has `"file_host"`. `show` has a `file host:` line, `file host: none (the first upload sets it)` when none is set.
 - `key` prints the workspace's key, see [workspaces.md](workspaces.md#ticket-identifiers). `key <KEY>` sets it, in any case, stored in upper case, and `--clear` removes the stored one, going back to the key the title gives. It prints the key, and on standard error `the key was <KEY> already` when nothing changed, or `from the title: ...` when a printed key is derived. `show` has a `key:` line that says `(from the title)` for a derived key. With `--format json`, `key` prints `{ "key", "derived", "changed" }` and a workspace in `show` has `"key"` and `"key_derived"`.
 - `sync` with no argument prints `on` or `off` for the workspace. `sync on` and `sync off` set it and print the new value. Setting the value it already has also prints `<id> was off already` (or `on`) on standard error. A checkout whose document is not on the daemon yet fails with `... has no document on this daemon yet`. See [workspaces.md](workspaces.md#sync).
 - `trash` and `restore` remove a workspace and take it back, see [workspaces.md](workspaces.md#removing-a-workspace). Without a name they act on the workspace of the checkout the current directory is in; `-w` works; a name together with `-w` is an error. `--as <NAME>` records the change as `agent:<NAME>@<host>` instead of `human:<user>@<host>`. `trash` prints `removed <id> (<title>)`, or `<id> was removed already`, and on standard error `removed <time> by <who>: it takes no writes, and every daemon drops its copy at <time> (in 30 days) unless `runy workspace restore <id>` takes it back`. `restore` prints `restored <id> (<title>)`, or `<id> is not removed`.
@@ -279,6 +281,28 @@ With `--format json`, a ticket has `"ready"`, `"open_blockers"`, `"holder"?`, `"
 ### In a vm
 
 (Unreleased) Inside a vm run with `daemon: true`, `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link|claim|release|next|work` and `runy workspace ls|show|id` act on the host's documents, see [workspaces.md](workspaces.md#from-a-vm). `-w` names any workspace the host holds. `runy workspace trash`, `restore`, `sync` and `id --write` are refused in a vm with exit 1 and `` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link``. The host refuses a vm deleting or archiving a ticket, restoring an archived one, changing a workspace's title and starting a workspace's document, with exit 1 and nothing changed. A vm may edit, move, link or finish only a ticket it holds and cannot steal a claim. A vm without a link, or with a host that does not serve documents, is told so and is not given a board of its own.
+
+## `runy file`
+
+(Unreleased) A workspace's files, see [workspaces.md](workspaces.md#files).
+
+```sh
+runy file add <PATH>... [--name <NAME>] [--ticket <TICKET> [--comment]] [--as <NAME>] [--format text|json]
+runy file get <FILE> [-o <PATH>|-o -]
+runy file ls [--all] [--format text|json]
+runy file rm <FILE>... [--as <NAME>] [--format text|json]
+```
+
+All take `-w`, `-m` and `--host` as `runy ticket` does. A file is named by its id, the start of an id that only one file has, or its reference (`runy-file:<id>`).
+
+- `add` stores each file and adds its record in one write, and prints `<id>  <reference>` for each. When no file host is set, it sets this computer and says `this computer is now the workspace's file host` on standard error. `--name` names the file and takes one path only. `--ticket` appends the reference to the ticket's description in the same write, or posts it as a comment with `--comment`, and says which on standard error.
+- `get` writes the file to its name in the current folder, or to `-o <PATH>`, or to standard output with `-o -`, and prints `<id> written to <path>`. A deleted file fails with `the file <id> was deleted by <who>`.
+- `ls` lists the workspace's files, one per line: id, size, type, name, who added it and when. `--all` includes deleted files, marked `(deleted)`.
+- `rm` marks files deleted and prints `<id> deleted`, or `<id> was deleted already`. Whatever refers to a file keeps its reference. The bytes stay for now.
+
+With `--format json`, each prints `{ "workspace", "files": [ <file> ] }`, and `add` also has `"ticket"` when one was given and `"host_set"`. A file is `{ "id", "name", "sha256", "size", "type", "host", "host_label", "by", "at", "deleted"?: { "at", "by" }, "reference" }`, with times in RFC 3339.
+
+The limits are those of [workspaces.md](workspaces.md#limits). A workspace whose file host is another computer refuses `add` and `get` here: files do not travel between computers yet. In a vm these commands are refused as commands for the host.
 
 ## `runy gc`
 
