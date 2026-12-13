@@ -180,7 +180,7 @@ A workspace holds at most 20,000 live records.
 ### Who may write what
 
 - A console page may set or clear the file host. It never writes a record: it sends the file to its daemon, which stores it and writes the record.
-- A vm may do neither. Its `runy file` commands and `runy workspace files host` are refused as commands for the host: `a machine cannot change a workspace's file host: do it on the host`. Reading and adding files from a vm is not built yet.
+- A vm may not set or clear the file host: `a machine cannot change a workspace's file host: do it on the host`. It may add and read files through its host, see [Files from a vm](#files-from-a-vm). It may not delete a file.
 - An update from a paired computer may add records and mark them deleted. It may not remove a record, restore a deleted one or rewrite one.
 - A workspace in the trash takes none of these changes.
 
@@ -202,6 +202,18 @@ The console uploads a file with a request to `/files/<workspace>`, with the file
 - A part of a file can be requested, and a repeat request is answered as not modified.
 - A file over the limit is answered with 413, and a full workspace or disk with 507.
 
+### Files from a vm
+
+(Unreleased) Inside a vm run with `daemon: true`, `runy file add`, `get` and `ls` go to the host's daemon over the vm's link and act on the workspace of the checkout that declares the vm, or with `-w` on any workspace the host holds. The vm keeps no file and no copy. The host stores the file, or sends it to the workspace's file host, as for its own callers.
+
+- A file a vm adds is recorded as added by `human:<user>@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@` from the link.
+- A vm may add files of at most 25 MiB each, and 500 MiB in a rolling day. The host counts this per vm, also when it passes the file on to another computer, including bytes it already held, and the count starts afresh when the host's daemon restarts. A refusal names the vm and the allowance. Reads have no allowance.
+- `runy file add --ticket` from a vm appends to the description only of a ticket the vm holds. On another ticket it is refused before any byte is stored: `the ticket <ticket> is not claimed: claim it first`. With `--comment` it works on any ticket, and there is no fallback from the first form to the second.
+- `runy file rm` from a vm is refused: `a machine cannot delete a file: do it on the host`.
+- A vm cannot start a workspace's document by adding a file: `a machine cannot start a workspace's document: do it on the host`. When the workspace has a document and no file host yet, a vm's first upload makes the vm's host the file host.
+- Each refusal exits 1, changes nothing and is journaled on the vm with its reason.
+- A vm whose host runs a runy that does not serve files to its machines is told to upgrade runy on the host. A machine that is not a vm of the host is not served.
+
 ### Between computers
 
 - A file added on a computer that is not the file host is sent to the file host, which stores it. The record is written only after the file host answers with the size and hash it stored. The uploading computer keeps a cached copy too.
@@ -218,7 +230,6 @@ The file host keeps a workspace's files in its data folder, one folder per works
 
 ### Not built yet
 
-- A vm cannot add or read files.
 - Nothing cleans up on the file host: a file nothing refers to stays, and the bytes of a deleted file stay.
 - There is no command to move files to a new file host.
 - There is no S3-compatible store.

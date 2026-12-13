@@ -302,7 +302,7 @@ All take `-w`, `-m` and `--host` as `runy ticket` does. A file is named by its i
 
 With `--format json`, each prints `{ "workspace", "files": [ <file> ] }`, and `add` also has `"ticket"` when one was given and `"host_set"`. A file is `{ "id", "name", "sha256", "size", "type", "host", "host_label", "by", "at", "deleted"?: { "at", "by" }, "reference" }`, with times in RFC 3339.
 
-The limits are those of [workspaces.md](workspaces.md#limits). When the file host is offline, not paired or on an older runy, `add` fails with an error that names it, and nothing is queued or recorded; `get` still works for files this computer has fetched. The file host's own refusals (over the limit, a full workspace or disk) are reported in its words. A transfer fails after 60 seconds without a byte moving, see [workspaces.md](workspaces.md#between-computers). In a vm these commands are refused as commands for the host.
+The limits are those of [workspaces.md](workspaces.md#limits). When the file host is offline, not paired or on an older runy, `add` fails with an error that names it, and nothing is queued or recorded; `get` still works for files this computer has fetched. The file host's own refusals (over the limit, a full workspace or disk) are reported in its words. A transfer fails after 60 seconds without a byte moving, see [workspaces.md](workspaces.md#between-computers). Inside a vm run with `daemon: true`, `add`, `get` and `ls` act on the host's files and `rm` is refused, see [workspaces.md](workspaces.md#files-from-a-vm): a vm adds files of at most 25 MiB and 500 MiB a day, and `add --ticket` without `--comment` works only on a ticket the vm holds.
 
 ## `runy gc`
 
