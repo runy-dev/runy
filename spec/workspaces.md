@@ -190,7 +190,15 @@ A file is at most 50 MiB, a workspace holds at most 5 GiB of files, and an uploa
 
 ### References
 
-A ticket's description or a comment refers to a file by its record identifier: `![name](runy-file:<id>)` for an image and `[name](runy-file:<id>)` for anything else. `runy file add` prints the reference to paste. The reference holds no workspace or computer, so it does not change if the file host does.
+(Unreleased) A ticket's description or comment refers to files and to other tickets with links of one scheme, `runy://`. The same rules are read by the daemon, the CLI and the console.
+
+- **A file** is `runy://file/<id>`, written `![name](runy://file/<id>)` for an image and `[name](runy://file/<id>)` for anything else, where `<id>` is the file's record identifier. `runy file add` prints the reference to paste. It holds no workspace or computer, so it does not change if the file host does. The form written before, `runy-file:<id>`, is still read everywhere and is no longer written, so a file that only an old text refers to is kept.
+- **A ticket** (a mention) is `[DSK-12](runy://ticket/<key>)`, where `<key>` is the ticket's stable key, which a renumbering leaves alone. The label is a hint of what the identifier was when the mention was written: readers show the ticket's current identifier and title.
+- The scheme is read in lowercase only, wherever it stands in the text: in a link, an image, bare or inside other text. A file id is the 36 characters after the scheme, a UUID with hyphens, its hex digits in either case. A ticket key is the run of letters, digits, hyphens and underscores after the scheme. Anything else after the scheme is no reference. The label of a link plays no part in what is referred to.
+- File references count inside code, so a file is kept when in doubt. Mentions do not: a mention inside a code span or a fenced code block is text.
+- A mention is no relation between tickets: nothing but the text is stored. A ticket's "Mentioned in" is derived from the texts of the other tickets, archived ones included, and a ticket's mention of itself is left out.
+
+On the command line `runy ticket add`, `edit`, `comment` and `done --comment` write mentions, see [cli.md](cli.md#runy-board-and-runy-ticket).
 
 ### How the console reads files
 
@@ -228,7 +236,8 @@ Known gaps: on a third computer a record can arrive before the file host has the
 
 (Unreleased) The file host deletes files nobody needs. This deletes data.
 
-- **A reference.** A ticket refers to a file when its description or one of its comments contains `runy-file:<id>`, bare or inside a link, in any case. Archived tickets count. The daemon and the console use the same rule.
+- **A reference.** A ticket refers to a file when its description or one of its comments refers to it in either form, see [References](#references). Archived tickets count. The daemon and the console use the same rule.
+- **Upgrade the file host first.** A file host on an earlier nightly that already deletes unreferred files does not know `runy://file/` and would delete a file that only a new reference names.
 - **Files no ticket refers to.** A live file that no ticket refers to is deleted by its file host 7 days after the host first saw it unreferred, and never before the file is 7 days old. The host keeps that clock itself, across restarts. It starts over when the file is referred to again, when the host has not looked for more than a day, and when its clock went back. Deleting marks the record deleted, by `runy@<host>`, and removes the bytes unless another live record names them.
 - **Bytes no live record names**, after `runy file rm` or for an upload whose record was never written, are removed 24 hours after the later of when they were stored and that deletion. Bytes removed by the sweep of unreferred files go with their record.
 - **Never deleted or counted:** the files of a workspace in the trash (restoring it starts the clocks again), the files of a workspace a newer runy wrote, and an upload in flight.
@@ -322,10 +331,23 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - The board takes the whole page: the resource tree is not shown, and the breadcrumb's first crumb leads back to it. The top bar holds the workspace switcher and the sync state after the breadcrumb, and undo, redo, the command menu, the shortcuts and New ticket before the page links. One row under the bar holds the view, the text filter, labels and archived.
 - Columns show their ticket counts and the column's kind as a status circle. A ticket shows its id, an avatar of the holder or else the creator (square for an agent), its title, priority bars, labels and the number of comments. The list view is flat rows in groups, each with a button to add a ticket.
 - A ticket can be dragged within a column and between columns, and added inline in a column. Several tickets can be selected to move or archive together. There are text and label filters and a list view. The text filter matches titles, the start of a stable key, or a whole number.
-- A ticket opens as its own page, at `/board/<workspace>/<identifier>`. Other forms that name the ticket are replaced by the identifier. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with a field to add more, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, links, holder and creator. Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
+- A ticket opens as its own page, at `/board/<workspace>/<identifier>`. Other forms that name the ticket are replaced by the identifier. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with a field to add more, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, links, holder and creator. The description is edited in place and saved when the editor is left, and an archived ticket's description is read only; see [The editor](#the-editor). Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
 - Undo and redo, a command menu and keyboard shortcuts are available.
 - The board shows how many pages have it open. It does not show who they are.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
+
+### The editor
+
+(Unreleased) The description and the comment box of a ticket's page are a rich text editor over Markdown. Comments are shown as Markdown and written in the same editor, and posted with Cmd or Ctrl and Enter or the button; a refused comment stays in the box.
+
+- Markdown is what is stored. Text that is opened and not edited is stored unchanged, an edit rewrites only the blocks it touches, and Markdown the editor does not model is shown as source and kept. A switch shows the Markdown itself.
+- File references show as images and chips. A save that would lose a file reference nobody deleted is refused.
+- Escape leaves the editor first and the page second.
+- The editor loads on demand, and the text shows as written until it has.
+
+### Edits made at the same time
+
+A description saved in the console is the change from the text as it was when editing started, merged line by line with what another computer, an agent or the CLI wrote meanwhile. Both sides' lines survive. A line both rewrote is kept in both versions, the other side's first, with no conflict markers, and a save that changes nothing writes nothing. While the text changes underneath, the page keeps the draft and says the changes will be merged when the editor is left.
 
 ### The workspace settings page
 

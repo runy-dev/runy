@@ -228,19 +228,19 @@ All take `-w`, `-m` and `--host`. With `--format json`: `ls` prints `{ "workspac
 
 ```sh
 runy board [--format text|json]
-runy ticket add <TITLE> [-d <TEXT>|-d -] [--column <COLUMN>] [--label <LABEL>]... [--priority <N>]
+runy ticket add <TITLE> [-d <TEXT>|-d -] [--no-mentions] [--column <COLUMN>] [--label <LABEL>]... [--priority <N>]
               [--parent <TICKET>] [--blocked-by <TICKET>]... [--top|--bottom|--before <TICKET>|--after <TICKET>]
 runy ticket ls [--column <COLUMN>|--kind <KIND>] [--label <LABEL>]... [--ready] [--mine] [--all]
-runy ticket show <TICKET>
-runy ticket edit <TICKET> [--title <TITLE>] [-d <TEXT>|-d -] [--priority <N>] [--label [+|-]<LABEL>]...
+runy ticket show <TICKET> [--raw]
+runy ticket edit <TICKET> [--title <TITLE>] [-d <TEXT>|-d -] [--no-mentions] [--priority <N>] [--label [+|-]<LABEL>]...
                [--parent <TICKET>] [--blocked-by [+|-]<TICKET>]...
 runy ticket mv <TICKET> <COLUMN> [--top|--bottom|--before <TICKET>|--after <TICKET>]
-runy ticket done <TICKET> [--comment <TEXT>]
+runy ticket done <TICKET> [--comment <TEXT>] [--no-mentions]
 runy ticket claim <TICKET> [--steal] [--note <TEXT>]
 runy ticket release <TICKET> [--outcome <TEXT>] [--claim <TOKEN>]
 runy ticket next [--label <LABEL>]... [--claim] [--wait] [--note <TEXT>]
 runy ticket work <TICKET>|--next [--label <LABEL>]... [--wait] [--done] [--note <TEXT>] -- <COMMAND>...
-runy ticket comment <TICKET> <TEXT>|-
+runy ticket comment <TICKET> <TEXT>|- [--no-mentions]
 runy ticket link <TICKET> [--branch <BRANCH>] [--pr <URL>] [--worktree <NAME>] [--vm <NAME>]
 runy ticket archive <TICKET> [--restore]
 runy ticket rm <TICKET>
@@ -251,11 +251,12 @@ Every command takes `--format text|json` (default `text`) and `-w`, `-m` and `--
 - `board` shows the columns with their tickets. Archived tickets and hidden columns are left out.
 - `ticket add` prints `<identifier> added to <column>` and puts it in the first `backlog` column, last, unless `--column` or a place is given. `-d -` reads the description from standard input. `--priority` is 0 to 3: 1 is the highest and 0 is none. `--label` and `--blocked-by` repeat. A checkout with no workspace id gets one with its first ticket.
 - `ticket ls` lists tickets in board order: identifier, column, priority, title, labels. `--column` takes a column's id, title or kind, and is exclusive with `--kind`. Several `--label` select the tickets that have all of them. `--all` includes archived tickets. (Unreleased) `--ready` lists only ready tickets and `--mine` only those the caller holds. A row ends with the holder or what the ticket waits for.
-- `ticket show` prints a ticket's fields, description, comments and activity, and (Unreleased) its holder, a yielding claim, its blockers, whether it is ready and its attempts.
+- `ticket show` prints a ticket's fields, description, comments and activity, and (Unreleased) its holder, a yielding claim, its blockers, whether it is ready and its attempts. (Unreleased) A mention in the text is shown as the target's current identifier, marked `(archived)`, or `(removed)` with the label it was written with when the ticket is gone. A `mentions:` line lists the tickets mentioned with their titles, and a `Mentioned in:` section lists the tickets whose description or comments mention this one, derived from the texts and stored nowhere. `--raw` prints the text as stored, mentions as links. With `--format json` the ticket also has `"mentions": [ { "key", "id", "title", "state": "live"|"archived"|"removed" } ]` and `"mentioned_in": [ { "ticket", "key", "title", "in": "description"|"comment", "comment"? } ]`; `runy board --format json` does not.
 - `ticket edit` changes only what is given. `--label` and `--blocked-by` add with `x` or `+x` and remove with `-x`. An empty `--parent` clears the parent.
 - `ticket mv` moves a ticket to a column, last unless a place is given. `.` as the column means the one the ticket is in, to reorder it.
 - `ticket done` moves a ticket to the first `done` column and adds `--comment` as a comment. (Unreleased) It also releases the caller's claim as `done`, and refuses a ticket someone else holds with exit 77 and a message naming `ticket mv <ticket> done`.
 - `ticket comment -` reads the comment from standard input.
+- (Unreleased) Mentions: `ticket add -d`, `edit -d`, `comment` and `done --comment` turn `@DSK-12` (this workspace's key, in any case, after a space or punctuation) and `runy://ticket/DSK-12` into the link `[DSK-12](runy://ticket/<key>)`, see [References](workspaces.md#references). `runy://ticket/12` and the start of a stable key are completed too. Code spans and fenced code are left as they are, and an identifier no ticket has refuses the command before anything is written, naming it. `--no-mentions` keeps the text literal. `@12` and an identifier of another key stay text. From a vm the same rules apply, against the host's board.
 - `ticket link` sets what a ticket's work lives in. An empty value clears that link.
 - `ticket archive` takes a ticket off the board and keeps it. `--restore` puts it back.
 - `ticket rm` deletes a ticket for good. Normally its number is not used again.
@@ -295,9 +296,9 @@ runy file ls [--all] [--format text|json]
 runy file rm <FILE>... [--as <NAME>] [--format text|json]
 ```
 
-All take `-w`, `-m` and `--host` as `runy ticket` does. A file is named by its id, the start of an id that only one file has, or its reference (`runy-file:<id>`).
+All take `-w`, `-m` and `--host` as `runy ticket` does. A file is named by its id, the start of an id that only one file has, or its reference (`runy://file/<id>`, or the older `runy-file:<id>`).
 
-- `add` stores each file and adds its record in one write (on a computer that is not the file host, the file is sent to the file host first, and the record is written once it has kept it), and prints `<id>  <reference>` for each. When no file host is set, it sets this computer and says `this computer is now the workspace's file host` on standard error. `--name` names the file and takes one path only. `--ticket` appends the reference to the ticket's description in the same write, or posts it as a comment with `--comment`, and says which on standard error.
+- `add` stores each file and adds its record in one write (on a computer that is not the file host, the file is sent to the file host first, and the record is written once it has kept it), and prints `<id>  <reference>` for each, the reference as `![name](runy://file/<id>)` for an image and `[name](runy://file/<id>)` otherwise. When no file host is set, it sets this computer and says `this computer is now the workspace's file host` on standard error. `--name` names the file and takes one path only. `--ticket` appends the reference to the ticket's description in the same write, or posts it as a comment with `--comment`, and says which on standard error.
 - `get` fetches a file held by another computer once and keeps a cached copy. It writes the file to its name in the current folder, or to `-o <PATH>`, or to standard output with `-o -`, and prints `<id> written to <path>`. A deleted file fails with `the file <id> was deleted by <who>`.
 - `ls` lists the workspace's files, one per line: id, size, type, name, who added it and when. A file held by another computer ends with `on <label>`, or `on <start of its id> (not paired)` for a computer this one is not paired with. `--all` includes deleted files, marked `(deleted)`. On the file host, a live file no ticket refers to is marked `(unreferred, deleted after <time>)`, and JSON has `"deletes_at"`. Other computers show nothing, because the clock lives on the file host.
 - `rm` marks files deleted and prints `<id> deleted`, or `<id> was deleted already`. Whatever refers to a file keeps its reference. The bytes are removed 24 hours later unless another live record names them.

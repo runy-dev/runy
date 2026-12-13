@@ -53,8 +53,8 @@ Records are written by daemons. A console page cannot write one: it uploads thro
 A ticket description or a comment refers to a file with standard Markdown and a scheme of its own:
 
 ```
-![screenshot.png](runy-file:<id>)
-[build.log](runy-file:<id>)
+![screenshot.png](runy://file/<id>)
+[build.log](runy://file/<id>)
 ```
 
 The first form is an image, the second an attachment. The reference holds no workspace and no host: the workspace is the one of the ticket, and the record names the host. A reference to a deleted file shows as `file removed`. Until the console has an editor that shows the references inline, the ticket page shows an attachment strip under the description and under each comment, with thumbnails of the images.
@@ -178,7 +178,7 @@ Stages 1 and 2 are independent. A stage ships only with the earlier stages it ne
 - A workspace with no files is unchanged. The `files` records and the host setting are added to the document the first time they are used, and a workspace that never uses them has the same document as before.
 - A computer running a runy older than this feature keeps relaying the document and ignores what it does not understand, as for any new part of the document. It shows the references as plain text. It cannot upload, serve or fetch files, and it is not a file host.
 - A computer that is not the file host and runs an older runy cannot show a file that only the host has.
-- A ticket that contains a `runy-file:` reference on a computer without this feature shows the text as written.
+- A ticket that contains a `runy://file/` reference on a computer without this feature shows the text as written.
 - Files can only be added on a computer that knows the feature, so no existing file or reference is affected.
 
 ## Alternatives
@@ -222,7 +222,7 @@ Where the built stages differ from the text above:
 - The console's upload route needs the console's own origin and an announced size, and answers 413 for a file over the limit and 507 for a full workspace or disk. The console takes pasted and dropped files and has a paperclip button, with at most two uploads at a time, on the ticket's description and comment box.
 - The file host is named by the computer's identity in the mesh with its label as a hint. `runy workspace files host` takes `this`, a host label, a mesh name or an identity. `runy workspace show` prints the file host and its state.
 - The sweep's clock is kept by the file host, counted from when it first saw a file unreferred and never before the file is 7 days old, where the proposal counts from when the file stopped being referred to. It starts over when the file is referred to again, when the host has not looked for more than a day, or when its clock went back. Bytes no live record names are removed 24 hours after the later of their storing and the deletion.
-- A reference is any `runy-file:<id>` in a description or a comment, bare or inside a link, in any case, and archived tickets count. The daemon and the console use the same rule. `runy file ls` marks an unreferred file on the file host with its deletion time, and `runy gc` lists what is due and what is deleted later. A workspace in the trash is not swept.
+- A reference is `runy://file/<id>`, and the form the proposal used, `runy-file:<id>`, is still read; both are read in lowercase scheme only, anywhere in a description or a comment, code included, and archived tickets count. The daemon and the console use the same rule. `runy file ls` marks an unreferred file on the file host with its deletion time, and `runy gc` lists what is due and what is deleted later. A workspace in the trash is not swept.
 - A record keeps its first host and gains a move that names the new one, with when, by whom and under which file host setting, instead of the record's host being rewritten. An older runy keeps reading the first host while the old bytes last. A move may name only the workspace's file host.
 - `runy workspace files migrate` runs only on the file host, and is refused elsewhere, with no file host, in a vm and from the console. It uses bytes already stored or cached, otherwise fetches them into the store, and changes the record only then. The computer a file moved from keeps serving it and deletes its bytes a day after the move, keeping bytes whose record names a computer it is not paired with. A source that cannot be reached is skipped with the reason and the command exits 1.
 - The S3 backend is not built.
