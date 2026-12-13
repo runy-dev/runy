@@ -265,7 +265,7 @@ The runner of stage 6 is not designed here. In outline, a resource on some daemo
 
 ## Status
 
-Draft (2026-12-12). Stages 1 (a local document, the board and the ticket commands on one daemon), 2 (sync of documents between paired computers), 3 (the console board), 4 (access from a vm) and 5 (claims) are implemented in the nightly channel and described in [spec/workspaces.md](../spec/workspaces.md) and [spec/cli.md](../spec/cli.md#runy-board-and-runy-ticket). The remaining stage (the runner) is not built.
+Draft (2026-12-12). Stages 1 (a local document, the board and the ticket commands on one daemon), 2 (sync of documents between paired computers), 3 (the console board), 4 (access from a vm) and 5 (claims) are implemented in the nightly channel and described in [spec/workspaces.md](../spec/workspaces.md) and [spec/cli.md](../spec/cli.md#runy-board-and-runy-ticket). Ticket identifiers of the form `<KEY>-<number>` (`DSK-12`) are in the nightly channel too, and the runner is the only stage not built.
 
 Where the implemented stages differ from the text above:
 
@@ -293,6 +293,7 @@ Where the implemented stages differ from the text above:
 - A claim has no session held by a daemon: it is released by its claimant, stolen, or freed by its custodian when it yields or its vm is gone. A session that is killed without a chance to release keeps its claim until it is released or stolen. `ticket work` stops the command when the claim is lost and exits 77.
 - A steal deletes the claims it takes over and their attempts end as `stolen`, where the proposal has a `supersedes` list that keeps them.
 - There is no `ticket watch` and no presence beyond the page count. Attempts carry who, custodian, start, end and outcome, and no branch, worktree, pull request, vm or task run.
-- The environment variable is `RUNY_TICKET`, with `RUNY_WORKSPACE` and `RUNY_CLAIM`. The exit codes are 69, 75 and 77 for `claim`, `release`, `next`, `work` and `done`, and 127 when the command does not start.
+- The environment variables are `RUNY_TICKET` (the stable key), `RUNY_TICKET_ID` (the identifier), `RUNY_WORKSPACE` and `RUNY_CLAIM`. The exit codes are 69, 75 and 77 for `claim`, `release`, `next`, `work` and `done`, and 127 when the command does not start.
 - A vm cannot steal and may edit, move, link or finish only a ticket it holds, which narrows the guest policy above. A console page may add and release only its own claims and may take one over.
 - `ticket next` orders by priority (1, 2, 3, none), then column order, position and id, and `--wait` waits for a ready ticket.
+- A ticket is identified as `<KEY>-<number>`, such as `DSK-12`, not by `t-` and 5 characters. The workspace key is 2 to 5 characters, set with `runy workspace key` or derived from the title, and the creator gives the next number in the same commit. Each ticket also has a stable key, a UUID (version 7), that never changes and that parents and blockers refer to. A ticket is named by its stable key, its identifier in any case, the bare number, or the start of a stable key that one ticket has. Two computers that create while apart can give one number twice and an older writer gives none, so a daemon repairs them, and a number can change once after a sync. Changing the key changes every identifier at once.

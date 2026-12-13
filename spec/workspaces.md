@@ -31,7 +31,7 @@ A document written by a newer runy than the daemon understands is read-only: rea
 
 The document survives daemon restarts and in-place upgrades.
 
-`runy workspace ls` lists the workspaces the daemon knows, with their id, title, tickets by column kind and checkouts. `runy workspace show` lists one workspace's checkouts, the size of its document and its problems, and with `--document` prints the whole document as JSON.
+`runy workspace ls` lists the workspaces the daemon knows, with their id, title, tickets by column kind and checkouts. `runy workspace show` lists one workspace's key, its checkouts, the size of its document and its problems, and with `--document` prints the whole document as JSON.
 
 ## The board
 
@@ -51,7 +51,9 @@ A ticket has:
 
 | field | meaning |
 |---|---|
-| `id` | `t-` and 5 characters. Ids are not sequential, and the id of a deleted ticket is never used again |
+| `id` | the identifier, `<KEY>-<number>` such as `DSK-12`, see [Ticket identifiers](#ticket-identifiers) |
+| `key` | the stable key, which never changes: a UUID (version 7, made from the creation time, lowercase with hyphens). The parent and blockers inside the document refer to it |
+| `number` | the number in the identifier |
 | `title` | one line of text |
 | `body` | the description, Markdown |
 | `column`, `kind` | the column the ticket is in, and that column's kind |
@@ -66,7 +68,22 @@ A ticket has:
 
 A ticket's column and position are fields of the ticket, so a ticket is always in exactly one place.
 
-A ticket is named in a command by its id (`t-4f2ka`), the id without `t-` (`4f2ka`), or a prefix of either that only one ticket has. An ambiguous or unknown name is an error that says so.
+A ticket is named in a command by its stable key, by its identifier in any case (`dsk-12`), by the bare number (`12`), or by the start of a stable key that only one ticket has. An ambiguous or unknown name is an error that says so.
+
+### Ticket identifiers
+
+(Unreleased) A ticket is shown everywhere as `<KEY>-<number>`, for example `DSK-12`: on the command line, on the board, on the ticket page and in messages. `<KEY>` is the workspace's key and `<number>` is the ticket's number.
+
+**The workspace key** has 2 to 5 characters, a letter first and then letters or digits. It can be typed in any case and is stored in upper case.
+
+- `runy workspace key` prints it, `runy workspace key <KEY>` sets it and `--clear` removes the stored one. In the console it is set from Ticket key... in the workspace menu.
+- While none is stored, the key comes from the workspace title: the ASCII letters and digits of the title, leading digits dropped, the first three, in upper case. A title with fewer than two such characters gives `TKT`. A key derived from the title follows a rename of the title. `runy workspace show` prints the key and says when it comes from the title.
+- Changing the key changes every identifier at once. The old prefix no longer names anything.
+- A vm cannot change the key: `a machine cannot change a workspace's key: do it on the host`.
+
+**Numbers.** The creator of a ticket gives it the next number, the highest number ever given plus one, in the same commit that creates it. The document keeps the highest number given, so normally the number of a deleted ticket is not used again.
+
+Two computers that create tickets while apart can give the same number, and a writer that is older than this feature gives none. A daemon repairs both when it starts and after every change of a document. Of the tickets sharing a number, the earliest created keeps it, by creation time and then by stable key. The others, and the tickets without a number, get the following numbers in creation order. A ticket's number can therefore change once after a sync. A console page and a vm never renumber, a page may set a number only on a ticket it creates in that update, and a removed workspace is not renumbered.
 
 A new ticket goes in the first `backlog` column unless a column is given, and last in its column unless a place is given.
 
@@ -186,7 +203,7 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 - `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "minted": false, "config": null, "written": false }`.
 - A write is recorded as `human:<user>@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`.
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
-- The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, changing a workspace's title, and starting a workspace's document (the first ticket of a workspace with no document). The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
+- The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, changing a workspace's title or key, and starting a workspace's document (the first ticket of a workspace with no document). The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
 - The CLI in a vm refuses `runy workspace trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
 - Errors that start with `this vm keeps no workspace documents (its board is the host's), and `: `the host's runy <version> does not serve them to its machines: upgrade runy on the host`; `it has no link to the host: <path> is missing; the vm needs `daemon: true` on the host`; `the host could not be asked: <why>`. A machine that is not a vm gets `the host does not serve its workspace documents to this machine`.
 
@@ -202,8 +219,8 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 
 - The board takes the whole page: the resource tree is not shown, and the breadcrumb's first crumb leads back to it. The top bar holds the workspace switcher and the sync state after the breadcrumb, and undo, redo, the command menu, the shortcuts and New ticket before the page links. One row under the bar holds the view, the text filter, labels and archived.
 - Columns show their ticket counts and the column's kind as a status circle. A ticket shows its id, an avatar of the holder or else the creator (square for an agent), its title, priority bars, labels and the number of comments. The list view is flat rows in groups, each with a button to add a ticket.
-- A ticket can be dragged within a column and between columns, and added inline in a column. Several tickets can be selected to move or archive together. There are text and label filters and a list view.
-- A ticket opens as its own page, at its own address. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with a field to add more, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, links, holder and creator. Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
+- A ticket can be dragged within a column and between columns, and added inline in a column. Several tickets can be selected to move or archive together. There are text and label filters and a list view. The text filter matches titles, the start of a stable key, or a whole number.
+- A ticket opens as its own page, at `/board/<workspace>/<identifier>`. Other forms that name the ticket are replaced by the identifier. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with a field to add more, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, links, holder and creator. Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
 - Undo and redo, a command menu and keyboard shortcuts are available.
 - The board shows how many pages have it open. It does not show who they are.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
