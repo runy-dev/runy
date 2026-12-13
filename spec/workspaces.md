@@ -330,11 +330,31 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 
 - The board takes the whole page: the resource tree is not shown, and the breadcrumb's first crumb leads back to it. The top bar holds the workspace switcher and the sync state after the breadcrumb, and undo, redo, the command menu, the shortcuts and New ticket before the page links. One row under the bar holds the view, the text filter, labels and archived.
 - Columns show their ticket counts and the column's kind as a status circle. A ticket shows its id, an avatar of the holder or else the creator (square for an agent), its title, priority bars, labels and the number of comments. The list view is flat rows in groups, each with a button to add a ticket.
-- A ticket can be dragged within a column and between columns, and added inline in a column. Several tickets can be selected to move or archive together. There are text and label filters and a list view. The text filter matches titles, the start of a stable key, or a whole number.
-- A ticket opens as its own page, at `/board/<workspace>/<identifier>`. Other forms that name the ticket are replaced by the identifier. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with a field to add more, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, links, holder and creator. The description is edited in place and saved when the editor is left, and an archived ticket's description is read only; see [The editor](#the-editor). Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
+- A ticket can be dragged within a column and between columns, and a new one is made in the composer, see [The composer](#the-composer). Several tickets can be selected to move or archive together. There are text and label filters and a list view. The text filter matches titles, the start of a stable key, or a whole number.
+- A ticket opens as its own page, at `/board/<workspace>/<identifier>`. Other forms that name the ticket are replaced by the identifier. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with an Add sub-ticket button that opens the composer, the tickets that mention this one under Mentioned in when there are any, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, links, holder and creator. The description is edited in place and saved when the editor is left, and an archived ticket's description is read only; see [The editor](#the-editor). Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
 - Undo and redo, a command menu and keyboard shortcuts are available.
 - The board shows how many pages have it open. It does not show who they are.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
+
+### The composer
+
+(Unreleased) The composer is the only way to create a ticket in the console. It is a dialog over the board or the ticket page it was opened from, at `/board/<workspace>/new`; the address may set `column` and `parent`, and Back closes it. On a phone it fills the screen.
+
+- It holds the title, the description in the same editor as the ticket page (with attachments and `@`), the column, priority, labels, parent and blocked by. The ticket is created in one change, so one undo removes it, and goes to the bottom of its column. Cmd or Ctrl and Enter creates it. Enter in the title moves to the description.
+- It is opened by `c`, New ticket, the command menu, the + of a column or of a group in the list view (with that column set), and Add sub-ticket on a ticket's page (with the parent set).
+- Create more keeps the properties for the next ticket and clears the title and description.
+- Creating waits for the uploads to finish, and closing cancels them.
+- A board that takes no writes (a workspace in the trash, or written by a newer runy) has no openers. Its address still opens the composer, which says why a ticket cannot be created.
+
+A draft is kept for each workspace in that browser only, while there is a title or a description. Closing the composer keeps it, Discard drops it and closes, and creating drops it. What the button that opened the composer sets, or the address, wins over the draft.
+
+### Mentions in the console
+
+(Unreleased) Typing `@` at the start of a word in a description, a comment or the composer lists tickets by identifier, number and the starts of title words, at most 30. A ticket whose identifier or number is exactly what was typed comes first, then open tickets, done ones and archived ones. Enter or Tab inserts the mention and Escape closes only the list. The ticket being written is not offered.
+
+A mention shows its ticket's status, identifier and title as they are now. An archived ticket's mention is muted, and one whose ticket was removed shows its label struck out. A click opens the ticket, with a modifier key or the middle button in a new tab; while the text is being edited, a plain click selects the mention instead. In the Markdown source view `@DSK-12` stays text.
+
+A ticket's page lists under Mentioned in the tickets that mention it, once each with where, open ones before archived ones. The section is shown when there are any. See [References](#references).
 
 ### The editor
 
@@ -342,6 +362,7 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 
 - Markdown is what is stored. Text that is opened and not edited is stored unchanged, an edit rewrites only the blocks it touches, and Markdown the editor does not model is shown as source and kept. A switch shows the Markdown itself.
 - File references show as images and chips. A save that would lose a file reference nobody deleted is refused.
+- Lists whose items hold fenced code are rich text. A pasted or dropped image gets a paragraph of its own.
 - Escape leaves the editor first and the page second.
 - The editor loads on demand, and the text shows as written until it has.
 
@@ -364,13 +385,13 @@ A description saved in the console is the change from the text as it was when ed
 
 - Each file is sent to the workspace's file host through this computer's daemon, at most two at a time, with its name, its size and a cancel button. A failure shows the daemon's message with a retry. A file over 50 MiB, and an empty one, is refused before it is sent.
 - The reference is inserted at the caret, or appended.
-- A comment shows the images it refers to in place and other files as chips with a download link. The description keeps its text and shows its attachments in a strip beneath it. A removed file shows as removed. The properties list every file the ticket refers to.
+- A comment shows the images it refers to in place and other files as chips with a download link. The description shows its files in its text only, as images and chips. A removed file shows as removed. The properties list every file the ticket refers to.
 - The first upload says which computer now stores the workspace's files, with a link to the settings.
 - The Files section of the settings shows the usage, the list of files with the tickets that refer to them and a button that copies a reference, and the command that removes a file. A page cannot remove files.
 
 ### The file viewer
 
-(Unreleased) A plain click on an attached image, video or audio file opens it in a viewer over the page. This works on an image shown in a comment, a video or audio chip, the strip under the description, the ticket's attachment list and the file list in the workspace settings. A click with a modifier key or the middle button opens a new tab as before. Files the daemon does not show inline (text, SVG, HTML and anything unrecognised) keep their download.
+(Unreleased) A plain click on an attached image, video or audio file opens it in a viewer over the page. This works on an image shown in a comment, a video or audio chip, the ticket's attachment list and the file list in the workspace settings. A click with a modifier key or the middle button opens a new tab as before. Files the daemon does not show inline (text, SVG, HTML and anything unrecognised) keep their download.
 
 - The viewer shows the file fitted to the window, an image never larger than its own size, with its name, size, who added it and when, Download, Open in new tab, and a position such as `2 of 5`.
 - Left and Right, or the buttons, step through the ticket's viewable files in the order the ticket shows them: the description first, then the comments in order, each file once. They stop at the ends. In the settings they step through the list there. While a video or audio has focus the arrow keys seek it instead.
