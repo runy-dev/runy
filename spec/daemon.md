@@ -33,6 +33,13 @@ The CLI and the daemon carry a build version. A client whose build differs from 
 
 Calls made during the adoption wait for it. `runy ps` answers once it is done. A daemon too old to know the upgrade call, or whose exec fails, is terminated and started fresh. `runy daemon restart` is always a full restart. The mesh endpoint is not handed over, see [mesh.md](mesh.md#turning-the-mesh-off). A secret resolves its value again after an upgrade, and a process that ran through the upgrade keeps running.
 
+(Unreleased) One daemon runs at a time, whatever happens during an upgrade:
+
+- A client never starts a second daemon, or stops the one there is, because it is slow to answer. While the daemon's process runs, the client waits, and after 3 seconds says on stderr what it waits for. After 90 seconds it fails with an error that names the pid, the log and the command that replaces the daemon, `runy daemon restart --kill`.
+- When the daemon's process ended during the upgrade, the client starts a new one. Processes the ended daemon held keep running without a daemon.
+- Clients that run at the same moment start or upgrade the daemon one at a time.
+- A daemon listens on its API port before it touches its pid file, its logs or its state. An upgraded daemon tries for up to 10 seconds, since the system may free the port a moment late. A port that stays taken ends the daemon with an error that says whether another runy daemon or another program holds it.
+
 ## Folders
 
 `runy info folder` prints the daemon's per-user folders: `state <path>`, `cache <path>` and `data <path>`.
