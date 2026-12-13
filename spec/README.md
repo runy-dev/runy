@@ -19,6 +19,7 @@ The specs describe runy as observed by its users: commands, resource files, name
 | [kinds/watcher.md](kinds/watcher.md) | a watched file set with a revision |
 | [kinds/secret.md](kinds/secret.md) | one value, published as a placeholder |
 | [kinds/task.md](kinds/task.md) | a fixed program run on request |
+| [workspaces.md](workspaces.md) | a workspace's shared id, its document and the board of tickets |
 | [names.md](names.md) | routed names, the proxy, reserved labels, ssh names |
 | [mesh.md](mesh.md) | pairing daemons, what crosses the mesh, addressing peers |
 | [machines.md](machines.md) | machines: a hub's link to a daemon inside a vm or on an ssh box |

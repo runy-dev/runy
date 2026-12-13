@@ -138,7 +138,7 @@ Stopping a process sends `SIGTERM` to its process group, waits five seconds and 
 
 A workspace root is a folder that holds one of `.runy.yaml`, `.runy.yml`, `.runy.json` or `.runy.toml`. runy resolves the workspace of a command by walking up from the current directory to the nearest such file. `-w <name>` names one explicitly.
 
-The config keys are `sources` and `recipients` (see [secrets.md](secrets.md#recipients)). `{}` is a valid config.
+The config keys are `sources`, `recipients` (see [secrets.md](secrets.md#recipients)) and (Unreleased) `id`, the workspace's shared id (`ws_` and 12 characters), which `runy workspace id --write` writes and which ties every clone of the repository to one document, see [workspaces.md](workspaces.md#workspace-id). `{}` is a valid config.
 
 ```json
 {

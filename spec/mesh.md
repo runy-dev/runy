@@ -67,7 +67,7 @@ The mesh endpoint is not handed over on an in-place daemon upgrade. The old daem
 
 ## What crosses the mesh
 
-Only two things.
+Routes and secrets cross the mesh, and (Unreleased) workspace documents.
 
 ### Routes
 
@@ -99,6 +99,21 @@ A peer announces the routes it serves itself and answers tunnels only for those,
 ### Secrets
 
 A peer sees a secret as its placeholder and cannot ask any daemon for a value. The gateway's names are not announced, so a peer cannot reach them.
+
+### Workspace documents
+
+(Unreleased) A paired daemon also keeps a copy of every workspace document of the daemons it is paired with, and exchanges changes over the same connection, see [workspaces.md](workspaces.md#sync). A peer that runs a runy without document sync is skipped, and its routes and tunnels work as before. Pairing grants the access: see [Security](#security).
+
+### The Mesh page
+
+(Unreleased) The console's Mesh page draws the mesh. This computer is on the left and its peers are in a column on the right, with a pipe for each link. Each host shows its label, its state (this computer, direct, relayed, connecting, or disconnected with the reason), its version and the number of names it serves, and its machines as rows inside it. A machine shows no state, because only its names are announced. Links between two peers are not drawn, because a daemon knows only its own links.
+
+- A connected pipe carries moving marks: blue towards the peer when the peer serves names, green towards this computer when it does. A relayed link is drawn in segments with a slower flow. A link coming up pulses amber, and a link that is down is grey, dashed and still. With reduced motion the pipes stay and the marks stop.
+- Selecting a host, a machine or a pipe shows its state, path, since when and routed names under the diagram. The facts of this computer and the full routes list with its filter are below.
+- On a phone the hosts stack with the pipes down a trunk on the left.
+- A connected peer is asked for its version at most once a minute while the page is open.
+- The page is selected with Stacks and Board in the top bar. The resource tree is shown only under Stacks.
+
 
 ## Machines with the same name
 
@@ -136,7 +151,7 @@ runy mesh relay off
 
 ## Security
 
-A peer is a key paired by hand. An endpoint that is not a peer can do nothing except present a valid, unused, unexpired invite token. Anything else closes the connection. A peer can subscribe to your routes and open a tunnel to a domain your daemon serves locally.
+A peer is a key paired by hand. An endpoint that is not a peer can do nothing except present a valid, unused, unexpired invite token. Anything else closes the connection. A peer can subscribe to your routes and open a tunnel to a domain your daemon serves locally. (Unreleased) A peer can also read and write every workspace document your daemon keeps, and trash or restore a workspace for the whole mesh, see [workspaces.md](workspaces.md#trust).
 
 Pairing grants control. A daemon's API is one of the domains it serves, at `api.<host>.localhost`, so a paired peer can call every API of that daemon: start and stop processes, apply documents, and run commands in its machines. That is remote command execution between the paired computers, in both directions, and there is no separate setting for it. Pair only computers whose users you trust with this.
 

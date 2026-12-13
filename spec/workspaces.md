@@ -1,0 +1,185 @@
+# Workspace documents and the board
+
+Scope: a workspace's shared id, the document the daemon keeps for it, and the board that is the document's first section: columns, tickets, how they are named and changed, who a change is recorded as, and what a write guarantees. The folder a workspace root is, its sources and its resources are in [resources.md](resources.md).
+
+Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from machines and claims are Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
+
+Documentation: none yet.
+
+## Workspace id
+
+A workspace has an id, `ws_` followed by 12 characters, such as `ws_4k7m2q9x1a8c`. The id names the workspace's document. The folders registered with a daemon that carry the same id are the workspace's checkouts. A checkout is what [resources.md](resources.md#workspaces) calls a workspace: it has its resources, namespaces and journals. A document belongs to the id, so every checkout on the daemon shares it.
+
+A checkout gets its id in one of two ways:
+
+- `runy workspace id --write` mints an id if the checkout has none and writes it as the `id` key of its config file, the first key. A root with no config file gets a `.runy.json`. The id then travels with the repository, so every clone of it is the same workspace on any daemon.
+- Until then the daemon holds the binding of the checkout to an id, and mints one the first time a ticket is added. The binding is not a file: another clone of the repository does not know it.
+
+The id in a checkout's config wins over the one the daemon holds: a checkout whose config names another id belongs to that workspace from then on, and the daemon's record is used again only if the id leaves the config. `runy workspace id --write` on a config that already has an id changes nothing. A config `id` that is not a workspace id is an error.
+
+A worktree shares the id of the checkout it belongs to.
+
+`runy workspace id` prints the id, or nothing when the checkout has none. It does not mint one.
+
+A repository copied as a template for another project carries its `id` until someone clears it. Clearing it and running `runy workspace id --write` mints a new one.
+
+## The document
+
+Each workspace has one document, kept by the daemon. Every write is stored before the command that made it returns. A change is validated in full before any of it is written: a batch of changes is applied entirely or not at all.
+
+A document written by a newer runy than the daemon understands is read-only: reads show what the daemon understands, and writes are refused. Content that cannot be read is reported as problems, which `runy workspace show` and `runy board` list. Reading never fails because of them.
+
+The document survives daemon restarts and in-place upgrades.
+
+`runy workspace ls` lists the workspaces the daemon knows, with their id, title, tickets by column kind and checkouts. `runy workspace show` lists one workspace's checkouts, the size of its document and its problems, and with `--document` prints the whole document as JSON.
+
+## The board
+
+The board shows the workspace's columns, each with its tickets in order. Archived tickets and hidden columns are left out.
+
+### Columns
+
+A column has an id, a title, a kind and optionally a work-in-progress limit. The kinds are `backlog`, `ready`, `doing`, `review` and `done`. A workspace with no stored columns shows one column of each kind, in that order. Tools key on the kind and people may retitle the column.
+
+A column is named in a command by its id, its title or its kind. A kind names the first column of that kind.
+
+Editing columns and labels is not built.
+
+### Tickets
+
+A ticket has:
+
+| field | meaning |
+|---|---|
+| `id` | `t-` and 5 characters. Ids are not sequential, and the id of a deleted ticket is never used again |
+| `title` | one line of text |
+| `body` | the description, Markdown |
+| `column`, `kind` | the column the ticket is in, and that column's kind |
+| `priority` | 0 to 3. 0 is none, 1 is the highest |
+| `labels` | a set of names |
+| `parent` | the ticket this one is a part of |
+| `blocked_by` | the tickets that must be done first |
+| `links` | what the work lives in: `branch`, `pr`, `worktree` and `vm`, each one value |
+| `created`, `archived` | when and by whom |
+| `comments` | a list of `{ id, at, by, text }` |
+| `activity` | the history of the ticket: `{ at, by, type, detail }` for each change |
+
+A ticket's column and position are fields of the ticket, so a ticket is always in exactly one place.
+
+A ticket is named in a command by its id (`t-4f2ka`), the id without `t-` (`4f2ka`), or a prefix of either that only one ticket has. An ambiguous or unknown name is an error that says so.
+
+A new ticket goes in the first `backlog` column unless a column is given, and last in its column unless a place is given.
+
+Archiving takes a ticket off the board and keeps it. An archived ticket is listed with `runy ticket ls --all`, and `runy ticket archive --restore` puts it back. Deleting a ticket removes it for good.
+
+### Who made a change
+
+Every write is recorded, in the ticket's activity and comments, as a principal: `human:<user>@<host>` for the person who ran the command, or `agent:<name>@<host>` when the command is given `--as <name>`. `<host>` is the daemon's host label (see [names.md](names.md#the-host-label)).
+
+### Commands
+
+The commands are in [cli.md](cli.md#runy-board-and-runy-ticket). `--format json` prints the ticket as an object with the fields above. A column's tickets are in board order.
+
+## Sync
+
+(Unreleased) Every daemon keeps a copy of every workspace document of the daemons it is paired with, whether or not it has a checkout of the workspace. Computers are paired as in [mesh.md](mesh.md).
+
+- A write on one computer reaches the others while they are connected, or at their next connection. Each side sends what the other lacks, so a computer that was offline catches up.
+- A daemon in the middle relays: with `desk` paired to `laptop` and `laptop` paired to `studio`, the workspaces of `desk` reach `studio` through `laptop`.
+- Concurrent edits merge. Changes to different fields all survive, additions to lists and sets all survive, and a ticket moved to different columns on two computers at once ends in one column, the same on both.
+- A folder whose config names a workspace id shows that workspace's board as soon as the document arrives. Until then `runy workspace show` says `document: not on this daemon yet`, and a command that needs the document fails.
+- A change is stored on a daemon before it is acknowledged to the sender, and a daemon restart or in-place upgrade loses none.
+- A peer that runs a runy without document sync is skipped. Its routes and tunnels work as before.
+
+An update from a paired computer is checked before it is kept.
+
+- Refused: an update that cannot be read, that leaves a ticket without a title, column or position, a ticket field of the wrong type, a column of an unknown kind, a malformed claim or a malformed removal, or whose title or tickets are far over the size limits (about four times the limits of the ticket commands, unless they were over already).
+- Let through: references to tickets or columns that do not exist, such as a parent, a blocker or a column, because merging sound edits made on different computers can produce them.
+
+A refused update changes nothing. It is reported to the sender and logged on both sides. Later updates from that peer for that document wait until it is resolved, and the peer shows `behind`. Other documents and other peers are not held up. Content that is valid and wrong still spreads, and the board shows the problems it can read, which `runy workspace show` lists.
+
+A daemon sends an edit once to each peer when all the computers are paired with each other. A computer that only passes an edit along adds up to 200 ms.
+
+### Peer states
+
+`runy workspace ls` and `show` name each peer and the state of this workspace with it:
+
+| state | meaning |
+|---|---|
+| `current` | the peer and this daemon hold the same document |
+| `behind` | the peer has not acknowledged an edit, or updates from it for this document are on hold because one was refused |
+| `offline` | there has been no contact with the peer for 20 seconds |
+| `not taken` | sync is off for this workspace on the peer, so it takes nothing |
+| `no documents` | the peer runs a runy without document sync |
+
+### The sync switch
+
+`runy workspace sync off` keeps a workspace's document on this daemon alone: nothing of it is sent and nothing is taken until `runy workspace sync on`. Peers see the workspace as `not taken` at once. The copies other daemons already hold stay with them and can still be edited there. `sync on` catches up in both directions. The switch is per workspace and per daemon.
+
+### Removing a workspace
+
+(Unreleased) Removing a workspace is a property of its document, so it syncs like any other change.
+
+```sh
+runy workspace trash [<workspace>] [--as <name>]
+runy workspace restore [<workspace>] [--as <name>]
+```
+
+- `trash` marks the workspace removed, with the time and who did it. The first mark is kept: trashing a removed workspace changes nothing.
+- While a workspace is removed its board still reads. Every write is refused with a message naming `runy workspace restore`: from the command line, from a console page, and from a checkout whose config names the id. A console page cannot remove or restore.
+- `restore` takes the mark out.
+- A removal and an edit made at the same time both stand: the edit is kept.
+- A restore made after seeing the removal wins. When a restore and a removal are made without either having seen the other, every computer resolves them the same way.
+- A removed document keeps syncing for 30 days. After that each daemon drops its own copy, and no snapshot is kept. A computer offered a document whose removal is older than 30 days does not keep it.
+- After the drop a checkout whose config names the id is told that the workspace was removed and dropped, and to take the id out of its config. A first ticket there does not start a new workspace under that id.
+- The files of the checkouts are not touched.
+
+`runy workspace ls` and `show` say when a workspace was removed, by whom and when it is dropped, see [cli.md](cli.md#runy-workspace).
+
+### Trust
+
+Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the same line: any paired computer reads and writes every workspace document, and can trash or restore a workspace for the whole mesh. Updates from paired computers are checked as described in [Sync](#sync), which does not make them right: a peer can still write content that is valid and wrong.  (Unreleased) Changes made on a console page are checked by the daemon, see [the console board](#the-console-board). Every paired computer stores every workspace's board and comments unencrypted. Secrets MUST NOT be written into a ticket. The only narrowing is `sync off`, which stops this daemon sending and taking one document.
+
+## The console board
+
+(Unreleased) The console has a board page for a workspace's tickets, reached from the Stacks, Board and Mesh selector in the top bar. It shows the same board as `runy board`.
+
+- The board takes the whole page: the resource tree is not shown, and the breadcrumb's first crumb leads back to it. The top bar holds the workspace switcher and the sync state after the breadcrumb, and undo, redo, the command menu, the shortcuts and New ticket before the page links. One row under the bar holds the view, the text filter, labels and archived.
+- Columns show their ticket counts and the column's kind as a status circle. A ticket shows its id, an avatar of the holder or else the creator (square for an agent), its title, priority bars, labels and the number of comments. The list view is flat rows in groups, each with a button to add a ticket.
+- A ticket can be dragged within a column and between columns, and added inline in a column. Several tickets can be selected to move or archive together. There are text and label filters and a list view.
+- A ticket opens as its own page, at its own address. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with a field to add more, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, links, holder and creator. Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
+- Undo and redo, a command menu and keyboard shortcuts are available.
+- The board shows how many pages have it open. It does not show who they are, and claims are not shown.
+- On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
+
+### The page keeps a copy
+
+The page keeps its own copy of the workspace's document and changes it locally, so an edit shows at once. The daemon sends the document to the page from the version the page already has, and the page sends its changes back. The first time the board is opened the page downloads about 1 MB (compressed); until then the rest of the console does not load it.
+
+A change from a page is kept by the daemon only when all of these hold:
+
+- it is at most 1 MiB;
+- it changes nothing but tickets, columns and the workspace title;
+- it adds no problem to the document;
+- it keeps within the limits on a ticket's fields;
+- it leaves the earlier times, comments, activity, claims and attempts as they were.
+
+What a page adds is recorded as `human:<user>@<host>`, where `<user>` is the daemon's user and `<host>` its host label: whoever is at the browser. A refused change is reported on the page, and the board reloads from the daemon.
+
+A workspace with no id gets one with the first ticket added on the page. The page does this through the daemon, which mints the id as `runy ticket add` does.
+
+### Undo
+
+Undo writes the inverse change. Undoing a move leaves both moves in the ticket's activity. Comments and links cannot be undone. A deleted ticket can be restored only when the page's user wrote the whole ticket.
+
+## Open questions
+
+- Unspecified: the exact text output of `runy board`, `runy ticket ls` and `runy ticket show`.
+- Unspecified: the limits on the size of a title, body, comment, or the number of tickets.
+- Unspecified: what the document keeps of history, and how it grows.
+- Unspecified: how `-w` resolves a title equal to another workspace's checkout name (the proposal suggests the checkout name wins and the id always works).
+- Unspecified: whether times a page writes are checked against the daemon's clock. They are not.
+- Unspecified: dragging by keyboard and by touch on a page is untested, and the announcements a screen reader makes during a drag name raw ids.
+- Unspecified: what the list shows for two peers that have the same name.
+- Unspecified: a computer that was offline for longer than 30 days and never saw the removal brings the workspace back when it reconnects.
+- Proposed, not built: claims and attempts (`ticket claim`, `release`, `next`), access from a vm, `runy workspace export|import|revert|doctor|migrate`, and editing columns and labels. See [proposal 0001](../proposals/0001-workspace-documents.md).

@@ -2,7 +2,7 @@
 
 Scope: the grammar of the `runy` command: global options, the addressing flags, each command's form and exit codes where documented. Behaviour that belongs to a resource kind is in its spec and is not repeated here.
 
-Status: Released in 0.7.0 for `ns` (as `up` and `down`), `signal`, `daemon` and `info folder`. Every other command and flag on this page is Unreleased (nightly).
+Status: Released in 0.7.0 for `ns` (as `up` and `down`), `signal`, `daemon` and `info folder`. Every other command and flag on this page is Unreleased (nightly), including `workspace ls|show|id`, `board` and `ticket`.
 
 Documentation: [CLI reference](https://runy.dev/reference/cli/).
 
@@ -23,7 +23,7 @@ runy [OPTIONS] <COMMAND>
 | `-n`, `--no-daemon` | run the daemon inside this process instead of connecting to one |
 | `--daemonize <true\|false>` | whether a daemon this command starts detaches, default `true` |
 
-`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `task`, `load`, `unload`, `sources` and `ps`. `workspace rm` and `gc` take `-m` and `--host`, not `-w`.
+`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `task`, `load`, `unload`, `sources`, `ps`, `board`, `ticket` and `workspace ls|show|id`. `workspace rm` and `gc` take `-m` and `--host`, not `-w`.
 
 Every command connects to the daemon and starts one when none runs. A daemon of another build is upgraded in place first, see [daemon.md](daemon.md#in-place-upgrades). `runy check`, `runy schema`, `runy ssh-config` and `runy self` run in the CLI alone. `runy self finish`, which `use` and `upgrade` run, contacts a daemon but never starts one.
 
@@ -196,6 +196,61 @@ runy workspace rm <NAME> [--purge]
 ```
 
 See [resources.md](resources.md#removing-a-workspace). `NAME` is required. A file that is no longer what runy wrote is left and printed as `warning: left <path>: <reason>`. Takes `-m` and `--host`, not `-w`.
+
+```sh
+runy workspace ls [--format text|json]
+runy workspace show [--document] [--format text|json]
+runy workspace id [--write] [--format text|json]
+runy workspace sync [on|off] [--format text|json]
+runy workspace trash [<WORKSPACE>] [--as <NAME>] [--format text|json]
+runy workspace restore [<WORKSPACE>] [--as <NAME>] [--format text|json]
+```
+
+(Unreleased) A workspace also has a shared id and a document, see [workspaces.md](workspaces.md).
+
+- `ls` lists the workspaces the daemon knows: id, title, tickets by column kind and checkouts, then the state of each peer. A line looks like `ws_4k7m2q9x1a8c  proj  (1 backlog)  [laptop: current]`. It ends in `[sync off]` when sync is off here. A removed workspace shows `removed <time> by <who>, dropped in <N> days`, and `(removed, dropped here)` once this daemon's copy is gone. The workspaces of other computers are listed with no checkouts.
+- `show` lists a workspace's checkouts, the size of its document and the content that could not be read. `--document` prints the whole document as JSON. It adds a line `sync: on (laptop: current)`, `sync: on` (no peers) or `sync: off (the document stays on this daemon)`. A removed workspace has a `removed:` line. For a checkout whose document has not arrived it says `document: not on this daemon yet`.
+- `id` prints the id of the workspace of the checkout the current directory is in, or nothing when it has none. `--write` mints an id if there is none and writes it as the first key, `id`, of the checkout's config file, so other clones of the repository share it. A root with no config file gets a `.runy.json`. When the config already has an id, `--write` changes nothing: it prints the id and says `already in <file>`. A config `id` that is not a workspace id is an error. The id in a config wins over the one the daemon holds for the checkout.
+- `sync` with no argument prints `on` or `off` for the workspace. `sync on` and `sync off` set it and print the new value. Setting the value it already has also prints `<id> was off already` (or `on`) on standard error. A checkout whose document is not on the daemon yet fails with `... has no document on this daemon yet`. See [workspaces.md](workspaces.md#sync).
+- `trash` and `restore` remove a workspace and take it back, see [workspaces.md](workspaces.md#removing-a-workspace). Without a name they act on the workspace of the checkout the current directory is in; `-w` works; a name together with `-w` is an error. `--as <NAME>` records the change as `agent:<NAME>@<host>` instead of `human:<user>@<host>`. `trash` prints `removed <id> (<title>)`, or `<id> was removed already`, and on standard error `removed <time> by <who>: it takes no writes, and every daemon drops its copy at <time> (in 30 days) unless `runy workspace restore <id>` takes it back`. `restore` prints `restored <id> (<title>)`, or `<id> is not removed`.
+
+All take `-w`, `-m` and `--host`. With `--format json`: `ls` prints `{ "workspaces": [...] }`, `show` prints `{ "workspace", "version", "problems", "document"? }`, `id` prints `{ "id", "minted", "config"?, "written" }` with an empty `id` when there is none, `sync` prints `{ "id", "sync", "changed" }` and `trash` and `restore` print `{ "workspace": <workspace>, "changed" }`. A workspace object in `ls` and `show` has `"sync"` (a boolean), `"removed_at"`, `"removed_by"`, `"drops_at"` (RFC 3339 or null), `"dropped"` (true once this daemon's copy is gone) and `"peers": [ { "name", "state" } ]`, the states being those of [workspaces.md](workspaces.md#peer-states).
+
+## `runy board` and `runy ticket`
+
+(Unreleased) The board of a workspace's document, see [workspaces.md](workspaces.md#the-board).
+
+```sh
+runy board [--format text|json]
+runy ticket add <TITLE> [-d <TEXT>|-d -] [--column <COLUMN>] [--label <LABEL>]... [--priority <N>]
+              [--parent <TICKET>] [--blocked-by <TICKET>]... [--top|--bottom|--before <TICKET>|--after <TICKET>]
+runy ticket ls [--column <COLUMN>|--kind <KIND>] [--label <LABEL>]... [--all]
+runy ticket show <TICKET>
+runy ticket edit <TICKET> [--title <TITLE>] [-d <TEXT>|-d -] [--priority <N>] [--label [+|-]<LABEL>]...
+               [--parent <TICKET>] [--blocked-by [+|-]<TICKET>]...
+runy ticket mv <TICKET> <COLUMN> [--top|--bottom|--before <TICKET>|--after <TICKET>]
+runy ticket done <TICKET> [--comment <TEXT>]
+runy ticket comment <TICKET> <TEXT>|-
+runy ticket link <TICKET> [--branch <BRANCH>] [--pr <URL>] [--worktree <NAME>] [--vm <NAME>]
+runy ticket archive <TICKET> [--restore]
+runy ticket rm <TICKET>
+```
+
+Every command takes `--format text|json` (default `text`) and `-w`, `-m` and `--host`. `-w` names a workspace by its id, a unique prefix of the id, its title or a checkout's name; without it the workspace is the one of the checkout the current directory is in. A ticket is named by its id, its id without `t-`, or a prefix of either that only one ticket has. A column is named by its id, its title or its kind (`backlog`, `ready`, `doing`, `review`, `done`: the first column of that kind). Every `ticket` command that writes takes `--as <NAME>`, which records the write as `agent:<NAME>@<host>` instead of `human:<user>@<host>`.
+
+- `board` shows the columns with their tickets. Archived tickets and hidden columns are left out.
+- `ticket add` prints the new ticket's id and puts it in the first `backlog` column, last, unless `--column` or a place is given. `-d -` reads the description from standard input. `--priority` is 0 to 3: 1 is the highest and 0 is none. `--label` and `--blocked-by` repeat. A checkout with no workspace id gets one with its first ticket.
+- `ticket ls` lists tickets in board order: id, column, priority, title, labels. `--column` takes a column's id, title or kind, and is exclusive with `--kind`. Several `--label` select the tickets that have all of them. `--all` includes archived tickets.
+- `ticket show` prints a ticket's fields, description, comments and activity.
+- `ticket edit` changes only what is given. `--label` and `--blocked-by` add with `x` or `+x` and remove with `-x`. An empty `--parent` clears the parent.
+- `ticket mv` moves a ticket to a column, last unless a place is given. `.` as the column means the one the ticket is in, to reorder it.
+- `ticket done` moves a ticket to the first `done` column and adds `--comment` as a comment.
+- `ticket comment -` reads the comment from standard input.
+- `ticket link` sets what a ticket's work lives in. An empty value clears that link.
+- `ticket archive` takes a ticket off the board and keeps it. `--restore` puts it back.
+- `ticket rm` deletes a ticket for good. Its id is not used again.
+
+With `--format json`, `board` prints `{ "workspace": { "id", "title" }, "columns": [ { "id", "title", "kind", "wip"?, "hidden", "tickets": [...] } ], "problems": [ { "ticket"?, "message" } ] }`. `ticket ls` prints `{ "tickets": [...] }`, `ticket rm` prints `{ "removed": "<id>" }`, and every other `ticket` command prints `{ "ticket": <ticket> }`. A ticket is `{ "id", "title", "body", "column", "kind", "priority", "labels", "parent"?, "blocked_by", "links", "created": { "at", "by" }, "archived"?: { "at", "by" }, "comments": [ { "id", "at", "by", "text" } ], "activity": [ { "at", "by", "type", "detail" } ] }`, with times in RFC 3339. A ticket's `holder`, `claims` and `attempts` are present and are not written yet.
 
 ## `runy gc`
 
