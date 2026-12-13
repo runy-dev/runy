@@ -159,7 +159,7 @@ Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the sa
 
 ## Files
 
-(Unreleased) A workspace can hold files. This is the first part of [proposal 0002](../proposals/0002-workspace-files.md): files are stored on one computer, the workspace's file host, and do not travel between computers yet.
+(Unreleased) A workspace can hold files. This is the built part of [proposal 0002](../proposals/0002-workspace-files.md): files are stored on one computer, the workspace's file host, and travel to and from the other paired computers.
 
 ### The file host
 
@@ -202,15 +202,24 @@ The console uploads a file with a request to `/files/<workspace>`, with the file
 - A part of a file can be requested, and a repeat request is answered as not modified.
 - A file over the limit is answered with 413, and a full workspace or disk with 507.
 
+### Between computers
+
+- A file added on a computer that is not the file host is sent to the file host, which stores it. The record is written only after the file host answers with the size and hash it stored. The uploading computer keeps a cached copy too.
+- A file read on a computer that is not the file host is fetched once from the computer its record names, checked against the recorded hash while it is written into the cache folder, and served from the cached copy afterwards, also while the file host is away. A first read of a part of a file fetches the whole file.
+- The file host serves a paired computer only for a workspace it holds with sync on. It refuses to take a file for a workspace in the trash, for one written by a newer runy, and for one whose copy on that computer names another file host. Its limits apply as for its own uploads. It serves a file only for a hash that a live record of that workspace names as held on that computer, so a deleted file is not served and a computer cannot test whether other bytes exist.
+- A file host that is offline, not paired with this computer or on an older runy is a plain error that names it: `the file host <name> is offline: try again when it is connected, or choose another file host in the workspace settings`. Nothing is queued and no record is written. The file host's own refusals (a file over the limit, a full workspace or disk) are reported in its words. A transfer fails after 60 seconds without a byte moving.
+- Reading works while the file host is away for the files a computer has already fetched or uploaded.
+
+Known gaps: the bytes the file host stored for an upload whose record was never written stay until cleanup exists. On a third computer a record can arrive before the file host has the bytes, and a read in that moment is refused and succeeds when repeated.
+
 ### Where the bytes are kept
 
-The file host keeps a workspace's files in its data folder, one folder per workspace, and in it one folder per file, named by the file's hash under two levels of folders made from the first four hex digits of the hash. A file is written under a temporary name, checked for its size and hash, and then moved into place whole, so a crash never leaves a half-written one. The same bytes added twice to a workspace are kept once. Two workspaces never share bytes.
+The file host keeps a workspace's files in its data folder, one folder per workspace, and in it one folder per file, named by the file's hash under two levels of folders made from the first four hex digits of the hash. A file is written under a temporary name, checked for its size and hash, and then moved into place whole, so a crash never leaves a half-written one. The same bytes added twice to a workspace are kept once. Two workspaces never share bytes. A computer that is not the file host keeps the files it fetched or uploaded in its cache folder, with no size limit, and `runy gc` lists the copies no live record needs, see [cli.md](cli.md#runy-gc).
 
 ### Not built yet
 
-- Files do not travel between computers. A workspace whose file host is another computer refuses adding and reading files here, and says so.
 - A vm cannot add or read files.
-- Nothing cleans up: a file nothing refers to stays, and the bytes of a deleted file stay on the file host.
+- Nothing cleans up on the file host: a file nothing refers to stays, and the bytes of a deleted file stay.
 - There is no command to move files to a new file host.
 - There is no S3-compatible store.
 
@@ -288,8 +297,18 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 
 - **General:** the title, the ticket key with the key the title gives while none is stored, the workspace id with a copy action, and the checkouts on this computer.
 - **Sync:** whether this computer syncs the workspace and the state of each paired computer, read only, with the command that changes it.
-- **Files:** the file host, as a choice between this computer, each paired computer and none.
+- **Files:** the file host, as a choice between this computer, each paired computer and none, the usage of the files, and the list of files, see [Attaching files](#attaching-files).
 - **Danger zone:** move the workspace to the trash, and restore it.
+
+### Attaching files
+
+(Unreleased) On a ticket's page the description and the comment box take a pasted file, files dropped on them and a paperclip button.
+
+- Each file is sent to the workspace's file host through this computer's daemon, at most two at a time, with its name, its size and a cancel button. A failure shows the daemon's message with a retry. A file over 50 MiB, and an empty one, is refused before it is sent.
+- The reference is inserted at the caret, or appended.
+- A comment shows the images it refers to in place and other files as chips with a download link. The description keeps its text and shows its attachments in a strip beneath it. A removed file shows as removed. The properties list every file the ticket refers to.
+- The first upload says which computer now stores the workspace's files, with a link to the settings.
+- The Files section of the settings shows the usage, the list of files with the tickets that refer to them and a button that copies a reference, and the command that removes a file. A page cannot remove files.
 
 ### A workspace in the trash
 

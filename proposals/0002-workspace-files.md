@@ -207,15 +207,18 @@ Stages 1 and 2 are independent. A stage ships only with the earlier stages it ne
 
 ## Status
 
-Draft (2026-12-13). Stages 1 (the workspace settings page), 2 (file records and the file host setting in the document) and 3 (storage, and upload and download on the file host, with `runy file add|get|ls|rm` and the console's file routes) are in the nightly channel, described in [spec/workspaces.md](../spec/workspaces.md#files) and [spec/cli.md](../spec/cli.md#runy-file). The Files section of the settings page has the file host choice, without usage or migration. Stages 4 (the console's paste, drop and picker, the references and the attachment strip) to 9 are not built.
+Draft (2026-12-13). Stages 1 (the workspace settings page), 2 (file records and the file host setting in the document), 3 (storage, and upload and download on the file host, with `runy file add|get|ls|rm` and the console's file routes), 4 (the console's attaching of files), and 5 (files between paired computers, with the cached copies and their listing in `runy gc`) are in the nightly channel, described in [spec/workspaces.md](../spec/workspaces.md#files) and [spec/cli.md](../spec/cli.md#runy-file). Stages 6 (vms) to 9 are not built.
 
 Where the built stages differ from the text above:
 
 - A file's bytes are kept in a folder of its own, under two levels of folders made from the first four hex digits of its hash, so that files made from an original, such as thumbnails, can sit beside it.
 - A record's identifier is a UUID (version 7). A workspace holds at most 20,000 live records, an update from a computer that breaks it is refused, and the number is no longer open.
 - `runy file ls` has `--all` for deleted files and no `--unreferenced`. `runy file add` has `--name` for one file. `runy file rm` marks files deleted, and their bytes stay: nothing deletes bytes yet.
-- A workspace whose file host is another computer refuses adding and reading files on this computer, and says that sending them to another computer comes in a later version. Nothing is passed on to the file host yet, and nothing is cached.
+- A file added on a computer that is not the file host is sent to it, and its record is written once the file host has confirmed the size and hash it stored. The hash follows the bytes while they are sent, where the proposal announces it first. The uploader keeps a cached copy of the file it sent.
+- A file host serves a paired computer a file only if a live record of that workspace names it as held there. A deleted file is not served to other computers.
+- The cache of fetched files has no size cap, and `runy gc` lists, and with `--apply` removes, the copies of a workspace the computer no longer holds and of files no live record names. A first read of a part of a file fetches the whole file.
+- A transfer fails after 60 seconds without a byte moving, and a host that is offline, not paired or on an older runy is a plain error naming it. Nothing is queued.
 - A vm cannot add or read files, and `runy file` and `runy workspace files host` in a vm are refused as commands for the host. The vm limits of the proposal are not built.
-- The console's upload route needs the console's own origin and an announced size, and answers 413 for a file over the limit and 507 for a full workspace or disk. The console has no paste, drop or picker yet.
+- The console's upload route needs the console's own origin and an announced size, and answers 413 for a file over the limit and 507 for a full workspace or disk. The console takes pasted and dropped files and has a paperclip button, with at most two uploads at a time, on the ticket's description and comment box.
 - The file host is named by the computer's identity in the mesh with its label as a hint. `runy workspace files host` takes `this`, a host label, a mesh name or an identity. `runy workspace show` prints the file host and its state.
-- `runy workspace files migrate`, the sweep of unreferenced files, the cache listing in `runy gc` and the S3 backend are not built.
+- `runy workspace files migrate`, the sweep of unreferenced files on the file host, and the S3 backend are not built.
