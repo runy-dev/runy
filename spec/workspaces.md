@@ -168,12 +168,12 @@ A workspace's file host is one computer: the one the command runs on, or a paire
 - `runy workspace files host` prints it, `runy workspace files host <computer>` sets it, and `--clear` removes it. `<computer>` is `this`, or the host label, the mesh name or the identity of this computer or of a paired computer. An unknown name is refused. A vm and a machine reached over ssh cannot be a file host.
 - The console sets or clears it in the Files section of the workspace settings.
 - While none is set, the first file added sets it to the computer that takes it, in the same change.
-- Changing the file host affects new files only. The files already kept stay where they are.
+- Changing the file host affects new files only. The files already kept stay where they are until `runy workspace files migrate` moves them.
 - `runy workspace show` prints the file host, with its state: `this computer`, `online`, `offline`, or `not paired` for a computer this one is not paired with.
 
 ### Records
 
-The document holds one record per file, and never the bytes. A record has an identifier minted by the daemon that writes it, the sha256 of the bytes, the size, the type decided from the bytes, the name, the file host that holds the bytes, who added it and when, and, once it is deleted, when and by whom. A record is never removed: deleting a file marks it deleted, and a reference to it shows as removed.
+The document holds one record per file, and never the bytes. A record has an identifier minted by the daemon that writes it, the sha256 of the bytes, the size, the type decided from the bytes, the name, the file host that holds the bytes, who added it and when, and, once it is deleted, when and by whom. A record whose file was moved to a new file host also has a move, see [Moving files to a new file host](#moving-files-to-a-new-file-host). A record is never removed: deleting a file marks it deleted, and a reference to it shows as removed.
 
 A workspace holds at most 20,000 live records.
 
@@ -240,13 +240,23 @@ Known gaps: on a third computer a record can arrive before the file host has the
 
 Worst cases: a reference written on a computer that stays offline for more than 7 days arrives to a file already deleted, and shows as removed. A file uploaded from another computer whose record does not reach the file host within 24 hours loses its bytes, and the record, when it arrives, cannot be read.
 
+### Moving files to a new file host
+
+(Unreleased) `runy workspace files migrate [--from <computer>] [--dry-run]` moves the live files that other computers hold to the file host. It is run on the file host: on another computer it is refused with a message that names the file host and says how to run it there, or to make this computer the file host first. It is also refused when no file host is set, inside a vm, and from a console page.
+
+- It moves every live file held on another computer, or only those held on `--from`, which is a host label, a mesh name or an identity. `--dry-run` lists what would move and from where, and changes nothing.
+- For each file, the bytes this computer already stores or has cached are used. Otherwise they are fetched from the computer that holds them, straight into the store, which checks the size and the hash and applies its limits. Only then is the record changed, one change per file. No ticket text changes: a reference names the file's id, which stays.
+- A record keeps its first host and gains a move that names the new one, with when, by whom, and the file host setting it was made under. A move may name only the workspace's file host. A console page and a vm cannot make one, and an update from a paired computer that removes a move or moves a file elsewhere is refused. A computer running an older runy accepts the document, keeps seeing the first host, and reads the file from there while its bytes last.
+- The computer a file moved from keeps serving it to paired computers while it has the bytes, and deletes them a day after the move. Bytes whose record names a computer this one is not paired with are kept, so a computer whose mesh identity changed deletes nothing it held.
+- A source computer that is offline, not paired or on an older runy has its files skipped with the reason. The rest move, and the command exits 1. Running it again moves what is left. A file the store refuses, over a limit or because the disk is full, is reported as failed and is never half moved. A run with nothing left says so and exits 0.
+- The output has one line for each file, `moved`, `would move`, `skipped` or `failed`, with the computer it came from and whether its bytes were fetched, taken from the cached copy or already here, and a summary line. The vm allowance does not apply, because a vm cannot run it.
+
 ### Where the bytes are kept
 
 The file host keeps a workspace's files in its data folder, one folder per workspace, and in it one folder per file, named by the file's hash under two levels of folders made from the first four hex digits of the hash. A file is written under a temporary name, checked for its size and hash, and then moved into place whole, so a crash never leaves a half-written one. The same bytes added twice to a workspace are kept once. Two workspaces never share bytes. A computer that is not the file host keeps the files it fetched or uploaded in its cache folder, with no size limit, and `runy gc` lists the copies no live record needs, see [cli.md](cli.md#runy-gc).
 
 ### Not built yet
 
-- There is no command to move files to a new file host.
 - There is no S3-compatible store.
 
 ## Claims
