@@ -222,7 +222,23 @@ The console uploads a file with a request to `/files/<workspace>`, with the file
 - A file host that is offline, not paired with this computer or on an older runy is a plain error that names it: `the file host <name> is offline: try again when it is connected, or choose another file host in the workspace settings`. Nothing is queued and no record is written. The file host's own refusals (a file over the limit, a full workspace or disk) are reported in its words. A transfer fails after 60 seconds without a byte moving.
 - Reading works while the file host is away for the files a computer has already fetched or uploaded.
 
-Known gaps: the bytes the file host stored for an upload whose record was never written stay until cleanup exists. On a third computer a record can arrive before the file host has the bytes, and a read in that moment is refused and succeeds when repeated.
+Known gaps: on a third computer a record can arrive before the file host has the bytes, and a read in that moment is refused and succeeds when repeated.
+
+### Deleting files
+
+(Unreleased) The file host deletes files nobody needs. This deletes data.
+
+- **A reference.** A ticket refers to a file when its description or one of its comments contains `runy-file:<id>`, bare or inside a link, in any case. Archived tickets count. The daemon and the console use the same rule.
+- **Files no ticket refers to.** A live file that no ticket refers to is deleted by its file host 7 days after the host first saw it unreferred, and never before the file is 7 days old. The host keeps that clock itself, across restarts. It starts over when the file is referred to again, when the host has not looked for more than a day, and when its clock went back. Deleting marks the record deleted, by `runy@<host>`, and removes the bytes unless another live record names them.
+- **Bytes no live record names**, after `runy file rm` or for an upload whose record was never written, are removed 24 hours after the later of when they were stored and that deletion. Bytes removed by the sweep of unreferred files go with their record.
+- **Never deleted or counted:** the files of a workspace in the trash (restoring it starts the clocks again), the files of a workspace a newer runy wrote, and an upload in flight.
+- **A workspace dropped** after its trash grace takes its stored files with it, and every computer drops its cached copies of it.
+- **When.** The file host checks everything when it starts and every hour, and a changed workspace a second after it changes. Each deletion is written to the daemon's log.
+- Only the file host deletes. Another computer only ever removes its own cached copies. Nothing a paired computer or a vm asks for deletes anything.
+- `runy file ls` on the file host marks an unreferred live file with when it will be deleted. Other computers show nothing, because the clock lives on the file host. `runy gc` lists what is due and what is deleted later, with its date and reason, and `runy gc --apply` deletes what is due and the stored files of workspaces the daemon does not hold. It never deletes before a grace has passed.
+- Deleted records stay in the document, and nothing compacts them. The limit of 20,000 files counts live records only.
+
+Worst cases: a reference written on a computer that stays offline for more than 7 days arrives to a file already deleted, and shows as removed. A file uploaded from another computer whose record does not reach the file host within 24 hours loses its bytes, and the record, when it arrives, cannot be read.
 
 ### Where the bytes are kept
 
@@ -230,7 +246,6 @@ The file host keeps a workspace's files in its data folder, one folder per works
 
 ### Not built yet
 
-- Nothing cleans up on the file host: a file nothing refers to stays, and the bytes of a deleted file stay.
 - There is no command to move files to a new file host.
 - There is no S3-compatible store.
 
@@ -347,7 +362,7 @@ Undo writes the inverse change. Undoing a move leaves both moves in the ticket's
 
 ## Open questions
 
-- Unspecified: what happens to a file that a deleted ticket referred to: nothing cleans up yet.
+- Unspecified: whether a reference in a ticket's activity or title keeps a file: only descriptions and comments count.
 - Unspecified: the exact text output of `runy board`, `runy ticket ls` and `runy ticket show`.
 - Unspecified: the limits on the size of a title, body, comment, or the number of tickets.
 - Unspecified: what the document keeps of history, and how it grows.

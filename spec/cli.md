@@ -297,8 +297,8 @@ All take `-w`, `-m` and `--host` as `runy ticket` does. A file is named by its i
 
 - `add` stores each file and adds its record in one write (on a computer that is not the file host, the file is sent to the file host first, and the record is written once it has kept it), and prints `<id>  <reference>` for each. When no file host is set, it sets this computer and says `this computer is now the workspace's file host` on standard error. `--name` names the file and takes one path only. `--ticket` appends the reference to the ticket's description in the same write, or posts it as a comment with `--comment`, and says which on standard error.
 - `get` fetches a file held by another computer once and keeps a cached copy. It writes the file to its name in the current folder, or to `-o <PATH>`, or to standard output with `-o -`, and prints `<id> written to <path>`. A deleted file fails with `the file <id> was deleted by <who>`.
-- `ls` lists the workspace's files, one per line: id, size, type, name, who added it and when. A file held by another computer ends with `on <label>`, or `on <start of its id> (not paired)` for a computer this one is not paired with. `--all` includes deleted files, marked `(deleted)`.
-- `rm` marks files deleted and prints `<id> deleted`, or `<id> was deleted already`. Whatever refers to a file keeps its reference. The bytes stay for now.
+- `ls` lists the workspace's files, one per line: id, size, type, name, who added it and when. A file held by another computer ends with `on <label>`, or `on <start of its id> (not paired)` for a computer this one is not paired with. `--all` includes deleted files, marked `(deleted)`. On the file host, a live file no ticket refers to is marked `(unreferred, deleted after <time>)`, and JSON has `"deletes_at"`. Other computers show nothing, because the clock lives on the file host.
+- `rm` marks files deleted and prints `<id> deleted`, or `<id> was deleted already`. Whatever refers to a file keeps its reference. The bytes are removed 24 hours later unless another live record names them.
 
 With `--format json`, each prints `{ "workspace", "files": [ <file> ] }`, and `add` also has `"ticket"` when one was given and `"host_set"`. A file is `{ "id", "name", "sha256", "size", "type", "host", "host_label", "by", "at", "deleted"?: { "at", "by" }, "reference" }`, with times in RFC 3339.
 
@@ -317,6 +317,7 @@ Reports what the daemon made and nothing uses any more, with its size and why, a
 - folders in the cache of workspaces the daemon does not know;
 - guest runy binaries of other versions than the daemon's;
 - the vm driver's cache of unpacked packs, shown as the driver prints it;
+- (Unreleased) stored files, `Files`, on the file host: what is due for deletion now (see [workspaces.md](workspaces.md#deleting-files)), the stored files of workspaces the daemon does not hold, and a list of what is deleted later with its date and reason. `--apply` deletes what is due, never before a grace has passed, and those stored files;
 - (Unreleased) cached copies of files, `Cached files`: those of a workspace this computer no longer holds, and those that no live record of another computer's file names.
 
 Each class is a table of name, size and reason, or `nothing to reclaim`. Then come the totals per class, the size of the cache, the builds each template keeps and the machines resources hold. Sizes are in binary units with one decimal, and `--format json` prints the same data with sizes in bytes.
