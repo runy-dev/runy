@@ -265,7 +265,7 @@ The runner of stage 6 is not designed here. In outline, a resource on some daemo
 
 ## Status
 
-Draft (2026-12-12). Stages 1 (a local document, the board and the ticket commands on one daemon), 2 (sync of documents between paired computers) and 3 (the console board) are implemented in the nightly channel and described in [spec/workspaces.md](../spec/workspaces.md) and [spec/cli.md](../spec/cli.md#runy-board-and-runy-ticket). The other stages (access from machines, claims, the runner) are not built.
+Draft (2026-12-12). Stages 1 (a local document, the board and the ticket commands on one daemon), 2 (sync of documents between paired computers), 3 (the console board) and 4 (access from a vm) are implemented in the nightly channel and described in [spec/workspaces.md](../spec/workspaces.md) and [spec/cli.md](../spec/cli.md#runy-board-and-runy-ticket). The other stages (claims, the runner) are not built.
 
 Where the implemented stages differ from the text above:
 
@@ -288,3 +288,5 @@ Where the implemented stages differ from the text above:
 - The first ticket on a workspace without an id goes through the daemon, which mints the id.
 - The daemon checks a page's change by a fixed rule (at most 1 MiB, only tickets, columns and the title, no new problem, within the ticket limits, earlier times, comments, activity, claims and attempts unchanged), and signs what the page adds as `human:<the daemon's user>@<host>`. The first open downloads about 1 MB (compressed).
 - Dragging by keyboard and by touch is untested, and the phone layout moves tickets with Move to.
+- A vm has no `workspace: none|read|write` key. Every vm with `daemon: true` reads every workspace its host holds and writes tickets in any of them, with `-w` naming one, and the workspace of the checkout that declares the vm is the default. The host refuses a vm deleting, archiving or restoring a ticket, changing a title and starting a document, and the CLI in a vm refuses `workspace trash`, `restore`, `sync` and `id --write`. The author of a vm's write is `human:<user>@<machine>.<host>` or `agent:<name>@<machine>.<host>`, decided by the host. Each refusal is journaled on the vm.
+- A console page may trash and restore a workspace, recorded as the page's user. It cannot change sync.

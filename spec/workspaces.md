@@ -2,7 +2,7 @@
 
 Scope: a workspace's shared id, the document the daemon keeps for it, and the board that is the document's first section: columns, tickets, how they are named and changed, who a change is recorded as, and what a write guarantees. The folder a workspace root is, its sources and its resources are in [resources.md](resources.md).
 
-Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from machines and claims are Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
+Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm is Unreleased too. Claims are Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
 
 Documentation: none yet.
 
@@ -126,7 +126,7 @@ runy workspace restore [<workspace>] [--as <name>]
 ```
 
 - `trash` marks the workspace removed, with the time and who did it. The first mark is kept: trashing a removed workspace changes nothing.
-- While a workspace is removed its board still reads. Every write is refused with a message naming `runy workspace restore`: from the command line, from a console page, and from a checkout whose config names the id. A console page cannot remove or restore.
+- While a workspace is removed its board still reads. Every write is refused with a message naming `runy workspace restore`: from the command line, from a console page, from a vm and from a checkout whose config names the id. A console page may trash and restore a workspace, recorded as the page's user. It cannot change sync.
 - `restore` takes the mark out.
 - A removal and an edit made at the same time both stand: the edit is kept.
 - A restore made after seeing the removal wins. When a restore and a removal are made without either having seen the other, every computer resolves them the same way.
@@ -138,7 +138,21 @@ runy workspace restore [<workspace>] [--as <name>]
 
 ### Trust
 
-Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the same line: any paired computer reads and writes every workspace document, and can trash or restore a workspace for the whole mesh. Updates from paired computers are checked as described in [Sync](#sync), which does not make them right: a peer can still write content that is valid and wrong.  (Unreleased) Changes made on a console page are checked by the daemon, see [the console board](#the-console-board). Every paired computer stores every workspace's board and comments unencrypted. Secrets MUST NOT be written into a ticket. The only narrowing is `sync off`, which stops this daemon sending and taking one document.
+Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the same line: any paired computer reads and writes every workspace document, and can trash or restore a workspace for the whole mesh. Updates from paired computers are checked as described in [Sync](#sync), which does not make them right: a peer can still write content that is valid and wrong.  (Unreleased) Changes made on a console page are checked by the daemon, see [the console board](#the-console-board). (Unreleased) A vm run with `daemon: true` reads every workspace its host holds and can write tickets in any of them with `-w`: there is no per-vm grant yet, see [From a vm](#from-a-vm). Every paired computer stores every workspace's board and comments unencrypted. Secrets MUST NOT be written into a ticket. The only narrowing is `sync off`, which stops this daemon sending and taking one document.
+
+## From a vm
+
+(Unreleased) A vm run with `daemon: true` works on the documents of its host, through its link to the host (see [machines.md](machines.md#what-the-remote-can-ask-of-the-hub)). The vm keeps no document of its own.
+
+- `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
+- `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "minted": false, "config": null, "written": false }`.
+- A write is recorded as `human:<user>@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`.
+- A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
+- The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, changing a workspace's title, and starting a workspace's document (the first ticket of a workspace with no document). The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
+- The CLI in a vm refuses `runy workspace trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
+- Errors that start with `this vm keeps no workspace documents (its board is the host's), and `: `the host's runy <version> does not serve them to its machines: upgrade runy on the host`; `it has no link to the host: <path> is missing; the vm needs `daemon: true` on the host`; `the host could not be asked: <why>`. A machine that is not a vm gets `the host does not serve its workspace documents to this machine`.
+
+There is no per-vm grant yet: every vm with `daemon: true` reads every workspace its host holds and writes tickets in any of them.
 
 ## The console board
 
@@ -151,6 +165,10 @@ Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the sa
 - Undo and redo, a command menu and keyboard shortcuts are available.
 - The board shows how many pages have it open. It does not show who they are, and claims are not shown.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
+
+### A workspace in the trash
+
+A workspace in the trash shows a banner, `This workspace is in the trash: its board takes no changes.`, with who moved it there and when, when every computer drops its copy, and a Restore button. Writes are disabled, and the workspace switcher marks the workspace `in the trash`. `Move <title> to the trash...` in the switcher and the command menu asks for a confirmation that says the board stays readable, takes no changes on every paired computer, is dropped after 30 days unless restored, and that checkouts and files are not touched. A page may trash and restore a workspace, recorded as the page's user. It cannot change sync.
 
 ### The page keeps a copy
 
@@ -182,4 +200,5 @@ Undo writes the inverse change. Undoing a move leaves both moves in the ticket's
 - Unspecified: dragging by keyboard and by touch on a page is untested, and the announcements a screen reader makes during a drag name raw ids.
 - Unspecified: what the list shows for two peers that have the same name.
 - Unspecified: a computer that was offline for longer than 30 days and never saw the removal brings the workspace back when it reconnects.
-- Proposed, not built: claims and attempts (`ticket claim`, `release`, `next`), access from a vm, `runy workspace export|import|revert|doctor|migrate`, and editing columns and labels. See [proposal 0001](../proposals/0001-workspace-documents.md).
+- Unspecified: `runy -m <vm> ticket add` run on the host addresses the vm's own daemon, which keeps no documents: with `daemon: false` the vm has no link and the command fails with the no-link error.
+- Proposed, not built: claims and attempts (`ticket claim`, `release`, `next`), a per-vm grant for documents (`workspace: none|read|write`), `runy workspace export|import|revert|doctor|migrate`, and editing columns and labels. See [proposal 0001](../proposals/0001-workspace-documents.md).

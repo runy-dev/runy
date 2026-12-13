@@ -50,11 +50,12 @@ The hub runs a child process whose stdio is a byte stream to `runy daemon bridge
 
 ### What the remote can ask of the hub
 
-The remote can call back three things only:
+The remote can call back four things only:
 
 1. a greeting that answers the hub's version and host label;
 2. the value of a secret that the machine's vm grants with `resource: true`;
-3. a request through the hub's gateway for a secret that the vm grants with `proxy: true`.
+3. a request through the hub's gateway for a secret that the vm grants with `proxy: true`;
+4. (Unreleased) the host's workspace documents: a vm with `daemon: true` lists and reads the workspaces its host holds and changes their tickets, see [workspaces.md](workspaces.md#from-a-vm). There is no per-vm grant yet. Machines that are not vms are not served.
 
 An agent is granted no secret. A vm may also grant tasks (`tasks`) that the machine asks the hub to run, see [kinds/task.md](kinds/task.md#granting-a-task-to-a-machine). The bridge keeps a Unix socket for these calls on the remote, `hub.sock` in the daemon's cache folder (mode 0600, removed when the bridge exits). The hub serves only those calls there, never its own API, so nothing on the box can run `runy apply` or `runy ps` against the hub. Any root process on the box can open the socket too.
 

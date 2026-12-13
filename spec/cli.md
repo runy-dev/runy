@@ -252,6 +252,10 @@ Every command takes `--format text|json` (default `text`) and `-w`, `-m` and `--
 
 With `--format json`, `board` prints `{ "workspace": { "id", "title" }, "columns": [ { "id", "title", "kind", "wip"?, "hidden", "tickets": [...] } ], "problems": [ { "ticket"?, "message" } ] }`. `ticket ls` prints `{ "tickets": [...] }`, `ticket rm` prints `{ "removed": "<id>" }`, and every other `ticket` command prints `{ "ticket": <ticket> }`. A ticket is `{ "id", "title", "body", "column", "kind", "priority", "labels", "parent"?, "blocked_by", "links", "created": { "at", "by" }, "archived"?: { "at", "by" }, "comments": [ { "id", "at", "by", "text" } ], "activity": [ { "at", "by", "type", "detail" } ] }`, with times in RFC 3339. A ticket's `holder`, `claims` and `attempts` are present and are not written yet.
 
+### In a vm
+
+(Unreleased) Inside a vm run with `daemon: true`, `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link` and `runy workspace ls|show|id` act on the host's documents, see [workspaces.md](workspaces.md#from-a-vm). `-w` names any workspace the host holds. `runy workspace trash`, `restore`, `sync` and `id --write` are refused in a vm with exit 1 and `` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link``. The host refuses a vm deleting or archiving a ticket, restoring an archived one, changing a workspace's title and starting a workspace's document, with exit 1 and nothing changed. A vm without a link, or with a host that does not serve documents, is told so and is not given a board of its own.
+
 ## `runy gc`
 
 ```sh
