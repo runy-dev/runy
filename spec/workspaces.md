@@ -346,6 +346,18 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - The first upload says which computer now stores the workspace's files, with a link to the settings.
 - The Files section of the settings shows the usage, the list of files with the tickets that refer to them and a button that copies a reference, and the command that removes a file. A page cannot remove files.
 
+### The file viewer
+
+(Unreleased) A plain click on an attached image, video or audio file opens it in a viewer over the page. This works on an image shown in a comment, a video or audio chip, the strip under the description, the ticket's attachment list and the file list in the workspace settings. A click with a modifier key or the middle button opens a new tab as before. Files the daemon does not show inline (text, SVG, HTML and anything unrecognised) keep their download.
+
+- The viewer shows the file fitted to the window, an image never larger than its own size, with its name, size, who added it and when, Download, Open in new tab, and a position such as `2 of 5`.
+- Left and Right, or the buttons, step through the ticket's viewable files in the order the ticket shows them: the description first, then the comments in order, each file once. They stop at the ends. In the settings they step through the list there. While a video or audio has focus the arrow keys seek it instead.
+- Escape, a click on the backdrop and the close button close the viewer, and focus returns to what opened it. The address of the page does not change.
+- Video and audio play from the file's address with the browser's controls, never on their own, and pause when stepped away from or closed.
+- A file that fails to load says so with a download link. A file removed while the viewer is open shows as removed.
+- On a phone the viewer fills the screen with its controls at the bottom.
+- There is no zoom, and no preview of PDF or text.
+
 ### A workspace in the trash
 
 A workspace in the trash shows a banner, `This workspace is in the trash: its board takes no changes.`, with who moved it there and when, when every computer drops its copy, and a Restore button. Writes are disabled, and the workspace switcher marks the workspace `in the trash`. `Move <title> to the trash...` in the switcher and the command menu asks for a confirmation that says the board stays readable, takes no changes on every paired computer, is dropped after 30 days unless restored, and that checkouts and files are not touched. A page may trash and restore a workspace, recorded as the page's user. It cannot change sync.
