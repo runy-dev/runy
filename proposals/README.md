@@ -59,3 +59,4 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | number | title | status |
 |---|---|---|
 | [0001](0001-workspace-documents.md) | Workspace documents and a board | Draft |
+| [0002](0002-workspace-files.md) | Workspace files | Draft |
