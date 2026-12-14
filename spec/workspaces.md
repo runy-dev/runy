@@ -431,7 +431,8 @@ A description saved in the console is the change from the text as it was when ed
 
 (Unreleased) The settings of a workspace are at `/board/<workspace>/settings`, opened from Settings in the workspace menu and Workspace settings in the command menu. The top bar steps back to the board, and so does Escape. A workspace in the trash, or written by a newer runy, has its controls disabled. Edits go through the board's changes, so undo and the save state work as on the board.
 
-- **General:** the title, the ticket key with the key the title gives while none is stored, the workspace id with a copy action, and the checkouts on this computer.
+- **General:** the title, the ticket key with the key the title gives while none is stored, and the workspace id with a copy action.
+- **Folders on this computer:** the folders whose commands use this board, read only. Each shows its path, with the name `-w` takes under it, or the name alone when the daemon gives no path. With no folder the section says so; the board can still be read and edited there. The section is titled `Folders on <host>`, with the host label of the computer that serves the page, unless the page is opened at `runy.localhost` or a loopback address.
 - **Sync:** whether this computer syncs the workspace and the state of each paired computer, read only, with the command that changes it.
 - **Files:** the file host, as a choice between this computer, each paired computer and none, the usage of the files, and the list of files, see [Attaching files](#attaching-files).
 - **Danger zone:** move the workspace to the trash, and restore it.
