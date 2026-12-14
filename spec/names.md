@@ -4,7 +4,7 @@ Scope: the names the daemon's proxy routes (their grammar, the base domain, the 
 
 Status: Released in 0.7.0 for `domains` entries on ports and the HTTP and WebSocket proxy. Everything else on this page (generated names, host label, base domain, machine and gateway names, `CONNECT`, the API's name and origin rule, `runy.localhost`) is Unreleased (nightly).
 
-Documentation: [Domains and the proxy](https://runy.dev/guides/domains/). Related: [mesh.md](mesh.md), [machines.md](machines.md), [secrets.md](secrets.md#the-gateway), [kinds/port.md](kinds/port.md), [kinds/vm.md](kinds/vm.md).
+Documentation: [Domains and the proxy](https://runy.dev/guides/domains/). Related: [mesh.md](mesh.md), [machines.md](machines.md), [secrets.md](secrets.md#the-gateway), [kinds/port.md](kinds/port.md), [kinds/vm-instance.md](kinds/vm-instance.md).
 
 ## Grammar
 

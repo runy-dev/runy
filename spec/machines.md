@@ -4,7 +4,7 @@ Scope: a machine is a runy daemon inside a vm or on an ssh box that a daemon (th
 
 Status: Unreleased (nightly).
 
-Documentation: [Machines](https://runy.dev/concepts/machines/). Related: [kinds/vm.md](kinds/vm.md), [kinds/box.md](kinds/box.md), [mesh.md](mesh.md), [names.md](names.md).
+Documentation: [Machines](https://runy.dev/concepts/machines/). Related: [kinds/vm-instance.md](kinds/vm-instance.md), [kinds/box.md](kinds/box.md), [mesh.md](mesh.md), [names.md](names.md).
 
 A runy daemon owns one host. A machine is another runy daemon that the hub links to: one running inside a vm, or on a box reached over ssh. Once linked, `runy apply -m sandbox -f x.yaml` applies resources there, `runy ps` lists the machine's resources, and the console shows its workspaces, journals and actions. The remote daemon keeps its own resource files and applied documents. The hub does not sync documents to it: calls are addressed to it.
 
@@ -15,7 +15,7 @@ A machine is a one-way link from a hub to a daemon it drives. To reach another c
 Two kinds declare one.
 
 ```yaml
-kind: vm
+kind: vm.instance
 name: sandbox
 spec:
   driver: smolvm
@@ -31,7 +31,7 @@ spec:
   workspaces: [~/work/app]
 ```
 
-- A `vm` with `daemon: true` names the machine after the vm's machine name (`acme-sandbox`).
+- A `vm.instance` with `daemon: true` names the machine after the vm's machine name (`acme-sandbox`).
 - A `box` names it `spec.name`, by default the resource's name (`build`).
 - A name held by another resource is an `Error` on the second one.
 - A vm created from a pack is a machine of its own: it links under its own name and routes its own ports, whatever machine it was packed from.

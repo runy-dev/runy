@@ -109,7 +109,7 @@ With machines, `ps` asks each connected machine's daemon for its resources and l
 
 ```
 Machine  Kind    State      Version  Held by
-sandbox  vm      connected  0.7.0    app/vm/sandbox
+sandbox  vm      connected  0.7.0    app/vm.instance/sandbox
 build    box     connected  0.7.0    app/box/build
 ```
 
@@ -137,7 +137,7 @@ runy delete <ID>...
 runy delete -f <FILE>
 ```
 
-Removes applied documents, by id or by the ids in a file, and prints `<id> deleted`. An id declared by a resource file is an error naming the file. A child cannot be deleted on its own ("`port/sandbox.ssh` is a child of `vm/sandbox`; delete or edit its parent"). Deleting the parent deletes its children.
+Removes applied documents, by id or by the ids in a file, and prints `<id> deleted`. An id declared by a resource file is an error naming the file. A child cannot be deleted on its own ("`port/sandbox.ssh` is a child of `vm.instance/sandbox`; delete or edit its parent"). Deleting the parent deletes its children.
 
 ## `runy get`
 
@@ -153,7 +153,7 @@ Prints the resource's source (a file path or `applied`), its condition, its one-
 runy build <TEMPLATE> [-n <NAMESPACE>] [--clean] [--wait]
 ```
 
-Builds a template's pack, see [kinds/template.md](kinds/template.md#building). The template must be running: an idle template, or one in a disabled namespace, is an error that says which `runy start` or `runy ns enable` to run. `--wait` follows the build, prints its state as it changes and exits 1 when it fails. Without it the command returns once the build has started.
+Builds a template's pack, see [kinds/vm-template.md](kinds/vm-template.md#building). The template must be running: an idle template, or one in a disabled namespace, is an error that says which `runy start` or `runy ns enable` to run. `--wait` follows the build, prints its state as it changes and exits 1 when it fails. Without it the command returns once the build has started.
 
 ## `runy vm`
 
@@ -163,9 +163,9 @@ runy vm branch <SOURCE> --name <NAME> [-e KEY=VALUE]... [--memory <MIB>] [--cpus
 runy vm rm <NAME>... [-n <NAMESPACE>]
 ```
 
-- `run` applies a vm document whose spec names the template, see [kinds/vm.md](kinds/vm.md#instances-of-a-template). `TEMPLATE` is `<name>`, `<namespace>/<name>`, `template/<name>` or `<namespace>/template/<name>`. `--name` is required. `-e` is repeatable and is read by the vm's start hooks. `--memory` is in MiB. `--branchable` starts the vm as a branch source whatever the template says. `-n` is the vm's namespace (default the top level). `--wait` waits until the vm is ready, exits 1 when it fails, and exits 1 with a hint when the vm is idle.
-- `branch` applies a vm document whose spec names a running vm, see [kinds/vm.md](kinds/vm.md#branches). `SOURCE` is `<name>`, `<namespace>/<name>`, `vm/<name>` or `<namespace>/vm/<name>`. A source without `branchable: true` is refused at once. `--memory` and `--cpus` may only grow the source's.
-- `rm` deletes vms by name, the same as `runy delete vm/<name>`. The machine is deleted unless the vm is `persistent`.
+- `run` applies a vm document whose spec names the template, see [kinds/vm-instance.md](kinds/vm-instance.md#instances-of-a-template). `TEMPLATE` is `<name>`, `<namespace>/<name>`, `vm.template/<name>` or `<namespace>/vm.template/<name>`. `--name` is required. `-e` is repeatable and is read by the vm's start hooks. `--memory` is in MiB. `--branchable` starts the vm as a branch source whatever the template says. `-n` is the vm's namespace (default the top level). `--wait` waits until the vm is ready, exits 1 when it fails, and exits 1 with a hint when the vm is idle.
+- `branch` applies a vm document whose spec names a running vm, see [kinds/vm-instance.md](kinds/vm-instance.md#branches). `SOURCE` is `<name>`, `<namespace>/<name>`, `vm.instance/<name>` or `<namespace>/vm.instance/<name>`. A source without `branchable: true` is refused at once. `--memory` and `--cpus` may only grow the source's.
+- `rm` deletes vms by name, the same as `runy delete vm.instance/<name>`. The machine is deleted unless the vm is `persistent`.
 
 ## `runy task`
 
@@ -380,8 +380,8 @@ runy signal workspace restart
 Sends a signal to a resource. The signal is a word, or a JSON object for a signal with arguments:
 
 ```sh
-runy signal template/sandbox '{"build":{"clean":true}}'
-runy signal template/sandbox '{"remove":{"build":2}}'
+runy signal vm.template/sandbox '{"build":{"clean":true}}'
+runy signal vm.template/sandbox '{"remove":{"build":2}}'
 ```
 
 The signals each kind takes are in [resources.md](resources.md#signals) and in the kind specs.

@@ -38,8 +38,8 @@ A reference that stops at the resource name reads the kind's default value. `${ 
 | `file` | `status.path`, so `needs: ["${ file.config }"]` waits until the file is written |
 | `worktree` | `status.path` |
 | `watcher` | `status.revision` |
-| `vm` | `status.ready`, so `needs: ["${ vm.box }"]` waits for the create hooks |
-| `template` | `status.build`, so `needs` waits for a first build |
+| `vm.instance` | `status.ready`, so `needs: ["${ vm.instance.box }"]` waits for the create hooks |
+| `vm.template` | `status.build`, so `needs` waits for a first build |
 | `box` | `status.ready`, the link |
 | `task` | `status.ref`, `runy-task:<namespace>/<name>`, what a vm's `tasks` entry names |
 | `secret` | `status.value`, the secret's placeholder, see [secrets.md](secrets.md); `status.url` is the gateway's URL |

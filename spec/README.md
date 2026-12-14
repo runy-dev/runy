@@ -13,8 +13,8 @@ The specs describe runy as observed by its users: commands, resource files, name
 | [kinds/folder.md](kinds/folder.md) | a directory that exists |
 | [kinds/file.md](kinds/file.md) | one file written from rendered content |
 | [kinds/worktree.md](kinds/worktree.md) | a git worktree with hooks and a child workspace |
-| [kinds/vm.md](kinds/vm.md) | a virtual machine kept running by a driver |
-| [kinds/template.md](kinds/template.md) | a vm spec built into a pack, the source of instances |
+| [kinds/vm-instance.md](kinds/vm-instance.md) | a virtual machine kept running by a driver |
+| [kinds/vm-template.md](kinds/vm-template.md) | a vm spec built into a pack, the source of instances |
 | [kinds/box.md](kinds/box.md) | a machine reached over ssh |
 | [kinds/watcher.md](kinds/watcher.md) | a watched file set with a revision |
 | [kinds/secret.md](kinds/secret.md) | one value, published as a placeholder |

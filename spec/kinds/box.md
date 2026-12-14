@@ -48,7 +48,7 @@ The first time, and on the `setup` signal, runy probes the box with one ssh call
 
 1. the hub's own executable, when the box has the hub's os and architecture;
 2. the folder named by `RUNY_GUEST_BINARIES`, holding `runy-<linux|darwin>-<x86_64|aarch64>`;
-3. the release of the hub's own version, downloaded from runy.dev, as for a [vm](vm.md#runy-inside-the-machine).
+3. the release of the hub's own version, downloaded from runy.dev, as for a [vm](vm-instance.md#runy-inside-the-machine).
 
 The binary is uploaded over ssh only when its sha256 differs from the box's. Provisioning also runs when the bridge exits with 126 or 127 (the binary is missing) and once after `incompatible`.
 

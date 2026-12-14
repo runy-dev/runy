@@ -1,10 +1,10 @@
-# vm
+# vm.instance
 
 Scope: a virtual machine kept running by a driver, updated in place when its spec changes, with its state, pid and ports published. The only driver is `smolvm`, which runs an OCI image as a hardware-virtualized microVM with the smolvm CLI. Everything above the machine (hooks, the runy binary, ssh, the daemon link, proxy names, in-place updates) belongs to the kind and does not depend on the driver.
 
-Status: Unreleased (nightly). The kind was called `smolvm` before. There is no alias: `kind: smolvm` is an unknown kind, and ids are `vm/<name>`.
+Status: Unreleased (nightly). The kind was called `vm` before, and `smolvm` before that. There is no alias: `kind: vm` is an unknown kind whose message names `vm.instance` and `vm.template`, and ids are `vm.instance/<name>`. See [Machines of the old name](#machines-of-the-old-name).
 
-Documentation: [vm](https://runy.dev/kinds/vm/). Related: [template.md](template.md), [machines.md](../machines.md), [secrets.md](../secrets.md#secrets-in-machines), [names.md](../names.md).
+Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-template.md](vm-template.md), [machines.md](../machines.md), [secrets.md](../secrets.md#secrets-in-machines), [names.md](../names.md).
 
 ## Spec
 
@@ -87,7 +87,7 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | `branch` | `{ of, at }` for a branch: the source vm and when, else `null` |
 | `egress` | `{ refused, recent }` with an egress policy, else `null` |
 
-`${ vm.<name> }` reads `status.ready`.
+`${ vm.instance.<name> }` reads `status.ready`.
 
 The daemon polls the machine every 5 seconds and publishes again when `state`, `pid`, `reason` or `branchable` changed. A machine found `stopped` on its own, because the workload exited or someone stopped it by hand, is published as `stopped` and not restarted. The `restart` signal or a new apply starts it. The workload's output is streamed to the resource's journal from each start on: a restart does not replay the lines of the previous run.
 
@@ -132,7 +132,7 @@ With `persistent: false` (the default) the machine is deleted, disks included, w
 
 ## Stop keeps the machine
 
-Only removing the document destroys the machine. `runy stop vm/sandbox`, disabling its namespace, stopping its parent, or an `autorun: false` resource that nothing references any more make the resource idle: the machine is stopped and kept with its disks and its record, without running the remove hooks.
+Only removing the document destroys the machine. `runy stop vm.instance/sandbox`, disabling its namespace, stopping its parent, or an `autorun: false` resource that nothing references any more make the resource idle: the machine is stopped and kept with its disks and its record, without running the remove hooks.
 
 - Starting the resource again finds that machine and starts it. With an unchanged spec nothing is created and the create hooks do not run again, though the start hooks do. With a changed spec the stopped machine is updated in place.
 - If the document is removed while the resource is idle, the daemon deletes the stopped machine (unless `persistent`) from what it recorded.
@@ -186,7 +186,7 @@ A development build never downloads a release, since it carries the version of t
 
 ## Ports
 
-A [port](port.md) resource can pick the host side of a mapping: `ports: ["${ port.web }:80"]`. Another resource reads the mapping back as `${ vm.sandbox.status.ports[0].host }`. When the ports belong to the machine, they are declared as children and read as `child.port.<name>`. They are wanted with the machine and go idle with it. The names the proxy gives mappings are in [names.md](../names.md#machine-mappings).
+A [port](port.md) resource can pick the host side of a mapping: `ports: ["${ port.web }:80"]`. Another resource reads the mapping back as `${ vm.instance.sandbox.status.ports[0].host }`. When the ports belong to the machine, they are declared as children and read as `child.port.<name>`. They are wanted with the machine and go idle with it. The names the proxy gives mappings are in [names.md](../names.md#machine-mappings).
 
 ## ssh
 
@@ -287,7 +287,7 @@ Only `credential` entries touch the machine: a changed binding recreates it (an 
 `from` creates the machine from a pack of another machine (smolvm: a `.smolmachine` file) instead of an image. A relative path is resolved against the workspace folder. Only a driver that can pack accepts it. The new machine starts with the packed machine's whole disk: its tools, checkout, build outputs, the runy binary, and the daemon's loaded sources and enabled namespaces. With `daemon: true` it starts the same stacks. It is its own machine, with its own name, hostname, labels, ports, link and routes.
 
 ```yaml
-kind: vm
+kind: vm.instance
 name: task
 spec:
   driver: smolvm
@@ -303,10 +303,10 @@ spec:
 
 ## Instances of a template
 
-A vm with `template` is created from the current build of a [template](template.md) instead of an image. The value is the template's name, or `<namespace>/<name>` for a template of another namespace.
+A vm with `template` is created from the current build of a [template](vm-template.md) instead of an image. The value is the template's name, or `<namespace>/<name>` for a template of another namespace.
 
 ```yaml
-kind: vm
+kind: vm.instance
 name: task-42
 spec:
   template: sandbox
@@ -329,7 +329,7 @@ The source runs with `branchable: true`, which starts its machine as a branch so
 A vm with `branch` is made by branching that vm. The value is the source's name, or `<namespace>/<name>` for a vm of another namespace.
 
 ```yaml
-kind: vm
+kind: vm.instance
 name: try-fix
 spec:
   branch: sandbox
@@ -338,10 +338,10 @@ spec:
 
 - It is exclusive with `image`, `from`, `template`, `cmd` and `smolvm.smolfile`. A source without `branchable: true` is an `Error` ("vm `ns/sandbox` is not a branch source: set `branchable: true` on it").
 - The branch takes the source's spec the way an instance takes its template's, without `image`, `cmd`, `user`, `stop_timeout`, `machine`, `persistent`, `pack`, `branchable` and `hooks.create`, and sets the keys an instance sets. Its own `branchable: true` makes it a branch source in turn. The source's children are cloned under the branch.
-- The branch is `Pending` ("waiting for vm/sandbox to run as a branch source") until the source runs as a branch source. Its create hooks do not run. Its start hooks do. `cpus`, `memory`, `storage` or `smolvm.overlay` larger than the source's are applied after the branch. Any other setting that differs from the source's machine (a smaller size, `volumes`, `net`, `egress`) is an `Error` on the branch before anything runs, naming the key.
+- The branch is `Pending` ("waiting for vm.instance/sandbox to run as a branch source") until the source runs as a branch source. Its create hooks do not run. Its start hooks do. `cpus`, `memory`, `storage` or `smolvm.overlay` larger than the source's are applied after the branch. Any other setting that differs from the source's machine (a smaller size, `volumes`, `net`, `egress`) is an `Error` on the branch before anything runs, naming the key.
 - The source's guest daemon keeps running in the branch. Before the runy binary, the hooks and the daemon link, runy removes the guest daemon's mesh identity and the copied hub socket and writes the branch's machine name. The guest daemon's processes, workspaces and logs stay. When the branch's `secrets` differ from the source's, runy also stops the guest daemon, which asks the hub anew, so its processes start again.
 - A branch's identity does not include its source: a later change to the source never branches it again. A branch is branched again when its own identity changes or its machine is gone, from the source as it is at that moment, and what the old branch had is lost.
-- A source cannot be deleted while branches of it exist. When the source's document is removed and branch documents remain, the source's resource stays, running, with the `Error` "vm/try-fix was branched from it: remove them first", and is removed once the branches are gone. `runy stop` of a source with running branches leaves it running.
+- A source cannot be deleted while branches of it exist. When the source's document is removed and branch documents remain, the source's resource stays, running, with the `Error` "vm.instance/try-fix was branched from it: remove them first", and is removed once the branches are gone. `runy stop` of a source with running branches leaves it running.
 
 Limits:
 
@@ -350,6 +350,17 @@ Limits:
 - A persistent branch keeps its machine when its document is removed, and the source's machine then cannot be deleted either. Both are removed by hand.
 - Memory and disks are shared with the source until either side writes.
 - A source kept for its branches after its document was removed is kept by the running daemon only. After a daemon restart its machine stays, stopped, and is removed by hand.
+
+## Machines of the old name
+
+Nothing made under the old names `vm` and `template` is migrated. What an older daemon left is of an unknown kind to a newer one:
+
+- Its machine stays as it is, running or stopped. The daemon does not start, stop, update, link to or delete it by itself.
+- Its applied document is a diagnostic. The rest of the workspace runs.
+- `runy gc` lists the machine among those in use and says that the kind is unknown. `--apply` does not delete it.
+- A `vm.instance` whose machine has the same name is an `Error` that names the old resource and how to remove it. The machine is never taken over.
+- `runy delete vm/<name>` removes what the daemon remembers of the resource and leaves the machine. From then on it is an orphan, which `runy gc --apply` deletes, also when it runs or was `persistent`.
+- The same holds for `runy delete template/<name>` and the builder machine. The builds of the old template stay on disk and `runy gc` does not list them.
 
 ## Open questions
 

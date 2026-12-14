@@ -2,7 +2,7 @@
 
 runy is a service runner for development workspaces. A daemon reconciles resources declared in YAML (processes, ports, folders, files, git worktrees, microVMs, templates, ssh machines, file watchers, secrets) and keeps them running; the `runy` CLI and a web console talk to it. One binary holds the CLI, the daemon and the console.
 
-Condensed documentation of https://runy.dev. When this file and the linked page disagree, the page is authoritative.
+Condensed from https://runy.dev. Where they disagree, the site is right.
 
 ## Install and upgrade
 
@@ -36,7 +36,7 @@ runy unload products/notes/.runy
 runy sources                                  # PATH NAMESPACE FILES RESOURCES ORIGIN STATE
 ```
 
-Sources in `.runy.json` cannot be unloaded. Sources may not overlap; load specific folders.
+Sources in `.runy.json` cannot be unloaded. Sources may not overlap.
 
 **Namespaces.** A document's namespace is its `namespace:` key, else its source's default (`--ns`, or `namespace` in a `sources` entry), else the top level `_`.
 - Ids are `<namespace>/<kind>/<name>`; top level `_/<kind>/<name>`, typed `<kind>/<name>`. `port/web` and `process/web` may coexist.
@@ -49,9 +49,9 @@ Sources in `.runy.json` cannot be unloaded. Sources may not overlap; load specif
 
 **Applying through the API.** `runy apply -f - -n scratch --enabled` (YAML on stdin) stores documents in the daemon's state, reconciled like files, kept until `runy delete`. Files win: an id a file declares cannot be applied.
 
-**Children.** `children: [{ kind, name, spec?, needs?, children? }]`: `ssh` under `vm/sandbox` is `port/sandbox.ssh`, in the parent's namespace, no `autorun`, runs exactly when its parent does. `start`, `stop`, `apply`, `delete` on a child are refused. The parent reads `child.<kind>.<name>`, the child `parent`; others `port["sandbox.ssh"]`.
+**Children.** `children: [{ kind, name, spec?, needs?, children? }]`: `ssh` under `vm.instance/sandbox` is `port/sandbox.ssh`, in the parent's namespace, no `autorun`, runs exactly when its parent does. `start`, `stop`, `apply`, `delete` on a child are refused. The parent reads `child.<kind>.<name>`, the child `parent`; others `port["sandbox.ssh"]`.
 
-**Signals.** `runy signal <id> <signal>` or `runy signal workspace restart` (re-reads files and `env`). `process`/`vm`: `restart`, `stop`; `vm` also `setup`, `sync`, `pack`; `template`: `build`, `adopt`, `remove`, `prune`; `worktree`: `setup`; `box`: `setup`, `restart`; `port`, `file`, `secret`: `restart`. Arguments are JSON: `'{"build":{"clean":true}}'`. A stop sends SIGTERM to the process group, SIGKILL after 5 s.
+**Signals.** `runy signal <id> <signal>` or `runy signal workspace restart` (re-reads files and `env`). `process`, `vm.instance`: `restart`, `stop`; `vm.instance` also `setup`, `sync`, `pack`; `vm.template`: `build`, `adopt`, `remove`, `prune`; `worktree`: `setup`; `box`: `setup`, `restart`; `port`, `file`, `secret`: `restart`. Arguments are JSON: `'{"build":{"clean":true}}'`. A stop sends SIGTERM to the process group, SIGKILL after 5 s.
 
 Full pages: https://runy.dev/concepts/workspaces/ https://runy.dev/concepts/resources/
 
@@ -95,7 +95,7 @@ Any string in `spec` or `needs` may hold `${ expression }`: JavaScript with no t
 | `env` | daemon environment, snapshotted at start and `workspace restart` |
 
 - Names that are not JS identifiers need brackets: `process["chalk-wasm"].status.exit_code`, `ns["my-ns"].process["x"]`. References are static member chains (no `port[name]`), schema-checked: a misspelled field is an `Error`.
-- A bare `${ <kind>.<name> }` reads the default: `port` `status.value`; `folder`, `file`, `worktree` `status.path`; `watcher` `status.revision`; `task` `status.ref`; `vm` and `box` `status.ready`; `template` `status.build`; `secret` `status.value` (the placeholder; `status.url` is the gateway URL); `process` none (whole object).
+- A bare `${ <kind>.<name> }` reads the default: `port` `status.value`; `folder`, `file`, `worktree` `status.path`; `watcher` `status.revision`; `task` `status.ref`; `vm.instance` and `box` `status.ready`; `vm.template` `status.build`; `secret` `status.value` (the placeholder; `status.url` is the gateway URL); `process` none (whole object).
 - Reading a `null` status (or a disabled namespace's resource) makes the resource `Pending`. A missing field is `undefined`. A cycle is an `Error`.
 - `needs` stays `Pending` until all entries are truthy; if one turns false later the resource goes `Pending` and keeps running. Pair a build dependency with `restart.on: failure` so a finished build stays `stopped`.
 
@@ -182,12 +182,12 @@ spec:
 
 Removed (`git worktree remove --force`, branch kept) only when the document is removed; stop and daemon stop keep it (`kept`). Hooks run `sh -c` in it with `RUNY_WORKTREE_PATH`, `RUNY_WORKTREE_BRANCH`, `RUNY_WORKTREE_NAME`, `RUNY_WORKSPACE`; create hooks only for a newly added worktree (signal `setup` reruns; failure: `ready: false`, `Error`); remove hooks best effort. Status `{ path, branch, head, ready, workspace }`. With a `.runy.json` inside it is a child workspace that cannot read the parent's resources.
 
-### vm
+### vm.instance
 
-A virtual machine kept running by a driver. The only driver is `smolvm` (OCI image as a microVM; `brew install smol-machines/tap/smolvm`; `RUNY_SMOLVM` names the binary). Ids are `vm/<name>`; `kind: smolvm` is unknown.
+A virtual machine kept running by a driver. The only driver is `smolvm` (OCI image as a microVM; `brew install smol-machines/tap/smolvm`; `RUNY_SMOLVM` names the binary). `kind: vm` and `template` are unknown.
 
 ```yaml
-kind: vm
+kind: vm.instance
 name: sandbox
 children:
   - { kind: port, name: ssh }
@@ -208,7 +208,7 @@ Required: `driver` and one of `image`, `smolvm.smolfile`, `from`, `template`, `b
 Keys (defaults in parentheses): `image`; `from` (pack file; exclusive with `image`, `cmd`, `smolvm.smolfile`); `template` (name or `<namespace>/<name>`); `branch` (running vm; exclusive with `image`, `from`, `template`, `cmd`, `smolvm.smolfile`); `branchable` (`false`); `pack` (path the `pack` signal writes); `cmd` (list; image's); `machine` (`<namespace>-<name>`, `<name>` at top level); `cpus`, `memory` (MiB), `net`, `workdir`, `user`, `storage` (GiB), `stop_timeout` (s) (smolvm's defaults); `egress` (`{ allow, deny, block_private }`, turns `net` on); `ports` (`HOST:GUEST[/udp]`, `[]`); `volumes` (`HOST:GUEST[:ro]`, host path relative to root, `[]`); `env` (map); `runy` (`true`: copy a Linux runy in); `hooks.create|start|remove` (shell lists, `[]`); `ssh` (`true` or `{ user, keys }`, off); `daemon` (`false`; link to the daemon inside, needs `runy: true`); `routes` (all with `daemon: true`, else none); `workspaces` (`[workdir]`); `metrics` (`true`, `false` or `{ interval }` 5 to 3600 s; default 60 s, samples go to the journal as `stream: metrics`); `journal.max_lines` (`5000`); `persistent` (`false`: keep the machine when the document is removed); `secrets`; `smolvm` (`{ smolfile, overlay (GiB) }` only).
 
 Rules:
-- Status: `state` (`created`, `running`, `stopped`, `starting`, `updating`, `packing`, `failed`), `ports[]` (`host`, `guest`, `name`, `domain`, `url`), `ssh` (`{ domain, port, user, command }`), `ready` (binary in place, hooks passed), `daemon` (`{ state, version, reason }`), `pack`, `template`, `branch`, `egress`. A machine found stopped on its own is not restarted. Wait with `needs: ["${ vm.sandbox }"]` (ready).
+- Status: `state` (`created`, `running`, `stopped`, `starting`, `updating`, `packing`, `failed`), `ports[]` (`host`, `guest`, `name`, `domain`, `url`), `ssh` (`{ domain, port, user, command }`), `ready` (binary in place, hooks passed), `daemon` (`{ state, version, reason }`), `pack`, `template`, `branch`, `egress`. A machine found stopped on its own is not restarted. Wait with `needs: ["${ vm.instance.sandbox }"]` (ready).
 - Changes. Identity (recreate; `Error` with `persistent: true`): `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout`, `machine`, `egress.deny`, `egress.block_private`. Live, growing only: `cpus`, `memory`, `storage`, `smolvm.overlay`. Stopped (stop, update, start; no create hooks): `ports`, `volumes`, `env`, `workdir`, `net`, `egress.allow`, `branchable`, shrinking `cpus`/`memory`. Everything else except `from`/`template`/`branch` (create-only) leaves the machine untouched, except `credential` entries of `secrets`. A disk never shrinks (`Error`).
 - With `persistent: false` the machine and disks are deleted when the document is removed or its identity changes. Stop, disabled namespace, stopped parent and daemon stop keep it stopped; starting reuses it (start hooks run, create hooks do not).
 - Hooks run in the machine with `sh -c`, in order, with `RUNY_MACHINE`, `RUNY_RESOURCE`, `RUNY_WORKSPACE` set. Create hooks run once (marker `/var/lib/runy/hooks` holds their hash; editing them reruns them); a failure leaves `ready: false`, `Error`; `setup` retries. Start hooks run after every start, on `sync` and `setup`, before sshd and the daemon link; write them idempotent. Remove hooks run when a running non-persistent machine is deleted.
@@ -222,14 +222,14 @@ Rules:
 - Branches: `spec: { branch: sandbox, env: { FEATURE: fix } }` or `runy vm branch sandbox --name try-fix -e FEATURE=fix --wait` copies a running vm (memory, processes, disks) in about half a second. The source needs `branchable: true` (else `Error`). Spec rules as for an instance; no create hooks. A smaller `cpus`/`memory`/`storage`, other `volumes`, `net` or `egress` is an `Error`. Give the source `port` children (cloned), not literal host ports. A source cannot be deleted while branches exist.
 - Signals: `restart` (no recreate), `stop`, `setup` (create then start hooks), `sync` (start hooks, runy copy), `pack`. `setup` and `sync` need a running machine.
 
-Full page: https://runy.dev/kinds/vm/
+Full page: https://runy.dev/kinds/vm-instance/
 
-### template
+### vm.template
 
 A vm spec built into a pack once; it never runs as a machine. The driver must be able to pack (`smolvm`).
 
 ```yaml
-kind: template
+kind: vm.template
 name: sandbox
 spec:
   driver: smolvm
@@ -246,7 +246,7 @@ spec:
 - `runy build <name> [-n <ns>] [--clean] [--wait]` (template must be running). Clean: new builder `runy-build-<namespace>-<name>` from the image, run `build`, pack. Refresh: start the kept builder, run `hooks.start` and `refresh`, pack. Clean when `--clean`, stale (`image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout` or `build` changed), first, or after an adopted build.
 - Signals: `build`, `{"build":{"clean":true}}`, `{"adopt":{"path":"packs/x.smolmachine","stamp":"v1"}}` (next build clean), `{"remove":{"build":2}}`, `prune`. Status `state` (`unbuilt`, `building`, `built`, `failed`), `build`, `builds`, `stale`.
 
-Full page: https://runy.dev/kinds/template/
+Full page: https://runy.dev/kinds/vm-template/
 
 ### box
 
@@ -332,7 +332,7 @@ Full page: https://runy.dev/guides/domains/
 
 ## Machines
 
-A machine is another runy daemon the hub links to: a `vm` with `daemon: true`, or a `box`. A vm's machine name is its smolvm machine name (`acme-sandbox`); a box's is `spec.name`. A name held by another resource is an `Error`.
+A machine is another runy daemon the hub links to: a `vm.instance` with `daemon: true`, or a `box`. A vm's machine name is its smolvm machine name (`acme-sandbox`); a box's is `spec.name`. A name held by another resource is an `Error`.
 
 ```sh
 runy apply -m acme-sandbox -n demo -f service.yaml --enabled
@@ -467,8 +467,8 @@ Full page: https://runy.dev/reference/cli/
 - [folder](https://runy.dev/kinds/folder/)
 - [file](https://runy.dev/kinds/file/)
 - [worktree](https://runy.dev/kinds/worktree/)
-- [vm](https://runy.dev/kinds/vm/)
-- [template](https://runy.dev/kinds/template/)
+- [vm.instance](https://runy.dev/kinds/vm-instance/)
+- [vm.template](https://runy.dev/kinds/vm-template/)
 - [box](https://runy.dev/kinds/box/)
 - [watcher](https://runy.dev/kinds/watcher/)
 - [secret](https://runy.dev/kinds/secret/)

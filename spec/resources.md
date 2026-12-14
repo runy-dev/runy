@@ -12,7 +12,7 @@ A resource file is YAML. One file holds any number of documents separated by `--
 
 | field | type | meaning |
 |---|---|---|
-| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm`, `template`, `box`, `watcher`, `secret`, `task`. Required |
+| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm.instance`, `vm.template`, `box`, `watcher`, `secret`, `task`. Required |
 | `name` | string | unique per kind within a namespace. Required |
 | `namespace` | string | optional. The document's namespace. Without it the default namespace of its source applies, else the top level |
 | `spec` | mapping | the kind's input. Any string in it may hold an [expression](expressions.md) |
@@ -22,7 +22,7 @@ A resource file is YAML. One file holds any number of documents separated by `--
 
 `status` is never written in a document. The kind publishes it at runtime, and other resources read it through expressions.
 
-The `kind: smolvm` of earlier releases is gone: it is an unknown kind. The kind is `vm` with `driver: smolvm`.
+The `kind: smolvm` of earlier releases is gone: it is an unknown kind. The kind is `vm.instance` with `driver: smolvm`.
 
 ### Ids
 
@@ -62,7 +62,7 @@ A status change renders its readers again. A reader whose rendered spec came out
 (Unreleased) A document may own other resources, listed under `children`. Each child is `{ kind, name, spec?, needs?, children? }`.
 
 ```yaml
-kind: vm
+kind: vm.instance
 name: sandbox
 autorun: false
 children:
@@ -77,13 +77,13 @@ spec:
     - ${ child.port.notes }:3030
 ```
 
-- A child is an ordinary resource of the parent's namespace. Its name is scoped by the parent's name: `ssh` under `vm/sandbox` is `port/sandbox.ssh`. The scope is the parent's name, not its kind, so `vm/sandbox` and `process/sandbox` share it. Children nest (`sandbox.db.data`). Journals, `runy get`, URLs and the API use the scoped id.
+- A child is an ordinary resource of the parent's namespace. Its name is scoped by the parent's name: `ssh` under `vm.instance/sandbox` is `port/sandbox.ssh`. The scope is the parent's name, not its kind, so `vm.instance/sandbox` and `process/sandbox` share it. Children nest (`sandbox.db.data`). Journals, `runy get`, URLs and the API use the scoped id.
 - Another document reads the child as `port["sandbox.ssh"]`. The parent reads it as `child.port.ssh`. The child reads its parent as `parent`. See [expressions.md](expressions.md#children-and-the-parent).
 - A child runs exactly when its parent runs. It has no `autorun` and takes the parent's namespace. Setting either on a child, or a `.` in its name, is a diagnostic and the child is skipped.
 - When the parent is stopped or its namespace is disabled, its children go idle with it, which frees a port's value. Starting the parent starts them again.
-- `runy start` and `runy stop` on a child are refused with: "`port/sandbox.ssh` is a child of `vm/sandbox`; start or stop that". Other signals such as `restart` work on a child.
+- `runy start` and `runy stop` on a child are refused with: "`port/sandbox.ssh` is a child of `vm.instance/sandbox`; start or stop that". Other signals such as `restart` work on a child.
 - `runy apply` or `runy delete` of a child's id is refused: edit or delete the parent. `children` is accepted in `runy apply`.
-- `runy get vm/sandbox` prints the parent with its children. `runy get port/sandbox.ssh` prints the flattened child with `parent: vm/sandbox`. A document cannot set `parent` itself.
+- `runy get vm.instance/sandbox` prints the parent with its children. `runy get port/sandbox.ssh` prints the flattened child with `parent: vm.instance/sandbox`. A document cannot set `parent` itself.
 - `runy ps` and the console list a child under its parent with its own name (`ssh`).
 
 ## Applying documents through the API
@@ -123,8 +123,8 @@ A signal is a word, or a JSON object for a signal with arguments. The signals ea
 | kind | signals |
 |---|---|
 | `process` | `restart`, `stop` |
-| `vm` | `restart`, `stop`, `setup`, `sync`, `pack` |
-| `template` | `build`, `adopt`, `remove`, `prune` |
+| `vm.instance` | `restart`, `stop`, `setup`, `sync`, `pack` |
+| `vm.template` | `build`, `adopt`, `remove`, `prune` |
 | `worktree` | `setup` |
 | `box` | `restart`, `setup` |
 | `task` | `run`, `cancel`, `restart` (accepted, does nothing) |
@@ -221,16 +221,16 @@ A resource of an enabled namespace that is not run is idle. It has no condition 
 ```sh
 runy start web/process/seed   # run an idle resource and what it needs
 runy stop web/process/api     # take a resource out of the run set
-runy start vm/sandbox         # a top-level resource
+runy start vm.instance/sandbox # a top-level resource
 ```
 
 - `stop` reports `still running` and names the resources that need the resource when something that runs references it.
 - Both commands need the namespace enabled (the top level always is).
-- Idle is not removed. A resource that is declared but not run keeps what it made: a `vm` machine is stopped and kept with its disks, a `worktree` stays in place with its workspace. Only removing the document (editing it out of its file, `runy delete`, unloading its source) deletes them, even when the resource was idle.
+- Idle is not removed. A resource that is declared but not run keeps what it made: a `vm.instance` machine is stopped and kept with its disks, a `worktree` stays in place with its workspace. Only removing the document (editing it out of its file, `runy delete`, unloading its source) deletes them, even when the resource was idle.
 - Stopping a worktree suspends its child workspace: its resources go idle, `runy ps` labels it `(suspended)`, and starting the worktree resumes it.
 - `runy signal <id> stop` is different: it stops the process once and sets nothing.
 
-A daemon stop leaves a `vm` machine stopped and a `worktree` in place, see [daemon.md](daemon.md).
+A daemon stop leaves a `vm.instance` machine stopped and a `worktree` in place, see [daemon.md](daemon.md).
 
 ## Open questions
 

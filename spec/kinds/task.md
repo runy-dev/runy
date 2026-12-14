@@ -112,10 +112,10 @@ Stopping the task, going idle (`runy stop`, a disabled namespace), a daemon or w
 
 ## Granting a task to a machine
 
-A [vm](vm.md) can be allowed to ask the host to run one of its tasks. The grant is the vm's `tasks` key, a list of `{ task: ${ task.<name> } }`, and needs `daemon: true`.
+A [vm](vm-instance.md) can be allowed to ask the host to run one of its tasks. The grant is the vm's `tasks` key, a list of `{ task: ${ task.<name> } }`, and needs `daemon: true`.
 
 ```yaml
-kind: vm
+kind: vm.instance
 name: sandbox
 spec:
   driver: smolvm

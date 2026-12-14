@@ -146,7 +146,7 @@ A guest daemon holds no documents. Inside a vm, `runy ticket`, `runy board` and 
 The grant is a key on the vm (and on an `agent`), a prepare key like `tasks` and `secrets`: changing it touches neither the machine nor its link.
 
 ```yaml
-kind: vm
+kind: vm.instance
 name: sandbox
 spec:
   template: devbox
