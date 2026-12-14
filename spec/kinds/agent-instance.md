@@ -44,6 +44,8 @@ Claude runs through an adapter, `claude-agent-acp`, whose release holds the `cla
 
 The agent's program runs while there is something to do and stays for the next message. It is signed in as the user is on that computer.
 
+Its environment is the daemon's, with the spec's `env` over it. Variables that begin with `CLAUDE` are left out, since a daemon can have been started from a Claude session and they would be that session's. `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN` and `CLAUDE_CODE_USE_BEDROCK`, `_FOUNDRY` and `_VERTEX` are kept. Others can be set in `env`.
+
 ## Status
 
 ```json
@@ -96,7 +98,7 @@ The agent's program runs while there is something to do and stays for the next m
 | the daemon is upgraded in place | goes on without a break | stay |
 | the document is removed | ends | are deleted |
 
-- A turn goes on with one message from runy that says it was cut off and that the outcome of a tool that ran is unknown.
+- A turn goes on with one message from runy that says it was cut off, that nobody interrupted it, and that the outcome of a tool that ran is unknown.
 - Before the program is started again, everything the last one left running in its process group is killed.
 - A program that ends by itself is started again after 1, 2, 4, 8 and 16 seconds. After the sixth end in a row without a finished turn the instance is `failed`, until a `restart` or a changed spec.
 - A turn that the plan's limit ended goes on at the reset with one message that says so. Instances that were stopped by the limit go on one after another.
