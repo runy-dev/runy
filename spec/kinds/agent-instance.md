@@ -1,0 +1,130 @@
+# agent.instance
+
+Scope: one conversation with a coding agent, made from a template. It goes on over the end of the agent's program, a restart or an upgrade of the daemon, and a reboot.
+
+Status: Unreleased (nightly). Proposal: [0004](../../proposals/0004-agents.md).
+
+Related: [agent-template.md](agent-template.md), [the command line](../cli.md#runy-agent).
+
+## Spec
+
+`template` is required. Unknown keys are rejected, and so is a key that only a template has (`harness`, `prompt`, `permissions`, `claude`), so that a template can be reviewed once for all its instances.
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `template` | string | required | `<name>` in the instance's namespace, or `<namespace>/<name>` |
+| `task` | string | none | the first message. Without one the agent waits for a message |
+| `cwd` | string | the workspace root | the folder the agent works in, relative to the workspace root |
+| `env` | map of strings | `{}` | over the template's `env`, key by key |
+| `labels` | map of strings | `{}` | names for tools to find it by. runy gives them no meaning |
+| `model` | string | the template's | another model |
+| `limits` | map | the template's | over the template's `limits`, key by key |
+
+```yaml
+kind: agent.instance
+name: icons
+spec:
+  template: builder
+  task: Draw the two missing icons.
+  cwd: ${ child.worktree.tree }
+  labels: { ticket: DSK-12 }
+children:
+  - { kind: worktree, name: tree, spec: { branch: icons } }
+needs: ["${ child.worktree.tree.status.ready }"]
+```
+
+A template that does not exist makes the instance `Error` (``no agent.template `_/builder` ``).
+
+- The task is sent once. Another task later is not sent, and a warning in the journal says so.
+- A conversation belongs to its folder. Another `cwd` after it has begun is an error.
+
+## The program
+
+Claude runs through an adapter, `claude-agent-acp`, whose release holds the `claude` it was made with. Each release of runy names one version of it, with the sha256 of the archive for each platform, and uses no other. The first instance downloads it into the cache folder, which is a download of about 190 MB and takes about 400 MB unpacked. The sum is checked before anything is unpacked. An archive with another sum is not used, and the instance is `failed`. Without a network the instance stays `starting`, says why in `reason`, and tries again by itself.
+
+The agent's program runs while there is something to do and stays for the next message. It is signed in as the user is on that computer.
+
+## Status
+
+```json
+{
+  "state": "running", "reason": null,
+  "template": { "id": "_/agent.template/builder", "stale": false },
+  "harness": { "name": "claude", "adapter": "0.117.1" },
+  "session": "0197a3c2-5e10-7b3f-9c41-2d6a8e0f4b17",
+  "turn": { "number": 3, "started_at": 1797276460381 },
+  "queued": 0,
+  "last": { "at": 1797276465112, "text": "The two icons are drawn." },
+  "usage": { "turns": 2, "cost_usd": 0.31, "input_tokens": 51234, "output_tokens": 2210 },
+  "limit": { "status": "ok", "window": "5h", "used_percent": 40, "resets_at": "2030-01-01T12:00:00Z" },
+  "labels": { "ticket": "DSK-12" }
+}
+```
+
+| state | meaning |
+|---|---|
+| `starting` | its program is downloaded, started or resumed, or will be soon |
+| `running` | a turn runs |
+| `idle` | it waits for a message |
+| `limited` | the usage limit of the account's plan is reached. It goes on by itself at `limit.resets_at` |
+| `done` | a limit of the spec is reached |
+| `failed` | its program cannot run |
+
+- `${ agent.instance.<name> }` reads `status.state`.
+- `reason` says what a person has to know about the state: which limit was reached, why it failed, what is being waited for, or that the last turn failed.
+- Times are in milliseconds since 1970, except `limit.resets_at`, which is as the provider says it.
+- `turn` is `null` while none runs, and until the agent has taken the message that opens one. `last` is what the agent said last, at most 1 KiB of it.
+- `usage` counts the whole conversation. `usage.turns` has the turns that ended.
+- `limit` is the fullest limit of the account's plan that the harness reported, or `null`.
+
+## Messages
+
+`send` stores a message and answers. Each message waits until the agent has it, in the order they came.
+
+- While a turn runs, a message goes into it, and the agent reads it after the tool that runs. When the harness cannot do that, the message opens the next turn.
+- A message that the agent did not take before its turn ended is sent again. None is lost by a crash, a restart or an upgrade. When the agent's program ends in the moment between getting a message and its first sign of having read it, the message is sent again and the agent may see it twice.
+- `queued` has the number of messages that wait.
+
+## When something ends
+
+| what | the running turn | the conversation and the messages that wait |
+|---|---|---|
+| `interrupt` | ends | stay. The messages are sent next |
+| the agent's program ends by itself | goes on in a new one | stay |
+| `runy stop` | ends | stay until `runy start` |
+| the daemon stops, is killed, or the computer restarts | goes on when the workspace runs again | stay |
+| the daemon is upgraded in place | goes on without a break | stay |
+| the document is removed | ends | are deleted |
+
+- A turn goes on with one message from runy that says it was cut off and that the outcome of a tool that ran is unknown.
+- Before the program is started again, everything the last one left running in its process group is killed.
+- A program that ends by itself is started again after 1, 2, 4, 8 and 16 seconds. After the sixth end in a row without a finished turn the instance is `failed`, until a `restart` or a changed spec.
+- A turn that the plan's limit ended goes on at the reset with one message that says so. Instances that were stopped by the limit go on one after another.
+- Deleting the conversation deletes what runy keeps of it. The harness's own record of it, in the harness's folder, is not touched.
+
+## Limits of the spec
+
+- At `limits.turns` the instance takes no more turns. The last one is not cut short.
+- At `limits.budget_usd` the running turn is ended. The cost is known after a request to the model, so the sum can be a little over the limit.
+- A `send` or a `restart` to an instance that is `done` is refused with the limit. A higher limit in the spec lets it go on, with the messages that wait.
+- The cost is what the harness reports, over all runs of its program. The harness does not say whether a new run goes on from the last sum or begins at zero. runy never counts an amount twice, and can miss a part of the cost when a run that began at zero reports more at once than an earlier run did in all.
+
+## Signals
+
+| signal | effect |
+|---|---|
+| `{ "send": { "text": <text> } }` | stores a message. Refused when the instance is `done` or `failed`, and for an empty text |
+| `interrupt` | ends the running turn. Refused when none runs |
+| `restart` | ends the program and starts it again, also after `failed` and `limited`. A running turn goes on |
+
+Any other signal is an error.
+
+## Journal
+
+One line for each message, each text of the agent, each tool with its input and its outcome, each refusal, and each start and end. The field `who` is `user`, `assistant`, `tool` or `system`, and `turn` is the number of the turn. A text is cut at 8 KiB. The journal keeps the last 10 000 lines. The agent's reasoning and what its program writes to stderr are lines at the level `debug`.
+
+The address of the account the agent is signed in with is not written anywhere.
+
+## Open questions
+
+- Unspecified: the text of the messages runy sends by itself.

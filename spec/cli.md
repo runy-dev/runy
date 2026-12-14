@@ -23,7 +23,7 @@ runy [OPTIONS] <COMMAND>
 | `-n`, `--no-daemon` | run the daemon inside this process instead of connecting to one |
 | `--daemonize <true\|false>` | whether a daemon this command starts detaches, default `true` |
 
-`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `task`, `load`, `unload`, `sources`, `ps`, `board`, `ticket` and `workspace ls|show|id`. `workspace rm` and `gc` take `-m` and `--host`, not `-w`.
+`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `agent`, `task`, `load`, `unload`, `sources`, `ps`, `board`, `ticket` and `workspace ls|show|id`. `workspace rm` and `gc` take `-m` and `--host`, not `-w`.
 
 Every command connects to the daemon and starts one when none runs. A daemon of another build is upgraded in place first, see [daemon.md](daemon.md#in-place-upgrades). `runy check`, `runy schema`, `runy ssh-config` and `runy self` run in the CLI alone. `runy self finish`, which `use` and `upgrade` run, contacts a daemon but never starts one.
 
@@ -166,6 +166,30 @@ runy vm rm <NAME>... [-n <NAMESPACE>]
 - `run` applies a vm document whose spec names the template, see [kinds/vm-instance.md](kinds/vm-instance.md#instances-of-a-template). `TEMPLATE` is `<name>`, `<namespace>/<name>`, `vm.template/<name>` or `<namespace>/vm.template/<name>`. `--name` is required. `-e` is repeatable and is read by the vm's start hooks. `--memory` is in MiB. `--branchable` starts the vm as a branch source whatever the template says. `-n` is the vm's namespace (default the top level). `--wait` waits until the vm is ready, exits 1 when it fails, and exits 1 with a hint when the vm is idle.
 - `branch` applies a vm document whose spec names a running vm, see [kinds/vm-instance.md](kinds/vm-instance.md#branches). `SOURCE` is `<name>`, `<namespace>/<name>`, `vm.instance/<name>` or `<namespace>/vm.instance/<name>`. A source without `branchable: true` is refused at once. `--memory` and `--cpus` may only grow the source's.
 - `rm` deletes vms by name, the same as `runy delete vm.instance/<name>`. The machine is deleted unless the vm is `persistent`.
+
+## `runy agent`
+
+Unreleased (nightly).
+
+```sh
+runy agent run <TEMPLATE> --name <NAME> [--task <TEXT>|-] [--worktree <BRANCH>] [-e KEY=VALUE]... [--label KEY=VALUE]... [-n <NAMESPACE>]
+runy agent ls [--label KEY=VALUE]...
+runy agent show <NAME>
+runy agent log <NAME> [-f]
+runy agent send <NAME> <TEXT>|-
+runy agent interrupt <NAME>
+runy agent rm <NAME>...
+```
+
+`NAME` is `<name>`, `<namespace>/<name>` or an id. A `TEXT` of `-` is read from stdin. All take `-w`, `-m` and `--host`.
+
+- `run` applies an [agent.instance](kinds/agent-instance.md) document whose spec names the template. `TEMPLATE` is `<name>` in the agent's namespace or `<namespace>/<name>`. `--task` is the first message, taken as it is: a `${` in it is no expression. `--worktree` gives the agent a [worktree](kinds/worktree.md) of that branch as a child and as its folder. `-e` and `--label` are repeatable.
+- `ls` lists the workspace's agents, stopped ones too, with state, turns, messages that wait, cost, labels and the last thing each said. `--label` shows only those that have all the given labels.
+- `show` prints the status in lines.
+- `log` prints the conversation, without the lines at the level `debug`. `-f` goes on with new lines.
+- `send` returns once the message is stored.
+- `interrupt` ends the running turn and exits 1 when none runs.
+- `rm` deletes agents with their conversations, the same as `runy delete agent.instance/<name>`. A worktree made with `--worktree` is removed with its agent, as the [worktree](kinds/worktree.md) kind removes one. `runy stop agent.instance/<name>` keeps the conversation.
 
 ## `runy task`
 

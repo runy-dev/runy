@@ -61,3 +61,4 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | [0001](0001-workspace-documents.md) | Workspace documents and a board | Draft |
 | [0002](0002-workspace-files.md) | Workspace files | Draft |
 | [0003](0003-artifacts.md) | Artifacts | Draft |
+| [0004](0004-agents.md) | Agents | Accepted, in the nightly channel |

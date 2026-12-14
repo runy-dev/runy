@@ -12,7 +12,7 @@ A resource file is YAML. One file holds any number of documents separated by `--
 
 | field | type | meaning |
 |---|---|---|
-| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm.instance`, `vm.template`, `box`, `watcher`, `secret`, `task`. Required |
+| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm.instance`, `vm.template`, `box`, `watcher`, `secret`, `task`, `agent.template`, `agent.instance` (the last two Unreleased). Required |
 | `name` | string | unique per kind within a namespace. Required |
 | `namespace` | string | optional. The document's namespace. Without it the default namespace of its source applies, else the top level |
 | `spec` | mapping | the kind's input. Any string in it may hold an [expression](expressions.md) |
@@ -128,9 +128,10 @@ A signal is a word, or a JSON object for a signal with arguments. The signals ea
 | `worktree` | `setup` |
 | `box` | `restart`, `setup` |
 | `task` | `run`, `cancel`, `restart` (accepted, does nothing) |
+| `agent.instance` (Unreleased) | `send`, `interrupt`, `restart` |
 | `port`, `file`, `secret` | `restart` |
 
-`workspace restart` re-reads every resource file and re-snapshots the environment that `${ env }` reads. A signal a kind does not take is ignored, except for a template, which answers it with an error.
+`workspace restart` re-reads every resource file and re-snapshots the environment that `${ env }` reads. A signal a kind does not take is ignored, except for a template and the agent kinds, which answer it with an error.
 
 Stopping a process sends `SIGTERM` to its process group, waits five seconds and sends `SIGKILL`. Ports release their value and their domains.
 
@@ -226,7 +227,7 @@ runy start vm.instance/sandbox # a top-level resource
 
 - `stop` reports `still running` and names the resources that need the resource when something that runs references it.
 - Both commands need the namespace enabled (the top level always is).
-- Idle is not removed. A resource that is declared but not run keeps what it made: a `vm.instance` machine is stopped and kept with its disks, a `worktree` stays in place with its workspace. Only removing the document (editing it out of its file, `runy delete`, unloading its source) deletes them, even when the resource was idle.
+- Idle is not removed. A resource that is declared but not run keeps what it made: a `vm.instance` machine is stopped and kept with its disks, a `worktree` stays in place with its workspace, an `agent.instance` keeps its conversation (Unreleased). Only removing the document (editing it out of its file, `runy delete`, unloading its source) deletes them, even when the resource was idle.
 - Stopping a worktree suspends its child workspace: its resources go idle, `runy ps` labels it `(suspended)`, and starting the worktree resumes it.
 - `runy signal <id> stop` is different: it stops the process once and sets nothing.
 

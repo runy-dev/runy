@@ -43,6 +43,8 @@ A reference that stops at the resource name reads the kind's default value. `${ 
 | `box` | `status.ready`, the link |
 | `task` | `status.ref`, `runy-task:<namespace>/<name>`, what a vm's `tasks` entry names |
 | `secret` | `status.value`, the secret's placeholder, see [secrets.md](secrets.md); `status.url` is the gateway's URL |
+| `agent.instance` | `status.state` (Unreleased) |
+| `agent.template` | no default (Unreleased) |
 | `process` | no default: the whole `{ kind, name, spec, status }` object |
 
 The rewrite is static, before evaluation, so a bare reference waits for the status like an explicit `status` read. `waiting_on` and error messages show the reference as it was written.
