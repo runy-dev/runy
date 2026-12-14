@@ -1,6 +1,6 @@
 # Resources, namespaces, sources and workspaces
 
-Scope: the unit runy manages (a resource, written as a YAML document), how documents are grouped (namespaces), where they come from (sources, applied documents), the folder that holds them (a workspace), how the daemon turns them into running things (conditions, reconciling), and how they are enabled, stopped and signalled. Per-kind keys are in the specs under [kinds/](kinds/). Expressions are in [expressions.md](expressions.md).
+Scope: the unit runy manages (a resource, written as a YAML document), how documents are grouped (namespaces), where they come from (sources, applied documents), the folder that holds them (a checkout), how the daemon turns them into running things (conditions, reconciling), and how they are enabled, stopped and signalled. Per-kind keys are in the specs under [kinds/](kinds/). Expressions are in [expressions.md](expressions.md).
 
 Status: Released in 0.7.0, except where a statement is marked (Unreleased). Namespaces as names (including the top level), sources, idle resources, children and applied documents are all (Unreleased). In 0.7.0 a namespace is a `.runy/` folder inside the workspace.
 
@@ -135,11 +135,13 @@ A signal is a word, or a JSON object for a signal with arguments. The signals ea
 
 Stopping a process sends `SIGTERM` to its process group, waits five seconds and sends `SIGKILL`. Ports release their value and their domains.
 
-## Workspaces
+## Checkouts
 
-A workspace root is a folder that holds one of `.runy.yaml`, `.runy.yml`, `.runy.json` or `.runy.toml`. runy resolves the workspace of a command by walking up from the current directory to the nearest such file. `-w <name>` names one explicitly.
+A checkout is a folder on one computer that a daemon knows: a repository, a clone of it or a git worktree. It has its own resources, namespaces, journals and processes. The [workspace](workspaces.md) it belongs to, with the board and the files, is shared by all its checkouts. 0.7.0 calls a checkout a workspace, and the specs of the kinds still do in places ("the workspace root").
 
-The config keys are `sources`, `recipients` (see [secrets.md](secrets.md#recipients)) and (Unreleased) `id`, the workspace's shared id (`ws_` and 12 characters), which `runy workspace id --write` writes and which ties every clone of the repository to one document, see [workspaces.md](workspaces.md#workspace-id). `{}` is a valid config.
+The root of a checkout is a folder that holds one of `.runy.yaml`, `.runy.yml`, `.runy.json` or `.runy.toml`. runy resolves the checkout of a command by walking up from the current directory to the nearest such file, else it is the current directory itself. `-w <name>` names one explicitly. (Unreleased) A name the daemon does not know fails with ``no checkout `<name>` on this daemon: `runy checkout ls` lists them`` and registers nothing.
+
+The config keys are `sources`, `recipients` (see [secrets.md](secrets.md#recipients)) and (Unreleased) `id`, the shared id of the workspace the checkout belongs to (`ws_` and 12 characters), which `runy workspace create` writes and which ties every clone of the repository to one document, see [workspaces.md](workspaces.md#workspace-id). `{}` is a valid config.
 
 ```json
 {
@@ -147,20 +149,40 @@ The config keys are `sources`, `recipients` (see [secrets.md](secrets.md#recipie
 }
 ```
 
-The daemon registers a workspace the first time a command runs in it and starts it again at every daemon start. A workspace is named `<folder>-<hash>`, the name `runy ps` prints. Where a folder part is unique among known workspaces, it can be used in its place.
+The daemon registers a checkout the first time a command runs in it, starts the resources its sources declare, and starts it again at every daemon start. A checkout is named `<folder>-<hash>`, the name `runy ps` prints. Where a folder part is unique among the known checkouts, `runy checkout rm` takes it in place of the name. (Unreleased) `runy checkout ls` lists them with the workspace each belongs to.
 
 State that cannot be regenerated is in the daemon's state folder: the workspace list, the enabled namespaces, the loaded sources and the applied documents. These survive daemon restarts and upgrades. Output that can be regenerated is in the cache folder: journals, template builds, folders of `folder` resources with `cache: true`, worktrees and guest binaries. See [daemon.md](daemon.md#folders).
 
-### Removing a workspace
+### Git worktrees
 
-`runy workspace rm <name> [--purge]` takes a workspace off the daemon's list. The name is required.
+(Unreleased) A linked git worktree, also one made by hand with `git worktree add`, is a child of its source, the main checkout it was added from. It is registered by the first command run in it, as any folder is, and starts its own resources.
 
-- It forgets the workspace's state (enabled namespaces, loaded sources, applied documents, the records of what its resources keep) and deletes its folder in the cache. The workspace's own folder is not touched, apart from the `.runy/.out` (or `.runy`) link into the cache.
-- Without `--purge` the command refuses to remove anything that would be lost, and lists it: resources that run, applied documents, a vm's machine kept stopped or `persistent`, a file a `file` resource wrote (with its path), what an idle vm or worktree left behind, and child workspaces.
-- A workspace whose documents are all declared in files, with nothing running and nothing left behind, is removed without `--purge`.
-- With `--purge` every resource is removed first, as when its document is deleted: processes stop, machines are deleted unless `persistent`, worktrees are removed with their child workspaces. Files of `file` resources are deleted when they still have the content runy wrote.
-- A worktree's own workspace cannot be removed while its parent is known. The error names the `worktree` resource.
-- A removed workspace is not started at the next daemon start. Running a command in its folder registers it again under the same name, with no namespace enabled.
+- It belongs to the workspace of its source, also when its own config has no `id`.
+- `runy checkout ls` and the console show it under its source.
+- It is linked only when the repository names the worktree too, so a copied folder, a submodule and a worktree of a bare repository are ordinary checkouts. So is a worktree whose config names another `id` than its source's.
+- When the source is not registered, the worktree is registered without a parent. The next command in it links it once the source is.
+- The source cannot be removed without `--purge` while it has worktrees.
+
+### A checkout whose folder is gone
+
+(Unreleased) A checkout runs in its own folder or not at all. When its folder, or the config that it had, is missing for 30 seconds, while the daemon runs, at its start or at an upgrade, its resources go [idle](#autorun-idle-resources-and-startstop): processes stop, machines are stopped and kept with their disks, worktrees and files stay. Nothing is removed for that reason.
+
+- `runy ps` says ``<checkout>: its folder <path> is gone; what it runs goes idle until it is back, `runy checkout rm <checkout>` forgets it``, or `<path> has no runy config any more`. A command for it fails with `the checkout <checkout> runs nothing: ...`.
+- When the folder and the config are back, it runs again with what it had.
+- A folder that never had a config is not affected by having none.
+- A git worktree that was made by hand is forgotten by itself when its folder was deleted and nothing would be lost: its source is still there, and it has no applied documents, no machines, no files a `file` resource wrote, no agent conversations, nothing that idle resources keep and no worktrees of its own. A worktree on a volume that may not be mounted stays.
+- Every other checkout stays until `runy checkout rm`.
+
+### Removing a checkout
+
+`runy checkout rm <name> [--purge]` takes a checkout off the daemon's list. (Unreleased) The name is required.
+
+- It forgets the checkout's state (enabled namespaces, loaded sources, applied documents, the records of what its resources keep) and deletes its folder in the cache. The checkout's own folder is not touched, apart from the `.runy/.out` (or `.runy`) link into the cache. The workspace it belongs to stays, with its board.
+- Without `--purge` the command refuses to remove anything that would be lost, and lists it: resources that run, applied documents, a vm's machine kept stopped or `persistent`, a file a `file` resource wrote (with its path), what an idle vm or worktree left behind, and the checkouts of its worktrees.
+- A checkout whose documents are all declared in files, with nothing running and nothing left behind, is removed without `--purge`.
+- With `--purge` every resource is removed first, as when its document is deleted: processes stop, machines are deleted unless `persistent`, the worktrees of `worktree` resources are removed with their checkouts. A git worktree that was made by hand is unregistered and its folder stays. Files of `file` resources are deleted when they still have the content runy wrote.
+- The checkout that a `worktree` resource made cannot be removed while its parent is known. The error names the `worktree` resource. A git worktree made by hand can.
+- A removed checkout is not started at the next daemon start. Running a command in its folder registers it again under the same name, with no namespace enabled.
 
 ## Sources
 

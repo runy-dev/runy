@@ -10,7 +10,7 @@ runy is a client and a server. The `runy` CLI and the console talk gRPC to a dae
 
 ## Lifecycle
 
-Any CLI call connects to the daemon and starts one in the background when none answers. It outlives the shell. When it starts it brings back every workspace it ran before with its enabled namespaces. A workspace whose folder is gone is forgotten. After a reboot the first `runy` command brings the stacks back.
+Any CLI call connects to the daemon and starts one in the background when none answers. It outlives the shell. When it starts it brings back every checkout it ran before with its enabled namespaces. (Unreleased) A checkout whose folder is gone stays known and runs nothing until the folder is back, see [resources.md](resources.md#a-checkout-whose-folder-is-gone). 0.7.0 forgets it. After a reboot the first `runy` command brings the stacks back.
 
 ```sh
 runy daemon start      # start it explicitly (it daemonizes)

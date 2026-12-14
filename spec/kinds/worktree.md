@@ -68,6 +68,10 @@ A worktree that holds a workspace config is a workspace root of its own. The res
 - The child cannot read the parent's resources: `ns.<name>` and bare references resolve inside the child workspace.
 - A port `domains` entry equal to one of the parent's clashes in the proxy, so the child's ports need other hosts.
 
+(Unreleased) A worktree made by hand with `git worktree add` needs no resource to be used: the first command run in it registers it as a child of the checkout it was added from, see [resources.md](../resources.md#git-worktrees). Its namespaces are its own to enable, no hooks run for it, and `runy checkout rm` takes it off the daemon. A checkout that a `worktree` resource made goes with the resource.
+
+(Unreleased) When the folder of the checkout that declares the resource is gone, the resource goes idle and the worktree stays.
+
 ## Signals
 
 | signal | effect |

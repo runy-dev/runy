@@ -271,7 +271,7 @@ Where the implemented stages differ from the text above:
 
 - A ticket links directly to its branch, pull request, worktree and vm (`runy ticket link`). There is no attempt record yet, so the `attempts` field is empty.
 - `runy ticket done` takes `--comment <text>`, not `-m`, because `-m` is the global machine flag.
-- The checkout's binding to an id is held by the daemon until `runy workspace id --write` puts the id in the config, so the id is minted at the first ticket, not written to a file. A first ticket in a checkout with no id gives it one.
+- A workspace is made only by `runy workspace create`, which writes the id to the config of the checkout. No ticket, file or other write makes one, and `runy workspace id --write` writes only an id that exists.
 - A ticket's body is called its description in the commands (`-d`), and `--priority 0` means none. `ticket add` accepts `--bottom` and `ticket archive` accepts `--restore`.
 - `runy workspace ls` and `show` list documents and checkouts. `export`, `import`, `revert`, `doctor` and `migrate` are not built.
 - `ticket ls` has no `--ready` or `--mine`, and the board has no column or label editing.
@@ -285,7 +285,8 @@ Where the implemented stages differ from the text above:
 - The console page undoes a change by writing its inverse, so the activity keeps both. Comments and links cannot be undone, and a deleted ticket can be restored only when the page's user wrote the whole ticket.
 - A ticket opens as its own page in the console, not a panel, and the board takes the whole page. The top bar's Network link became the Mesh page, selected with Stacks and Board.
 - Presence is a count of the pages that have the board open. Who is viewing a ticket, claim progress text and the agents holding claims are not shown.
-- The first ticket on a workspace without an id goes through the daemon, which mints the id.
+- The board page of a checkout without a workspace shows no board and names `runy workspace create`.
+- `runy workspace rm` is `runy checkout rm`, beside `runy checkout ls`.
 - The daemon checks a page's change by a fixed rule (at most 1 MiB, only tickets, columns and the title, no new problem, within the ticket limits, earlier times, comments, activity, claims and attempts unchanged), and signs what the page adds as `human:<the daemon's user>@<host>`. The first open downloads about 1 MB (compressed).
 - Dragging by keyboard and by touch is untested, and the phone layout moves tickets with Move to.
 - A vm has no `workspace: none|read|write` key. Every vm with `daemon: true` reads every workspace its host holds and writes tickets in any of them, with `-w` naming one, and the workspace of the checkout that declares the vm is the default. The host refuses a vm deleting, archiving or restoring a ticket, changing a title and starting a document, and the CLI in a vm refuses `workspace trash`, `restore`, `sync` and `id --write`. The author of a vm's write is `human:<user>@<machine>.<host>` or `agent:<name>@<machine>.<host>`, decided by the host. Each refusal is journaled on the vm.

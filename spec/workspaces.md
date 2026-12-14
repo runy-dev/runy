@@ -1,6 +1,6 @@
 # Workspace documents and the board
 
-Scope: a workspace's shared id, the document the daemon keeps for it, and the board that is the document's first section: columns, tickets, how they are named and changed, who a change is recorded as, and what a write guarantees. The folder a workspace root is, its sources and its resources are in [resources.md](resources.md).
+Scope: a workspace's shared id, the document the daemon keeps for it, and the board that is the document's first section: columns, tickets, how they are named and changed, who a change is recorded as, and what a write guarantees. The folder of a checkout, its sources and its resources are in [resources.md](resources.md).
 
 Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm and claims are Unreleased too, and so are workspace files on their file host, see [Files](#files), and artifacts, see [Artifacts](#artifacts). The runner is Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
 
@@ -8,20 +8,27 @@ Documentation: none yet.
 
 ## Workspace id
 
-A workspace has an id, `ws_` followed by 12 characters, such as `ws_4k7m2q9x1a8c`. The id names the workspace's document. The folders registered with a daemon that carry the same id are the workspace's checkouts. A checkout is what [resources.md](resources.md#workspaces) calls a workspace: it has its resources, namespaces and journals. A document belongs to the id, so every checkout on the daemon shares it.
+A workspace has an id, `ws_` followed by 12 characters, such as `ws_4k7m2q9x1a8c`. The id names the workspace's document. Its [checkouts](resources.md#checkouts) are the folders on one computer that belong to it: the repository, its clones and its git worktrees, each with its own resources, namespaces and journals. A document belongs to the id, so every checkout on the daemon shares it.
 
-A checkout gets its id in one of two ways:
+Only `runy workspace create` makes a workspace. It is run in a checkout and
 
-- `runy workspace id --write` mints an id if the checkout has none and writes it as the `id` key of its config file, the first key. A root with no config file gets a `.runy.json`. The id then travels with the repository, so every clone of it is the same workspace on any daemon.
-- Until then the daemon holds the binding of the checkout to an id, and mints one the first time a ticket is added. The binding is not a file: another clone of the repository does not know it.
+- makes an id and writes it as the `id` key of the checkout's config file, the first key. A root with no config file gets a `.runy.json`. The id then travels with the repository, so every clone of it is the same workspace on any daemon;
+- starts the document with a title, `--title` or else the folder's name, and with `--key` a key (see [Ticket identifiers](#ticket-identifiers));
+- refuses in a checkout that has a workspace, by its own id or as a worktree of one, with exit 1: `<checkout> belongs to the workspace <id> (<title>) already: ` and where the id comes from. A title or a key that is not valid makes nothing.
+
+Nothing else makes one. In a checkout without a workspace every write is refused with exit 1 and nothing written, from the command line and from a console page alike: adding a ticket, a file or an artifact, setting the key or the file host, `runy workspace id --write`. The message is ``<checkout> has no workspace yet: run `runy workspace create` in it first``. Reads show an empty board that says so.
+
+The daemon also keeps the binding of a checkout to its id, and it keeps the bindings made by earlier nightly builds, where the first ticket made the id. The binding is not a file: another clone of the repository does not know it. `runy workspace id --write` puts the id of such a checkout in its config.
+
+A checkout whose config names an id that the daemon has no document for belongs to that workspace: the document arrives from a paired computer, or the first write starts it under that id.
 
 The id in a checkout's config wins over the one the daemon holds: a checkout whose config names another id belongs to that workspace from then on, and the daemon's record is used again only if the id leaves the config. `runy workspace id --write` on a config that already has an id changes nothing. A config `id` that is not a workspace id is an error.
 
-A worktree shares the id of the checkout it belongs to.
+A worktree shares the id of the checkout it is a worktree of, see [resources.md](resources.md#git-worktrees).
 
-`runy workspace id` prints the id, or nothing when the checkout has none. It does not mint one.
+`runy workspace id` prints the id, and fails when the checkout has none.
 
-A repository copied as a template for another project carries its `id` until someone clears it. Clearing it and running `runy workspace id --write` mints a new one.
+A repository copied as a template for another project carries its `id` until someone clears it. Clearing it and running `runy workspace create` makes a new one.
 
 ## The document
 
@@ -31,7 +38,7 @@ A document written by a newer runy than the daemon understands is read-only: rea
 
 The document survives daemon restarts and in-place upgrades.
 
-`runy workspace ls` lists the workspaces the daemon knows, with their id, title, tickets by column kind and checkouts. `runy workspace show` lists one workspace's key, its checkouts, the size of its document and its problems, and with `--document` prints the whole document as JSON.
+`runy workspace ls` lists the workspaces the daemon knows, with their id, title, tickets by column kind and checkouts. A checkout without a workspace is in `runy checkout ls` only. `runy workspace show` lists one workspace's key, its checkouts, the size of its document and its problems, and with `--document` prints the whole document as JSON.
 
 ## The board
 
@@ -149,7 +156,7 @@ runy workspace restore [<workspace>] [--as <name>]
 - A removal and an edit made at the same time both stand: the edit is kept.
 - A restore made after seeing the removal wins. When a restore and a removal are made without either having seen the other, every computer resolves them the same way.
 - A removed document keeps syncing for 30 days. After that each daemon drops its own copy, and no snapshot is kept. A computer offered a document whose removal is older than 30 days does not keep it.
-- After the drop a checkout whose config names the id is told that the workspace was removed and dropped, and to take the id out of its config. A first ticket there does not start a new workspace under that id.
+- After the drop a checkout whose config names the id is told that the workspace was removed and dropped, and to take the id out of its config. Nothing written there starts the workspace again under that id. With the id out of the config, `runy workspace create` makes a new one.
 - The files of the checkouts are not touched.
 
 `runy workspace ls` and `show` say when a workspace was removed, by whom and when it is dropped, see [cli.md](cli.md#runy-workspace).
@@ -366,11 +373,11 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 (Unreleased) A vm run with `daemon: true` works on the documents of its host, through its link to the host (see [machines.md](machines.md#what-the-remote-can-ask-of-the-hub)). The vm keeps no document of its own.
 
 - `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link|claim|release|next|work` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
-- `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "minted": false, "config": null, "written": false }`.
+- `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "config": null, "written": false }`.
 - A write is recorded as `human:<user>@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`.
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
-- The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, changing a workspace's title or key, and starting a workspace's document (the first ticket of a workspace with no document). The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
-- The CLI in a vm refuses `runy workspace trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
+- The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, changing a workspace's title or key, making a workspace for a checkout of the host that has none, and starting the document of one that has none yet. The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` ``a machine cannot create a workspace (`runy workspace create`): do it on the host`` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
+- The CLI in a vm refuses `runy workspace create`, `trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
 - Errors that start with `this vm keeps no workspace documents (its board is the host's), and `: `the host's runy <version> does not serve them to its machines: upgrade runy on the host`; `it has no link to the host: <path> is missing; the vm needs `daemon: true` on the host`; `the host could not be asked: <why>`. A machine that is not a vm gets `the host does not serve its workspace documents to this machine`.
 
 A vm claims, releases and works as itself, with its host as custodian. It may add tickets and comment on any ticket. It may edit, move, link or finish only a ticket that a principal of that vm holds. Otherwise it is refused with `the ticket <t> is not claimed: claim it first`, or `the ticket <t> is held by <by>: claim it first`. A vm cannot steal: `a machine cannot take over someone else's claim: do it on the host`. Each refusal is journaled on the vm.
@@ -499,7 +506,7 @@ A change from a page is kept by the daemon only when all of these hold:
 
 What a page adds is recorded as `human:<user>@<host>`, where `<user>` is the daemon's user and `<host>` its host label: whoever is at the browser. A refused change is reported on the page, and the board reloads from the daemon. A change the page asks its daemon to make instead of making it in its copy is recorded the same way: an author the request names is ignored.
 
-A workspace with no id gets one with the first ticket added on the page. The page does this through the daemon, which mints the id as `runy ticket add` does.
+The page of a checkout that belongs to no workspace has no board: it says so and names `runy workspace create` and the folder to run it in. It follows once the workspace is made.
 
 ### Undo
 

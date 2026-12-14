@@ -59,7 +59,7 @@ There is no setting that forces an overwrite. Remove the file, or point `path` e
 | its document is removed (`runy delete`, an edited resource file, `runy unload`) | deleted if it is unchanged since runy wrote it. A file someone changed is left, and the journal says so |
 | it goes idle (`runy stop`, a disabled namespace) | kept. Deleted later if the document is removed while it is idle |
 | the daemon stops, restarts or upgrades | kept. The next daemon recognises the file by its hash and does not write it again when the content is the same, and deletes it if the document was removed meanwhile |
-| its workspace is removed with `runy workspace rm --purge` | deleted if unchanged, also when the workspace is not running. A file left is named in the command's warnings |
+| its checkout is removed with `runy checkout rm --purge` | deleted if unchanged, also when the workspace is not running. A file left is named in the command's warnings |
 | `path` changes | the new file is written, then the old one is deleted under the same rule |
 
 A file is deleted only when it is a regular file with the content runy wrote. A symbolic link at its path is not followed and is left. Folders it created are never removed.
