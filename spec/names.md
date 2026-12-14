@@ -31,7 +31,7 @@ Each machine name also has a host-qualified form with the host label after the m
 
 - `<host>` is the daemon's host label, one DNS label (lowercase letters, digits and `-`).
 - `<workspace>` is the workspace's folder name (`app`). When another workspace registered with the daemon has the same folder name, or is named exactly like it, the full name (`app-2hx049km`) is used instead, and it is then the only name.
-- `<machine>` is a machine's name: for a vm its `machine` key, by default the resource's name, or `<namespace>-<name>` inside a namespace (`acme-sandbox`). For an agent its `name`.
+- `<machine>` is a machine's name: for a vm its `machine` key, by default the resource's name, or `<namespace>-<name>` inside a namespace (`acme-sandbox`). For a box its `name`.
 - `<name>` of a vm mapping: see [Machine mappings](#machine-mappings).
 
 ## The base domain
@@ -95,7 +95,7 @@ The routes exist as soon as runy knows the machine, running or not. A stopped ma
 
 ## Machine routes
 
-Routes into a machine linked to the hub (a vm with `daemon: true`, or an agent) are in [machines.md](machines.md#machine-routes).
+Routes into a machine linked to the hub (a vm with `daemon: true`, or a box) are in [machines.md](machines.md#machine-routes).
 
 ## The proxy
 

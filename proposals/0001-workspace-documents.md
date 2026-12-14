@@ -293,6 +293,7 @@ Where the implemented stages differ from the text above:
 - A claim has no session held by a daemon: it is released by its claimant, stolen, or freed by its custodian when it yields or its vm is gone. A session that is killed without a chance to release keeps its claim until it is released or stolen. `ticket work` stops the command when the claim is lost and exits 77.
 - A steal deletes the claims it takes over and their attempts end as `stolen`, where the proposal has a `supersedes` list that keeps them.
 - There is no `ticket watch` and no presence beyond the page count. Attempts carry who, custodian, start, end and outcome, and no branch, worktree, pull request, vm or task run.
+- The kind for a machine reached over ssh is called `box`, as open question 1 recommends. Where this proposal says the `agent` kind, it means that one.
 - The environment variables are `RUNY_TICKET` (the stable key), `RUNY_TICKET_ID` (the identifier), `RUNY_WORKSPACE` and `RUNY_CLAIM`. The exit codes are 69, 75 and 77 for `claim`, `release`, `next`, `work` and `done`, and 127 when the command does not start.
 - A vm cannot steal and may edit, move, link or finish only a ticket it holds, which narrows the guest policy above. A console page may add and release only its own claims and may take one over.
 - `ticket next` orders by priority (1, 2, 3, none), then column order, position and id, and `--wait` waits for a ready ticket.

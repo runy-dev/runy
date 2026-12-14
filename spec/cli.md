@@ -110,7 +110,7 @@ With machines, `ps` asks each connected machine's daemon for its resources and l
 ```
 Machine  Kind    State      Version  Held by
 sandbox  vm      connected  0.7.0    app/vm/sandbox
-box      agent   connected  0.7.0    app/agent/box
+build    box     connected  0.7.0    app/box/build
 ```
 
 A machine that is not connected prints `<name>: <message>` on stderr. A connected one that does not answer within 5 seconds prints `<name>: no answer in 5s`. The command still succeeds. `runy ps -m <name>` shows only that machine, also one a mesh peer holds. `runy ps --host <label>` shows a mesh peer's daemon instead of yours, with the machines it holds. `-w <name>` keeps only the workspaces of that name.

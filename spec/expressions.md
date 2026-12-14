@@ -40,7 +40,7 @@ A reference that stops at the resource name reads the kind's default value. `${ 
 | `watcher` | `status.revision` |
 | `vm` | `status.ready`, so `needs: ["${ vm.box }"]` waits for the create hooks |
 | `template` | `status.build`, so `needs` waits for a first build |
-| `agent` | `status.ready`, the link |
+| `box` | `status.ready`, the link |
 | `task` | `status.ref`, `runy-task:<namespace>/<name>`, what a vm's `tasks` entry names |
 | `secret` | `status.value`, the secret's placeholder, see [secrets.md](secrets.md); `status.url` is the gateway's URL |
 | `process` | no default: the whole `{ kind, name, spec, status }` object |

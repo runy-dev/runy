@@ -51,7 +51,7 @@ Sources in `.runy.json` cannot be unloaded. Sources may not overlap; load specif
 
 **Children.** `children: [{ kind, name, spec?, needs?, children? }]`: `ssh` under `vm/sandbox` is `port/sandbox.ssh`, in the parent's namespace, no `autorun`, runs exactly when its parent does. `start`, `stop`, `apply`, `delete` on a child are refused. The parent reads `child.<kind>.<name>`, the child `parent`; others `port["sandbox.ssh"]`.
 
-**Signals.** `runy signal <id> <signal>` or `runy signal workspace restart` (re-reads files and `env`). `process`/`vm`: `restart`, `stop`; `vm` also `setup`, `sync`, `pack`; `template`: `build`, `adopt`, `remove`, `prune`; `worktree`: `setup`; `agent`: `setup`, `restart`; `port`, `file`, `secret`: `restart`. Arguments are JSON: `'{"build":{"clean":true}}'`. A stop sends SIGTERM to the process group, SIGKILL after 5 s.
+**Signals.** `runy signal <id> <signal>` or `runy signal workspace restart` (re-reads files and `env`). `process`/`vm`: `restart`, `stop`; `vm` also `setup`, `sync`, `pack`; `template`: `build`, `adopt`, `remove`, `prune`; `worktree`: `setup`; `box`: `setup`, `restart`; `port`, `file`, `secret`: `restart`. Arguments are JSON: `'{"build":{"clean":true}}'`. A stop sends SIGTERM to the process group, SIGKILL after 5 s.
 
 Full pages: https://runy.dev/concepts/workspaces/ https://runy.dev/concepts/resources/
 
@@ -60,7 +60,7 @@ Full pages: https://runy.dev/concepts/workspaces/ https://runy.dev/concepts/reso
 One file holds documents separated by `---`.
 
 ```yaml
-kind: port                       # process|port|folder|file|worktree|vm|template|agent|watcher|secret|task
+kind: port                       # process|port|folder|file|worktree|vm|template|box|watcher|secret|task
 name: web                        # unique per kind within a namespace
 spec: { preferred: 3010 }
 ---
@@ -95,7 +95,7 @@ Any string in `spec` or `needs` may hold `${ expression }`: JavaScript with no t
 | `env` | daemon environment, snapshotted at start and `workspace restart` |
 
 - Names that are not JS identifiers need brackets: `process["chalk-wasm"].status.exit_code`, `ns["my-ns"].process["x"]`. References are static member chains (no `port[name]`), schema-checked: a misspelled field is an `Error`.
-- A bare `${ <kind>.<name> }` reads the default: `port` `status.value`; `folder`, `file`, `worktree` `status.path`; `watcher` `status.revision`; `task` `status.ref`; `vm` and `agent` `status.ready`; `template` `status.build`; `secret` `status.value` (the placeholder; `status.url` is the gateway URL); `process` none (whole object).
+- A bare `${ <kind>.<name> }` reads the default: `port` `status.value`; `folder`, `file`, `worktree` `status.path`; `watcher` `status.revision`; `task` `status.ref`; `vm` and `box` `status.ready`; `template` `status.build`; `secret` `status.value` (the placeholder; `status.url` is the gateway URL); `process` none (whole object).
 - Reading a `null` status (or a disabled namespace's resource) makes the resource `Pending`. A missing field is `undefined`. A cycle is an `Error`.
 - `needs` stays `Pending` until all entries are truthy; if one turns false later the resource goes `Pending` and keeps running. Pair a build dependency with `restart.on: failure` so a finished build stays `stopped`.
 
@@ -248,19 +248,19 @@ spec:
 
 Full page: https://runy.dev/kinds/template/
 
-### agent
+### box
 
 A machine reached over ssh whose runy daemon the hub links to.
 
 ```yaml
-kind: agent
-name: box
+kind: box
+name: build
 spec:
   host: stan@build.lan           # required; anything ssh accepts
   workspaces: [~/src/app]        # registered on every connect; first is the default
 ```
 
-Other keys: `name` (machine name; default resource name), `ssh_args` (`[]`), `binary` (`.local/share/runy/bin/runy`), `port` (`4122`), `routes` (all). The hub connects with `ssh -T -o BatchMode=yes` (no password prompt) and uploads the matching runy when its sha256 differs. Status `state` (`connecting`, `connected`, `disconnected`, `incompatible`, `closed`), `ready`, `workspaces`, `routes`, `reason`. Removing it only closes the link. An agent has no `secrets`.
+Other keys: `name` (machine name; default resource name), `ssh_args` (`[]`), `binary` (`.local/share/runy/bin/runy`), `port` (`4122`), `routes` (all). The hub connects with `ssh -T -o BatchMode=yes` (no password prompt) and uploads the matching runy when its sha256 differs. Status `state` (`connecting`, `connected`, `disconnected`, `incompatible`, `closed`), `ready`, `workspaces`, `routes`, `reason`. Removing it only closes the link. A box has no `secrets`.
 
 ### watcher
 
@@ -286,7 +286,7 @@ spec:
 
 Names use ASCII letters, digits, `.`, `_`, `-`; with `inject` DNS labels. Status `{ value (placeholder), source, revision, url }`; `url` exists as soon as `inject` is set. Readers are `Pending` until resolved (start, spec change, `restart`). Common error: `not a recipient: add `age1...` to the workspace's recipients and run `runy secret rekey` where the value can be read`.
 
-Full pages: https://runy.dev/kinds/process/ https://runy.dev/kinds/port/ https://runy.dev/kinds/folder/ https://runy.dev/kinds/file/ https://runy.dev/kinds/worktree/ https://runy.dev/kinds/agent/ https://runy.dev/kinds/watcher/ https://runy.dev/kinds/secret/ https://runy.dev/kinds/task/
+Full pages: https://runy.dev/kinds/process/ https://runy.dev/kinds/port/ https://runy.dev/kinds/folder/ https://runy.dev/kinds/file/ https://runy.dev/kinds/worktree/ https://runy.dev/kinds/box/ https://runy.dev/kinds/watcher/ https://runy.dev/kinds/secret/ https://runy.dev/kinds/task/
 
 ### task
 
@@ -332,7 +332,7 @@ Full page: https://runy.dev/guides/domains/
 
 ## Machines
 
-A machine is another runy daemon the hub links to: a `vm` with `daemon: true`, or an `agent`. A vm's machine name is its smolvm machine name (`acme-sandbox`); an agent's is `spec.name`. A name held by another resource is an `Error`.
+A machine is another runy daemon the hub links to: a `vm` with `daemon: true`, or a `box`. A vm's machine name is its smolvm machine name (`acme-sandbox`); a box's is `spec.name`. A name held by another resource is an `Error`.
 
 ```sh
 runy apply -m acme-sandbox -n demo -f service.yaml --enabled
@@ -469,7 +469,7 @@ Full page: https://runy.dev/reference/cli/
 - [worktree](https://runy.dev/kinds/worktree/)
 - [vm](https://runy.dev/kinds/vm/)
 - [template](https://runy.dev/kinds/template/)
-- [agent](https://runy.dev/kinds/agent/)
+- [box](https://runy.dev/kinds/box/)
 - [watcher](https://runy.dev/kinds/watcher/)
 - [secret](https://runy.dev/kinds/secret/)
 - [task](https://runy.dev/kinds/task/)

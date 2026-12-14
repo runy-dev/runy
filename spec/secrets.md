@@ -164,9 +164,9 @@ Resources in the machine's own workspaces can read the secret with `${ secret.<n
 - The value is in the vm: any root process there can read it.
 - A program that reads its keys from a config file gets one from a `file` resource in the machine's own workspace. The file stays `Pending` until the secrets arrive.
 
-### Templates and agents
+### Templates and boxes
 
-A template may list `secrets`. Its instances inherit the entries and may add their own. An instance's entry for a secret replaces the template's entry for the same secret. The template's builder machine gets no secret, so a build has no secrets, and a change of `secrets` never makes a build stale. An agent has no `secrets` key, so the requests of the daemon on an ssh machine over the link are always refused.
+A template may list `secrets`. Its instances inherit the entries and may add their own. An instance's entry for a secret replaces the template's entry for the same secret. The template's builder machine gets no secret, so a build has no secrets, and a change of `secrets` never makes a build stale. A box has no `secrets` key, so the requests of the daemon on an ssh machine over the link are always refused.
 
 ## Open questions
 

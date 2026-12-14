@@ -12,7 +12,7 @@ A resource file is YAML. One file holds any number of documents separated by `--
 
 | field | type | meaning |
 |---|---|---|
-| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm`, `template`, `agent`, `watcher`, `secret`, `task`. Required |
+| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm`, `template`, `box`, `watcher`, `secret`, `task`. Required |
 | `name` | string | unique per kind within a namespace. Required |
 | `namespace` | string | optional. The document's namespace. Without it the default namespace of its source applies, else the top level |
 | `spec` | mapping | the kind's input. Any string in it may hold an [expression](expressions.md) |
@@ -126,7 +126,7 @@ A signal is a word, or a JSON object for a signal with arguments. The signals ea
 | `vm` | `restart`, `stop`, `setup`, `sync`, `pack` |
 | `template` | `build`, `adopt`, `remove`, `prune` |
 | `worktree` | `setup` |
-| `agent` | `restart`, `setup` |
+| `box` | `restart`, `setup` |
 | `task` | `run`, `cancel`, `restart` (accepted, does nothing) |
 | `port`, `file`, `secret` | `restart` |
 

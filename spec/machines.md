@@ -4,7 +4,7 @@ Scope: a machine is a runy daemon inside a vm or on an ssh box that a daemon (th
 
 Status: Unreleased (nightly).
 
-Documentation: [Machines](https://runy.dev/concepts/machines/). Related: [kinds/vm.md](kinds/vm.md), [kinds/agent.md](kinds/agent.md), [mesh.md](mesh.md), [names.md](names.md).
+Documentation: [Machines](https://runy.dev/concepts/machines/). Related: [kinds/vm.md](kinds/vm.md), [kinds/box.md](kinds/box.md), [mesh.md](mesh.md), [names.md](names.md).
 
 A runy daemon owns one host. A machine is another runy daemon that the hub links to: one running inside a vm, or on a box reached over ssh. Once linked, `runy apply -m sandbox -f x.yaml` applies resources there, `runy ps` lists the machine's resources, and the console shows its workspaces, journals and actions. The remote daemon keeps its own resource files and applied documents. The hub does not sync documents to it: calls are addressed to it.
 
@@ -24,15 +24,15 @@ spec:
   workdir: /work/app
   daemon: true
 ---
-kind: agent
-name: build-box
+kind: box
+name: build
 spec:
   host: me@build.example.com
   workspaces: [~/work/app]
 ```
 
 - A `vm` with `daemon: true` names the machine after the vm's machine name (`acme-sandbox`).
-- An `agent` names it `spec.name`, by default the resource's name (`build-box`).
+- A `box` names it `spec.name`, by default the resource's name (`build`).
 - A name held by another resource is an `Error` on the second one.
 - A vm created from a pack is a machine of its own: it links under its own name and routes its own ports, whatever machine it was packed from.
 
@@ -46,7 +46,7 @@ The hub runs a child process whose stdio is a byte stream to `runy daemon bridge
 | `connected` | the remote answers |
 | `disconnected` | the stream ended. The reason is the bridge's last stderr lines |
 | `incompatible` | the remote's runy is another version than the hub's |
-| `closed` | (agent only) the link was closed on purpose |
+| `closed` | (box only) the link was closed on purpose |
 
 ### What the remote can ask of the hub
 
@@ -57,7 +57,7 @@ The remote can call back four things only:
 3. a request through the hub's gateway for a secret that the vm grants with `proxy: true`;
 4. (Unreleased) the host's workspace documents: a vm with `daemon: true` lists and reads the workspaces its host holds, adds tickets and comments, reads artifacts and adds them to the tickets it holds, claims and works on tickets, and edits, moves, links or finishes only the tickets it holds, see [workspaces.md](workspaces.md#from-a-vm). There is no per-vm grant yet. Machines that are not vms are not served.
 
-An agent is granted no secret. A vm may also grant tasks (`tasks`) that the machine asks the hub to run, see [kinds/task.md](kinds/task.md#granting-a-task-to-a-machine). The bridge keeps a Unix socket for these calls on the remote, `hub.sock` in the daemon's cache folder (mode 0600, removed when the bridge exits). The hub serves only those calls there, never its own API, so nothing on the box can run `runy apply` or `runy ps` against the hub. Any root process on the box can open the socket too.
+A box is granted no secret. A vm may also grant tasks (`tasks`) that the machine asks the hub to run, see [kinds/task.md](kinds/task.md#granting-a-task-to-a-machine). The bridge keeps a Unix socket for these calls on the remote, `hub.sock` in the daemon's cache folder (mode 0600, removed when the bridge exits). The hub serves only those calls there, never its own API, so nothing on the box can run `runy apply` or `runy ps` against the hub. Any root process on the box can open the socket too.
 
 Every request of a machine over the link is written to the vm's journal and to the secret's journal, never with the value:
 
@@ -71,7 +71,7 @@ machine sandbox asked for the gateway of secret _/anthropic over the hub: refuse
 The hub keeps the runy binary in a machine equal to its own. When the hub is upgraded in place, or a daemon starts cold and finds the machine already running, and the binary installed there differs from the one the hub resolves for the machine, the hub copies the new one in and links again. The new bridge, run from that binary, upgrades the remote daemon in place.
 
 - A vm machine is not restarted and its create hooks do not run. The processes the remote daemon runs keep running.
-- An agent box gets the binary over ssh before the first bridge.
+- A box gets the binary over ssh before the first bridge.
 - The journal of the resource that declares the machine says `runy in the machine: <old sha> -> <new sha>; relinking`.
 - A failed copy or upload makes that resource `Error` and the link goes on with the binary that is there.
 
@@ -128,7 +128,7 @@ The hub's proxy can serve the ports a machine runs, through the link it already 
 
 `<machine>` is the machine's name and `<workspace>` the folder name of the machine's workspace that runs the port (`app` for `app-2hx049km`): `web.notes.app.sandbox.localhost`. When two workspaces of the machine share a folder name, both are named by their full names and the declaring resource's journal says so. These are the names the status, the console and `runy mesh ls` show, on the hub and on its mesh peers. Each name also has a host-qualified form with the hub's host label after the machine's name (`ssh.sandbox.desk.localhost`). The hub answers it without listing it. It is the only form mesh peers route when two daemons of the mesh hold a machine of the same name. A local route wins a name.
 
-- The `routes` key of the vm or agent selects the ports: absent or `true` routes all, `false` routes none, and a list of `<namespace>/<port>` globs routes the matching ones (`_` is the top level). A vm without `daemon: true` routes nothing. Changing `routes` keeps the machine and the link.
+- The `routes` key of the vm or box selects the ports: absent or `true` routes all, `false` routes none, and a list of `<namespace>/<port>` globs routes the matching ones (`_` is the top level). A vm without `daemon: true` routes nothing. Changing `routes` keeps the machine and the link.
 - sshd is routed for a vm with `ssh` and `daemon: true`, whatever `routes` says.
 - The machine's daemon API is routed for every linked machine, whatever `routes` and `ssh` say, while its link is connected. The bridge connects it to the address it reaches its own daemon at (`127.0.0.1:4122` unless the machine's daemon uses another port), never to one the machine announces. gRPC-Web, streaming calls included, passes through it. The machine's daemon answers browsers only for the consoles' origins, as every daemon does. The pages a machine serves are not consoles: no daemon accepts a name routed into a machine as an origin, so a page of the machine's ports cannot call your daemon's API.
 - A mesh peer of the hub reaches the API by the same name, or by `api.<machine>.<hub host>.localhost` when another daemon of the mesh holds a machine of that name.
@@ -143,14 +143,14 @@ A machine MUST NOT be named like the hub's host label, a mesh peer's host label,
 
 ## In the console
 
-The console lists each machine in its Machines section under the host that holds it. Selecting one shows the machine's workspaces with their namespaces and resources, read from the machine's own daemon at `api.<machine>.localhost`, and switches, menus, journals and metrics run on that daemon. A machine's pages are at `/~<machine>/workspace/<workspace>/...`. The journals of what runs inside stay on the remote. The Output of the vm or agent resource that declares the machine has only that resource's own lines: its lifecycle, hooks, the link and the bridge's messages, and for a vm the machine's console and metrics.
+The console lists each machine in its Machines section under the host that holds it. Selecting one shows the machine's workspaces with their namespaces and resources, read from the machine's own daemon at `api.<machine>.localhost`, and switches, menus, journals and metrics run on that daemon. A machine's pages are at `/~<machine>/workspace/<workspace>/...`. The journals of what runs inside stay on the remote. The Output of the vm or box resource that declares the machine has only that resource's own lines: its lifecycle, hooks, the link and the bridge's messages, and for a vm the machine's console and metrics.
 
 ## Limits
 
 - One level: a remote's own machines are not shown on the hub.
 - The hub does not manage the remote's lifecycle beyond the link and the binary. Removing the resource, stopping it or stopping the hub closes the link. The remote daemon keeps running.
 - Upgrade, terminate and version calls are local only. The hub keeps the remote's binary current itself.
-- A box needs the same runy version as the hub. An agent uploads it. A development hub can reach a Mac box only through the published release of its version.
+- A box needs the same runy version as the hub. The `box` resource uploads it. A development hub can reach a Mac box only through the published release of its version.
 
 ## Open questions
 
