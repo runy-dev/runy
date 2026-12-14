@@ -2,7 +2,7 @@
 
 Scope: a workspace's shared id, the document the daemon keeps for it, and the board that is the document's first section: columns, tickets, how they are named and changed, who a change is recorded as, and what a write guarantees. The folder a workspace root is, its sources and its resources are in [resources.md](resources.md).
 
-Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm and claims are Unreleased too, and so are workspace files on their file host, see [Files](#files). The runner is Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
+Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm and claims are Unreleased too, and so are workspace files on their file host, see [Files](#files), and artifacts, see [Artifacts](#artifacts). The runner is Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
 
 Documentation: none yet.
 
@@ -65,6 +65,7 @@ A ticket has:
 | `created`, `archived` | when and by whom |
 | `comments` | a list of `{ id, at, by, text }` |
 | `activity` | the history of the ticket: `{ at, by, type, detail }` for each change |
+| `artifacts` | (Unreleased) the artifacts attached to it, see [Artifacts](#artifacts) |
 
 A ticket's column and position are fields of the ticket, so a ticket is always in exactly one place.
 
@@ -236,9 +237,9 @@ Known gaps: on a third computer a record can arrive before the file host has the
 
 (Unreleased) The file host deletes files nobody needs. This deletes data.
 
-- **A reference.** A ticket refers to a file when its description or one of its comments refers to it in either form, see [References](#references). Archived tickets count. The daemon and the console use the same rule.
-- **Upgrade the file host first.** A file host on an earlier nightly that already deletes unreferred files does not know `runy://file/` and would delete a file that only a new reference names.
-- **Files no ticket refers to.** A live file that no ticket refers to is deleted by its file host 7 days after the host first saw it unreferred, and never before the file is 7 days old. The host keeps that clock itself, across restarts. It starts over when the file is referred to again, when the host has not looked for more than a day, and when its clock went back. Deleting marks the record deleted, by `runy@<host>`, and removes the bytes unless another live record names them.
+- **A reference.** A ticket refers to a file when its description or one of its comments refers to it in either form, see [References](#references). Archived tickets count. An artifact that is not removed refers to the file of each of its versions, and to those its comments refer to, whether or not it is attached to a ticket. The daemon and the console use the same rule.
+- **Upgrade the file host first.** A file host on an earlier nightly that already deletes unreferred files does not know `runy://file/` and would delete a file that only a new reference names. One that does not know artifacts would delete a file that only an artifact refers to.
+- **Files nothing refers to.** A live file that no ticket and no artifact refers to is deleted by its file host 7 days after the host first saw it unreferred, and never before the file is 7 days old. The host keeps that clock itself, across restarts. It starts over when the file is referred to again, when the host has not looked for more than a day, and when its clock went back. Deleting marks the record deleted, by `runy@<host>`, and removes the bytes unless another live record names them.
 - **Bytes no live record names**, after `runy file rm` or for an upload whose record was never written, are removed 24 hours after the later of when they were stored and that deletion. Bytes removed by the sweep of unreferred files go with their record.
 - **Never deleted or counted:** the files of a workspace in the trash (restoring it starts the clocks again), the files of a workspace a newer runy wrote, and an upload in flight.
 - **A workspace dropped** after its trash grace takes its stored files with it, and every computer drops its cached copies of it.
@@ -267,6 +268,46 @@ The file host keeps a workspace's files in its data folder, one folder per works
 ### Not built yet
 
 - There is no S3-compatible store.
+
+## Artifacts
+
+(Unreleased) An artifact is a named thing with versions that people read and judge, such as a plan an agent wants approved. This is the built part of [proposal 0003](../proposals/0003-artifacts.md). The commands are in [cli.md](cli.md#runy-artifact), and the pages in [Artifacts in the console](#artifacts-in-the-console).
+
+An artifact belongs to the workspace and has an id (a UUID, version 7), a name, when and by whom it was created and, when it is removed, when and by whom, its versions, its comments, a verdict and a history. Names are not unique. A ticket has artifacts attached, and one artifact can be attached to several tickets. Attaching and detaching is recorded in the ticket's activity. An artifact attached to no ticket is kept until it is removed. A removed one shows on no ticket, and restoring it brings it back where it was attached.
+
+### Versions of an artifact
+
+- A version is added and never changed or removed. It has an id (`v-` and 8 characters), its author and time, the sha256 and size of its content, and an optional note of one line, at most 200 characters.
+- A version's number is its place in the list, from 1. When two computers that were apart both added a version, both are kept in one order, the same everywhere. A number can then change. An id does not, and comments and verdicts name a version by it.
+- Adding content equal to the latest version is refused: `plan.md: nothing changed since v1`.
+- `runy artifact add` with a ticket adds a version to the artifact of that name attached to the ticket, or creates and attaches a new artifact. When two artifacts of that name are attached, which two computers apart can cause, it is refused and names their ids.
+
+### Where the content is kept
+
+- **A text** is a version of an artifact whose name ends in `.md`, `.markdown` or `.txt`, and whose content is valid UTF-8 of at most 256 KiB. It is kept in the workspace's document: the first version whole, a later one as the lines changed since the latest text, or whole where that is not longer. It needs no file host and no other computer.
+- **Anything else** is a file of the workspace, see [Files](#files), under its limits and its errors. A file added this way has a record as any other, written in the same change as the version. A text is kept as a file when the texts of its artifact would take more than 2 MiB of the document.
+- **Upgrade the file host first.** An artifact that is a file needs a file host that knows artifacts, see [Deleting files](#deleting-files).
+- The document keeps its history: a text stays in it, on every computer that has the workspace, after the artifact is removed.
+- A version is checked against its sha256 when it is read. One that cannot be rebuilt says why, and the artifact's other versions, the board and sync go on.
+
+### The review
+
+- The state is `requested`, `approved` or `changes`. It is the last verdict while that is about the latest version, and `requested` otherwise, so a new version asks for a review again.
+- A verdict is about the latest version. When the version that was read is not the latest any more, the verdict is refused: `plan.md has v2 since v1: the verdict is on the latest version, read it first`. Two verdicts given on computers that were apart end as one, the same everywhere, and the history has both.
+- An agent (`agent:<name>`) asks for changes and is refused an approval: `an agent does not approve an artifact: a person does`.
+- A verdict moves no ticket and changes nothing else.
+- A comment has an id, an author, a time, a text and the version it is about. It is open while that version is the latest. Comments on an artifact are not comments of the ticket: `runy ticket show` prints the open ones under a heading of their own.
+
+### Limits of artifacts
+
+A workspace holds at most 5,000 artifacts that are not removed. An artifact has at most 200 versions and 2,000 comments, and a ticket at most 50 artifacts attached. An update from a paired computer that is far over them is refused, as for tickets.
+
+### Who may write artifacts
+
+- A console page does not write artifacts in the document it sends. Its daemon makes such a change for it, by the page's own principal whatever the request names.
+- An update from a paired computer may add artifacts, versions and comments, and may not remove or rewrite one that is there. A version, a comment's place or a verdict that only a newer runy understands is kept, and shown as needing a newer runy.
+- A vm works on its host's artifacts, see [From a vm](#from-a-vm).
+- A workspace in the trash takes none of these changes.
 
 ## Claims
 
@@ -319,6 +360,8 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 - Errors that start with `this vm keeps no workspace documents (its board is the host's), and `: `the host's runy <version> does not serve them to its machines: upgrade runy on the host`; `it has no link to the host: <path> is missing; the vm needs `daemon: true` on the host`; `the host could not be asked: <why>`. A machine that is not a vm gets `the host does not serve its workspace documents to this machine`.
 
 A vm claims, releases and works as itself, with its host as custodian. It may add tickets and comment on any ticket. It may edit, move, link or finish only a ticket that a principal of that vm holds. Otherwise it is refused with `the ticket <t> is not claimed: claim it first`, or `the ticket <t> is held by <by>: claim it first`. A vm cannot steal: `a machine cannot take over someone else's claim: do it on the host`. Each refusal is journaled on the vm.
+
+A vm adds, changes and removes the artifacts of the tickets it holds, attaches to such a ticket only an artifact a principal of that vm created, and comments on any artifact. It restores only an artifact that a principal of that vm removed (`plan.md was removed by human:sam@desk: a machine restores only what it removed itself`). It is refused an artifact on no ticket (`a machine adds an artifact to a ticket it holds: name the ticket with --ticket`) and any verdict (`a machine cannot give a verdict on an artifact: do it on the host`). What it adds counts towards its allowance for files, see [Files from a vm](#files-from-a-vm), also when it is a text. `runy artifact wait` in a vm follows the host's board. Each refusal is journaled on the vm.
 
 A daemon inside a vm refuses to start a document of its own. `runy -m <vm> ticket add` run on the host answers that the vm keeps no workspace documents, and to run the command in the vm without `-m` or on the host. `runy workspace show` in a vm says the host.
 
@@ -401,6 +444,24 @@ A description saved in the console is the change from the text as it was when ed
 - On a phone the viewer fills the screen with its controls at the bottom.
 - There is no zoom, and no preview of PDF or text.
 
+### Artifacts in the console
+
+(Unreleased) A ticket's page has an Artifacts section while the ticket has [artifacts](#artifacts) attached. Each row shows the name, the latest version's number, the state, the number of open comments, and who added the latest version and when. The row opens the artifact.
+
+An artifact has a page of its own at `/board/<workspace>/artifact/<id>`. `?v=2` shows version 2, and without it the page shows the latest. Back and Escape return to the ticket it was opened from, or to the first ticket that has it attached.
+
+- The page shows the name, the state with who gave the verdict and when, the version shown with its author, time and note, and the tickets that have the artifact attached. A menu lists every version and switches to it.
+- A Markdown text is shown formatted, and any other text as it is. An image, a video or an audio file is shown in the page. Anything else, HTML included, shows its name and a download with its size. A text over 1 MiB is a download too.
+- A version added while the page is open does not replace the one that is read. The page says who added it, when and with what note, and offers to show it.
+- Comments are on the version shown. They are listed by version, the latest version's first, in a column beside the content, or on a narrow screen in a sheet that opens from the bottom.
+- **Approve** and **Request changes** are offered on the latest version only, and the verdict names the version that was shown: when another one was added meanwhile it is refused, as in [The review](#the-review). Request changes asks for a comment, which may be left empty and is written together with the verdict.
+- A write is sent once, however often a button is pressed, and is not tried again. The page says that it is being sent, then that it is written, until the board shows it. A write that is refused or not answered says so, and what was typed stays.
+- A file whose computer is away says which computer has it, with a button that tries again. A version that needs a newer runy, one that cannot be rebuilt, a removed artifact, an unknown id and an unknown version each say so. A removed artifact takes no comment and no verdict.
+
+The ticket's activity tells what happened to its artifacts since they were attached: versions, verdicts, and comments, with comments that follow each other told as one line. These lines are read from the artifact and are not stored on the ticket.
+
+A card on the board and a row in the list have a mark while an artifact of the ticket awaits a review.
+
 ### A workspace in the trash
 
 A workspace in the trash shows a banner, `This workspace is in the trash: its board takes no changes.`, with who moved it there and when, when every computer drops its copy, and a Restore button. Writes are disabled, and the workspace switcher marks the workspace `in the trash`. `Move <title> to the trash...` in the switcher and the command menu asks for a confirmation that says the board stays readable, takes no changes on every paired computer, is dropped after 30 days unless restored, and that checkouts and files are not touched. A page may trash and restore a workspace, recorded as the page's user. It cannot change sync.
@@ -412,12 +473,12 @@ The page keeps its own copy of the workspace's document and changes it locally, 
 A change from a page is kept by the daemon only when all of these hold:
 
 - it is at most 1 MiB;
-- it changes nothing but tickets, columns and the workspace title;
+- it changes nothing but tickets, columns and the workspace title, and no ticket's artifacts;
 - it adds no problem to the document;
 - it keeps within the limits on a ticket's fields;
 - it leaves the earlier times, comments, activity, claims and attempts as they were.
 
-What a page adds is recorded as `human:<user>@<host>`, where `<user>` is the daemon's user and `<host>` its host label: whoever is at the browser. A refused change is reported on the page, and the board reloads from the daemon.
+What a page adds is recorded as `human:<user>@<host>`, where `<user>` is the daemon's user and `<host>` its host label: whoever is at the browser. A refused change is reported on the page, and the board reloads from the daemon. A change the page asks its daemon to make instead of making it in its copy is recorded the same way: an author the request names is ignored.
 
 A workspace with no id gets one with the first ticket added on the page. The page does this through the daemon, which mints the id as `runy ticket add` does.
 
@@ -430,7 +491,7 @@ Undo writes the inverse change. Undoing a move leaves both moves in the ticket's
 - Unspecified: whether a reference in a ticket's activity or title keeps a file: only descriptions and comments count.
 - Unspecified: the exact text output of `runy board`, `runy ticket ls` and `runy ticket show`.
 - Unspecified: the limits on the size of a title, body, comment, or the number of tickets.
-- Unspecified: what the document keeps of history, and how it grows.
+- Unspecified: how the document's history grows. Nothing compacts it.
 - Unspecified: how `-w` resolves a title equal to another workspace's checkout name (the proposal suggests the checkout name wins and the id always works).
 - Unspecified: whether times a page writes are checked against the daemon's clock. They are not.
 - Unspecified: dragging by keyboard and by touch on a page is untested, and the announcements a screen reader makes during a drag name raw ids.

@@ -2,7 +2,7 @@
 
 Scope: the grammar of the `runy` command: global options, the addressing flags, each command's form and exit codes where documented. Behaviour that belongs to a resource kind is in its spec and is not repeated here.
 
-Status: Released in 0.7.0 for `ns` (as `up` and `down`), `signal`, `daemon` and `info folder`. Every other command and flag on this page is Unreleased (nightly), including `workspace ls|show|id`, `board` and `ticket`.
+Status: Released in 0.7.0 for `ns` (as `up` and `down`), `signal`, `daemon` and `info folder`. Every other command and flag on this page is Unreleased (nightly), including `workspace ls|show|id`, `board`, `ticket` and `artifact`.
 
 Documentation: [CLI reference](https://runy.dev/reference/cli/).
 
@@ -251,7 +251,7 @@ Every command takes `--format text|json` (default `text`) and `-w`, `-m` and `--
 - `board` shows the columns with their tickets. Archived tickets and hidden columns are left out.
 - `ticket add` prints `<identifier> added to <column>` and puts it in the first `backlog` column, last, unless `--column` or a place is given. `-d -` reads the description from standard input. `--priority` is 0 to 3: 1 is the highest and 0 is none. `--label` and `--blocked-by` repeat. A checkout with no workspace id gets one with its first ticket.
 - `ticket ls` lists tickets in board order: identifier, column, priority, title, labels. `--column` takes a column's id, title or kind, and is exclusive with `--kind`. Several `--label` select the tickets that have all of them. `--all` includes archived tickets. (Unreleased) `--ready` lists only ready tickets and `--mine` only those the caller holds. A row ends with the holder or what the ticket waits for.
-- `ticket show` prints a ticket's fields, description, comments and activity, and (Unreleased) its holder, a yielding claim, its blockers, whether it is ready and its attempts. (Unreleased) A mention in the text is shown as the target's current identifier, marked `(archived)`, or `(removed)` with the label it was written with when the ticket is gone. A `mentions:` line lists the tickets mentioned with their titles, and a `Mentioned in:` section lists the tickets whose description or comments mention this one, derived from the texts and stored nowhere. `--raw` prints the text as stored, mentions as links. With `--format json` the ticket also has `"mentions": [ { "key", "id", "title", "state": "live"|"archived"|"removed" } ]` and `"mentioned_in": [ { "ticket", "key", "title", "in": "description"|"comment", "comment"? } ]`; `runy board --format json` does not.
+- `ticket show` prints a ticket's fields, description, comments and activity, and (Unreleased) its holder, a yielding claim, its blockers, whether it is ready and its attempts. (Unreleased) A mention in the text is shown as the target's current identifier, marked `(archived)`, or `(removed)` with the label it was written with when the ticket is gone. A `mentions:` line lists the tickets mentioned with their titles, and a `Mentioned in:` section lists the tickets whose description or comments mention this one, derived from the texts and stored nowhere. An `Artifacts:` section lists the artifacts attached, each with its version, state and number of open comments, and the open comments follow under a heading of their own. JSON has `"artifacts"`, as `runy artifact` prints one, each with its open `"comments"`. `--raw` prints the text as stored, mentions as links. With `--format json` the ticket also has `"mentions": [ { "key", "id", "title", "state": "live"|"archived"|"removed" } ]` and `"mentioned_in": [ { "ticket", "key", "title", "in": "description"|"comment", "comment"? } ]`; `runy board --format json` does not.
 - `ticket edit` changes only what is given. `--label` and `--blocked-by` add with `x` or `+x` and remove with `-x`. An empty `--parent` clears the parent.
 - `ticket mv` moves a ticket to a column, last unless a place is given. `.` as the column means the one the ticket is in, to reorder it.
 - `ticket done` moves a ticket to the first `done` column and adds `--comment` as a comment. (Unreleased) It also releases the caller's claim as `done`, and refuses a ticket someone else holds with exit 77 and a message naming `ticket mv <ticket> done`.
@@ -285,6 +285,40 @@ With `--format json`, a ticket has `"ready"`, `"open_blockers"`, `"holder"?`, `"
 
 (Unreleased) Inside a vm run with `daemon: true`, `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link|claim|release|next|work` and `runy workspace ls|show|id` act on the host's documents, see [workspaces.md](workspaces.md#from-a-vm). `-w` names any workspace the host holds. `runy workspace trash`, `restore`, `sync` and `id --write` are refused in a vm with exit 1 and `` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link``. The host refuses a vm deleting or archiving a ticket, restoring an archived one, changing a workspace's title and starting a workspace's document, with exit 1 and nothing changed. A vm may edit, move, link or finish only a ticket it holds and cannot steal a claim. A vm without a link, or with a host that does not serve documents, is told so and is not given a board of its own.
 
+## `runy artifact`
+
+(Unreleased) Named things with versions that people read and judge, see [workspaces.md](workspaces.md#artifacts).
+
+```sh
+runy artifact add <PATH> [--ticket <TICKET>] [--name <NAME>|--artifact <ARTIFACT>] [--note <TEXT>] [--as <NAME>]
+runy artifact ls [--ticket <TICKET>|--unattached] [--review] [--all]
+runy artifact show <ARTIFACT> [--ticket <TICKET>]
+runy artifact get <ARTIFACT> [--ticket <TICKET>] [--version <N>|--approved] [-o <PATH>|-o -]
+runy artifact comments <ARTIFACT> [--ticket <TICKET>] [--open] [--version <N>]
+runy artifact comment <ARTIFACT> <TEXT>|- [--ticket <TICKET>] [--version <N>] [--as <NAME>]
+runy artifact wait <ARTIFACT> [--ticket <TICKET>] [--timeout <DURATION>]
+runy artifact review <ARTIFACT> --approve|--request-changes [--comment <TEXT>] [--version <N>] [--ticket <TICKET>] [--as <NAME>]
+runy artifact attach <ARTIFACT> <TICKET> [--ticket <TICKET>] [--as <NAME>]
+runy artifact detach <ARTIFACT> <TICKET> [--as <NAME>]
+runy artifact rm <ARTIFACT> [--restore] [--ticket <TICKET>] [--as <NAME>]
+```
+
+All take `-w`, `-m` and `--host` as `runy ticket` does, and all but `get` take `--format text|json`. An artifact is named by its id, the start of an id that only one artifact has, or its name among those attached to a ticket. The ticket is the one given with `--ticket`, or the one in `RUNY_TICKET`, which `runy ticket work` sets. A version is named by its number (`1` or `v1`) or its id.
+
+- `add` adds the file as a new artifact, or as the next version of the artifact of that name on the ticket, or of `--artifact`. `--name` is the name to use in place of the file's. Without a ticket the artifact is attached to none. It prints `DSK-12 plan.md v1 (<id>) review requested`, and on standard error every other ticket that has the artifact attached and who holds it: `also attached to DSK-14 Clean up, held by agent:codex@desk`.
+- `ls` lists the workspace's artifacts: id, name, latest version, state, open comments and tickets. `--review` selects those waiting for a verdict. `--all` includes removed ones.
+- `show` prints the state, the tickets, the number of open comments and the versions, each with its author, time, size, note and whether it is a text or a file.
+- `get` writes the latest version, `--version`, or with `--approved` the latest version whose last verdict was an approval, to the artifact's name in the current folder, to `-o <PATH>`, or to standard output with `-o -`.
+- `comments` prints the state and the comments. `--open` selects those on the latest version, `--version` those on one version.
+- `comment` comments on the latest version, or on `--version`.
+- `wait` returns when the latest version has a verdict, at once when it has one, and prints what `comments --open` prints, the verdict first. It exits 0 for either verdict. With `--timeout` (`30s`, `9m`, `1h`) it exits 75 when that time passed without one. It goes on over an upgrade of the daemon, and exits 69 when the board cannot be read for 30 seconds. An artifact that is removed ends it with exit 1.
+- `review` gives the verdict on the latest version, with `--comment` as a comment in the same write (`-` reads it from standard input). With `--version` it is refused when there is a later version.
+- `attach`, `detach` and `rm` say what they did. `rm` says which tickets the artifact was on, and `--restore` brings it back.
+
+With `--format json`, `ls` prints `{ "artifacts": [ <artifact> ] }`, `comments` and `wait` print `{ "ticket"?, "artifact": <artifact>, "comments": [ <comment> ] }`, and the others print `{ "ticket"?, "artifact": <artifact> }`. An artifact is `{ "id", "name", "state": "requested"|"approved"|"changes", "version" (the latest number), "review"?: { "state", "version"?, "at", "by" }, "open_comments", "tickets": [ { "id", "key", "title", "held_by"? } ], "versions": [ { "number", "id", "kind": "text"|"file"|"newer", "file"?, "sha256", "size", "at", "by", "note"? } ], "created": { "at", "by" }, "removed"?: { "at", "by" } }`. A comment is `{ "id", "at", "by", "text", "open", "on"?: { "version"?, "version_id"?, "lines"?: [<first>, <last>], "quote"?: { "exact", "prefix", "suffix" } } }`.
+
+Refusals exit 1, those of `wait` 77. Inside a vm run with `daemon: true` every command acts on the host's artifacts, see [workspaces.md](workspaces.md#from-a-vm).
+
 ## `runy file`
 
 (Unreleased) A workspace's files, see [workspaces.md](workspaces.md#files).
@@ -300,7 +334,7 @@ All take `-w`, `-m` and `--host` as `runy ticket` does. A file is named by its i
 
 - `add` stores each file and adds its record in one write (on a computer that is not the file host, the file is sent to the file host first, and the record is written once it has kept it), and prints `<id>  <reference>` for each, the reference as `![name](runy://file/<id>)` for an image and `[name](runy://file/<id>)` otherwise. When no file host is set, it sets this computer and says `this computer is now the workspace's file host` on standard error. `--name` names the file and takes one path only. `--ticket` appends the reference to the ticket's description in the same write, or posts it as a comment with `--comment`, and says which on standard error.
 - `get` fetches a file held by another computer once and keeps a cached copy. It writes the file to its name in the current folder, or to `-o <PATH>`, or to standard output with `-o -`, and prints `<id> written to <path>`. A deleted file fails with `the file <id> was deleted by <who>`.
-- `ls` lists the workspace's files, one per line: id, size, type, name, who added it and when. A file held by another computer ends with `on <label>`, or `on <start of its id> (not paired)` for a computer this one is not paired with. `--all` includes deleted files, marked `(deleted)`. On the file host, a live file no ticket refers to is marked `(unreferred, deleted after <time>)`, and JSON has `"deletes_at"`. Other computers show nothing, because the clock lives on the file host.
+- `ls` lists the workspace's files, one per line: id, size, type, name, who added it and when. A file held by another computer ends with `on <label>`, or `on <start of its id> (not paired)` for a computer this one is not paired with. `--all` includes deleted files, marked `(deleted)`. On the file host, a live file no ticket refers to is marked `(unreferred, deleted after <time>)`, and JSON has `"deletes_at"`. A file of an artifact's version is referred to by the artifact. Other computers show nothing, because the clock lives on the file host.
 - `rm` marks files deleted and prints `<id> deleted`, or `<id> was deleted already`. Whatever refers to a file keeps its reference. The bytes are removed 24 hours later unless another live record names them.
 
 With `--format json`, each prints `{ "workspace", "files": [ <file> ] }`, and `add` also has `"ticket"` when one was given and `"host_set"`. A file is `{ "id", "name", "sha256", "size", "type", "host", "host_label", "by", "at", "deleted"?: { "at", "by" }, "reference" }`, with times in RFC 3339.
