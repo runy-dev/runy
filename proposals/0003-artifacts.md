@@ -26,6 +26,7 @@ With an artifact, `plan.md` on `DSK-12` is one thing. Its versions are kept, eac
 - An agent may ask for changes and may not approve.
 - A verdict changes nothing else. In particular it moves no ticket.
 - A comment is about a version, by default the latest. It is open while that version is the latest.
+- A comment can be about a passage. It quotes the words with a little of what is around them, so that the passage is found again in a later version, and says its lines, so that an agent finds it in the source. Where the words changed, or are there several times, the comment is shown with its quote and is not put at a guessed place.
 
 ### Where the content is kept
 
@@ -42,7 +43,8 @@ runy artifact add plan.md --ticket DSK-12 --as claude
 runy artifact wait plan.md --ticket DSK-12 --timeout 9m
 # DSK-12 plan.md v1 (0197a3c2-5e10-7b3f-9c41-2d6a8e0f4b17) changes requested by human:sam@desk at 2026-12-13T10:20:00Z
 #
-# m-4f2k9a  plan.md v1  human:sam@desk at 2026-12-13T10:19:12Z
+# m-4f2k9a  plan.md v1:12  human:sam@desk at 2026-12-13T10:19:12Z
+#   > Delete the old files nightly with a job of its own.
 #   Use the existing sweep.
 runy artifact add plan.md --ticket DSK-12 --as claude --note "uses the sweep"
 runy artifact review plan.md --ticket DSK-12 --approve
@@ -73,11 +75,11 @@ A vm works on the artifacts of its host. It adds artifacts and versions to the t
 
 ## Open questions
 
-1. **Comments on a passage.** The stored form has room for the passage a comment is about. No command writes one yet.
+1. **Comments on a passage.** Answered: a passage is kept as a quote with its surroundings and its source lines, and found by the rule in [spec/workspaces.md](../spec/workspaces.md#comments-on-a-passage). Positions that follow edits were not chosen, because a version never changes and the next one is written by a program that knows nothing of them. Passages of plain text, images and other files can be quoted with the command line where they are text, and are not marked in the console yet.
 2. **Answering a comment.** Comments cannot be marked resolved or replied to yet. A new version closes those on the version before.
 3. **Telling others.** An agent on another ticket that has the same artifact attached is not told of a new version. The command that adds it names those tickets and who holds them.
 4. **Growth.** Whether old versions should ever be removed from the document is open.
 
 ## Status
 
-Draft (2026-12-13). The command line, the rules, the sync of artifacts and their pages in the console are in the nightly channel, described in [spec/workspaces.md](../spec/workspaces.md#artifacts) and [spec/cli.md](../spec/cli.md#runy-artifact).
+Draft (2026-12-13). The command line, the rules, the sync of artifacts, their pages in the console and comments on passages are in the nightly channel, described in [spec/workspaces.md](../spec/workspaces.md#artifacts) and [spec/cli.md](../spec/cli.md#runy-artifact).

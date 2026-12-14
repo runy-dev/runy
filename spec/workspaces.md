@@ -298,6 +298,20 @@ An artifact belongs to the workspace and has an id (a UUID, version 7), a name, 
 - A verdict moves no ticket and changes nothing else.
 - A comment has an id, an author, a time, a text and the version it is about. It is open while that version is the latest. Comments on an artifact are not comments of the ticket: `runy ticket show` prints the open ones under a heading of their own.
 
+### Comments on a passage
+
+A comment can be about a passage of its version. It then keeps a quote (the words, and up to 64 characters before and after them), and the first and last line of the passage in the version's source. The words take at most 2,000 bytes: a longer passage is cut off at the end of a character, and its lines stay those of all of it.
+
+The console quotes a Markdown text as it is read. `runy artifact comment --quote` quotes it as it is written. Both are placed in a formatted text by one rule, in which any run of whitespace counts as one space:
+
+1. The words with the text before and after them are looked for, first as they are, then with the marks of Markdown left out on both sides. Where they are exactly once is the passage.
+2. Otherwise the words alone are looked for in the same way, and have to be there exactly once.
+3. Otherwise the passage is not placed. It is never guessed between several places.
+
+In the version the comment was made on, a place outside its lines does not count, and when the words do not settle it the passage is its lines. In another version the lines mean nothing.
+
+Not placed in another version are: words that were changed, words that are there several times while the text around them changed, and what is in the source and is not read, such as the address of a link, the fence of a code block or a comment in HTML.
+
 ### Limits of artifacts
 
 A workspace holds at most 5,000 artifacts that are not removed. An artifact has at most 200 versions and 2,000 comments, and a ticket at most 50 artifacts attached. An update from a paired computer that is far over them is refused, as for tickets.
@@ -448,17 +462,21 @@ A description saved in the console is the change from the text as it was when ed
 
 (Unreleased) A ticket's page has an Artifacts section while the ticket has [artifacts](#artifacts) attached. Each row shows the name, the latest version's number, the state, the number of open comments, and who added the latest version and when. The row opens the artifact.
 
-An artifact has a page of its own at `/board/<workspace>/artifact/<id>`. `?v=2` shows version 2, and without it the page shows the latest. Back and Escape return to the ticket it was opened from, or to the first ticket that has it attached.
+An artifact has a page of its own at `/board/<workspace>/artifact/<id>`. `?v=2` shows version 2, and without it the page shows the latest. `#<comment id>` opens the page at that comment. Back and Escape return to the ticket it was opened from, or to the first ticket that has it attached.
 
 - The page shows the name, the state with who gave the verdict and when, the version shown with its author, time and note, and the tickets that have the artifact attached. A menu lists every version and switches to it.
 - A Markdown text is shown formatted, and any other text as it is. An image, a video or an audio file is shown in the page. Anything else, HTML included, shows its name and a download with its size. A text over 1 MiB is a download too.
 - A version added while the page is open does not replace the one that is read. The page says who added it, when and with what note, and offers to show it.
 - Comments are on the version shown. They are listed by version, the latest version's first, in a column beside the content, or on a narrow screen in a sheet that opens from the bottom.
+- In a Markdown text a comment can be about a [passage](#comments-on-a-passage). With a mouse, selected text gets a Comment button, and so does the block under the pointer, in the margin. With the keyboard, the button in the margin is reached with Tab and goes from block to block with the arrow keys. With a finger, a tap on a block or a selection puts the button in the bar at the bottom, and on a wide screen by the text. A block is a paragraph, a heading, an item of a list, a row of a table or a block of code. Links, mentions and files keep what a press on them does.
+- The passage stays marked while the comment is written and is quoted over the box, where it can be dropped. The comment goes on the version the passage was read in, also when another version was added or is shown since.
+- Passages with comments are tinted, and more strongly where several overlap. On a wide screen the comments on passages stand beside them and scroll with the text, and the ones on the whole artifact are under General. A press on a passage shows its comment and a press on a comment its passage. On a narrow screen a press on a passage opens its comments in the sheet, and a press on a comment's quote goes to the passage.
+- A comment made on another version stands at its passage with the number of its version when the passage is found in the version shown. Otherwise it is listed under `Changed since v1` with its quote and a link to its version. Whether a comment is open does not depend on this.
 - **Approve** and **Request changes** are offered on the latest version only, and the verdict names the version that was shown: when another one was added meanwhile it is refused, as in [The review](#the-review). Request changes asks for a comment, which may be left empty and is written together with the verdict.
 - A write is sent once, however often a button is pressed, and is not tried again. The page says that it is being sent, then that it is written, until the board shows it. A write that is refused or not answered says so, and what was typed stays.
 - A file whose computer is away says which computer has it, with a button that tries again. A version that needs a newer runy, one that cannot be rebuilt, a removed artifact, an unknown id and an unknown version each say so. A removed artifact takes no comment and no verdict.
 
-The ticket's activity tells what happened to its artifacts since they were attached: versions, verdicts, and comments, with comments that follow each other told as one line. These lines are read from the artifact and are not stored on the ticket.
+The ticket's activity tells what happened to its artifacts since they were attached: versions, verdicts, and comments, with comments that follow each other told as one line that opens the first of them. These lines are read from the artifact and are not stored on the ticket.
 
 A card on the board and a row in the list have a mark while an artifact of the ticket awaits a review.
 

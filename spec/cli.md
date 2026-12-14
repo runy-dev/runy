@@ -295,7 +295,7 @@ runy artifact ls [--ticket <TICKET>|--unattached] [--review] [--all]
 runy artifact show <ARTIFACT> [--ticket <TICKET>]
 runy artifact get <ARTIFACT> [--ticket <TICKET>] [--version <N>|--approved] [-o <PATH>|-o -]
 runy artifact comments <ARTIFACT> [--ticket <TICKET>] [--open] [--version <N>]
-runy artifact comment <ARTIFACT> <TEXT>|- [--ticket <TICKET>] [--version <N>] [--as <NAME>]
+runy artifact comment <ARTIFACT> <TEXT>|- [--quote <TEXT>] [--ticket <TICKET>] [--version <N>] [--as <NAME>]
 runy artifact wait <ARTIFACT> [--ticket <TICKET>] [--timeout <DURATION>]
 runy artifact review <ARTIFACT> --approve|--request-changes [--comment <TEXT>] [--version <N>] [--ticket <TICKET>] [--as <NAME>]
 runy artifact attach <ARTIFACT> <TICKET> [--ticket <TICKET>] [--as <NAME>]
@@ -307,15 +307,24 @@ All take `-w`, `-m` and `--host` as `runy ticket` does, and all but `get` take `
 
 - `add` adds the file as a new artifact, or as the next version of the artifact of that name on the ticket, or of `--artifact`. `--name` is the name to use in place of the file's. Without a ticket the artifact is attached to none. It prints `DSK-12 plan.md v1 (<id>) review requested`, and on standard error every other ticket that has the artifact attached and who holds it: `also attached to DSK-14 Clean up, held by agent:codex@desk`.
 - `ls` lists the workspace's artifacts: id, name, latest version, state, open comments and tickets. `--review` selects those waiting for a verdict. `--all` includes removed ones.
-- `show` prints the state, the tickets, the number of open comments and the versions, each with its author, time, size, note and whether it is a text or a file.
+- `show` prints the state, the tickets, the number of open comments, the versions, each with its author, time, size, note and whether it is a text or a file, and the open comments as `comments` prints them.
 - `get` writes the latest version, `--version`, or with `--approved` the latest version whose last verdict was an approval, to the artifact's name in the current folder, to `-o <PATH>`, or to standard output with `-o -`.
-- `comments` prints the state and the comments. `--open` selects those on the latest version, `--version` those on one version.
-- `comment` comments on the latest version, or on `--version`.
+- `comments` prints the state and the comments. `--open` selects those on the latest version, `--version` those on one version. A comment on a [passage](workspaces.md#comments-on-a-passage) is printed with its lines in the version's source and its quote, before its text:
+
+  ```
+  m-4f2k9a  plan.md v1:40-44  human:sam@desk at 2026-12-13T10:19:12Z
+    > Delete the old files nightly
+    > with a job of its own.
+    Use the existing sweep.
+  ```
+
+  A control character in a quote or a text is printed as `U+FFFD`.
+- `comment` comments on the latest version, or on `--version`. `--quote` names the passage it is about, as it is written in the version, with any whitespace for any other. It is refused when it is not in the version exactly once (`plan.md v1: the quote is not in it: quote it as it is written`, `plan.md v1: the quote is in it 2 times, on lines 6, 7: quote more of it`), for a version that is not a text, and for one over 4 MiB.
 - `wait` returns when the latest version has a verdict, at once when it has one, and prints what `comments --open` prints, the verdict first. It exits 0 for either verdict. With `--timeout` (`30s`, `9m`, `1h`) it exits 75 when that time passed without one. It goes on over an upgrade of the daemon, and exits 69 when the board cannot be read for 30 seconds. An artifact that is removed ends it with exit 1.
 - `review` gives the verdict on the latest version, with `--comment` as a comment in the same write (`-` reads it from standard input). With `--version` it is refused when there is a later version.
 - `attach`, `detach` and `rm` say what they did. `rm` says which tickets the artifact was on, and `--restore` brings it back.
 
-With `--format json`, `ls` prints `{ "artifacts": [ <artifact> ] }`, `comments` and `wait` print `{ "ticket"?, "artifact": <artifact>, "comments": [ <comment> ] }`, and the others print `{ "ticket"?, "artifact": <artifact> }`. An artifact is `{ "id", "name", "state": "requested"|"approved"|"changes", "version" (the latest number), "review"?: { "state", "version"?, "at", "by" }, "open_comments", "tickets": [ { "id", "key", "title", "held_by"? } ], "versions": [ { "number", "id", "kind": "text"|"file"|"newer", "file"?, "sha256", "size", "at", "by", "note"? } ], "created": { "at", "by" }, "removed"?: { "at", "by" } }`. A comment is `{ "id", "at", "by", "text", "open", "on"?: { "version"?, "version_id"?, "lines"?: [<first>, <last>], "quote"?: { "exact", "prefix", "suffix" } } }`.
+With `--format json`, `ls` prints `{ "artifacts": [ <artifact> ] }`, `comments`, `show` and `wait` print `{ "ticket"?, "artifact": <artifact>, "comments": [ <comment> ] }` (`show` and `wait` the open ones), and the others print `{ "ticket"?, "artifact": <artifact> }`. An artifact is `{ "id", "name", "state": "requested"|"approved"|"changes", "version" (the latest number), "review"?: { "state", "version"?, "at", "by" }, "open_comments", "tickets": [ { "id", "key", "title", "held_by"? } ], "versions": [ { "number", "id", "kind": "text"|"file"|"newer", "file"?, "sha256", "size", "at", "by", "note"? } ], "created": { "at", "by" }, "removed"?: { "at", "by" } }`. A comment is `{ "id", "at", "by", "text", "open", "on"?: { "version"?, "version_id"?, "lines"?: [<first>, <last>], "quote"?: { "exact", "prefix", "suffix" } } }`.
 
 Refusals exit 1, those of `wait` 77. Inside a vm run with `daemon: true` every command acts on the host's artifacts, see [workspaces.md](workspaces.md#from-a-vm).
 
