@@ -46,9 +46,11 @@ Nobody is asked. What the rules and the mode do not cover is refused at once, th
 
 | mode | without a rule |
 |---|---|
-| `none` | nothing is allowed |
+| `none` | the agent reads in its folder and changes nothing |
 | `edits` | changes of files are allowed |
 | `plan` | the agent reads and plans and changes nothing |
+
+In each mode Claude reads files in the agent's folder, and runs commands there that it knows to only read (`git log`), without a rule. To read outside the folder, to change something in `none`, and to use the network need a rule.
 
 `mode: ask` is an error: it is not supported yet. The harness's mode without any check is never used.
 
