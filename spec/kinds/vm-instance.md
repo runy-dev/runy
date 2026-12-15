@@ -143,7 +143,7 @@ The daemon records what it last applied to each machine, because the driver cann
 - **`runy stop` wins.** Stopping a sleeping vm makes it idle like any vm, and nothing wakes an idle vm: not a page, ssh or `runy -m`. A paused machine stays paused, and `runy start` resumes it.
 - **Daemon restarts and upgrades.** Whether a vm sleeps, how and the names it keeps are recorded in the state database. A daemon that restarts or is upgraded finds a sleeper asleep, leaves its machine as it is and serves its names. A machine found running though its record says it sleeps (resumed by hand) is awake.
 - **Keeping one awake.** `runy vm keep <name>` keeps a vm awake until `--off`, or for `--for <duration>`; a sleeper it is given is woken. It is recorded, so it lasts through a daemon restart.
-- **Activity.** What keeps a vm from being idle: an open ssh session through the proxy, an open `runy -m` connection, a navigation to one of its names, and a metrics sample over 10 % cpu (for 90 seconds). A pipeline counts idleness from the last of these.
+- **Activity.** What keeps a vm from being idle: an open ssh session through the proxy, an open `runy -m` connection, a navigation to one of its names, and a metrics sample over 5 % of its cpu capacity, where each cpu is 100 % (30 % for 6 cpus, at least 10 %), for 90 seconds. A pipeline counts idleness from the last of these.
 - **Changes.** A spec change while the vm sleeps is applied when it wakes. Removing the document deletes the sleeping machine as any other.
 
 ## persistent
