@@ -18,6 +18,7 @@ spec:
     how: pause
     wake: [routes, ssh]
     hold: 20s
+  agent: orchestrator
 ---
 kind: vm.instance
 name: dsk-57
@@ -35,8 +36,9 @@ spec:
 | `awake` | `2` | how many of its vms may be awake at once. A whole number, 1 or more |
 | `sleep.after` | `30m` | how long a vm is idle before it sleeps: a number with `s`, `m`, `h` or `d`, or `never`, which turns sleeping for idleness off |
 | `sleep.how` | `pause` | `pause` or `stop`. A pause falls back to a stop when the driver cannot pause or the pause fails |
-| `sleep.wake` | `[tickets, routes, ssh]` | what wakes its sleeping vms: `routes` (a page opened on one of its names) and `ssh` (a `CONNECT` to one of its names). `tickets` is accepted and does nothing yet. `runy -m`, `runy vm wake`, `runy vm keep` and the console's Wake always wake |
+| `sleep.wake` | `[tickets, routes, ssh]` | what wakes its sleeping vms: `tickets` (a change of one of its tickets that its agent is to be told, see [Its agent](#its-agent)), `routes` (a page opened on one of its names) and `ssh` (a `CONNECT` to one of its names). `runy -m`, `runy vm wake`, `runy vm keep` and the console's Wake always wake |
 | `sleep.hold` | `20s` | how long a page opened on a sleeping vm's name is held for the wake before it gets the page that reloads |
+| `agent` | none | the name of the `agent.instance` in each of its vms (at the top level of the vm's first workspace) that is told about the vm's tickets (Unreleased). Without it nothing is told |
 
 A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
 
@@ -47,6 +49,35 @@ Its vms are the running `vm.instance` resources of its checkout whose spec says 
 ## Idleness
 
 A vm is idle when, for `sleep.after`, none of these happened: an ssh session through the proxy was open, a `runy -m` connection was open, a page was opened on one of its names, or a metrics sample was over 10 % cpu. When a vm has been idle that long, is ready, and no person keeps it awake (`runy vm keep`), the pipeline puts it to sleep the way `sleep.how` says. A vm that is starting, being set up or updated is not put to sleep.
+
+## Its agent
+
+Unreleased (nightly). A vm's tickets are those whose `vm` link names it on this daemon. With `agent`, the pipeline compares each vm's tickets with what the vm's agent was told and sends the difference as one message, through the `send` signal over the vm's link:
+
+```
+[tickets of dsk-57@desk] 1 ticket changed.
+
+DSK-57 "Make the icons the same size" (Backlog, branch dsk-57) was assigned to this vm.
+Description:
+  > The list view is the reference.
+Read: runy ticket show DSK-57 -w <workspace>
+```
+
+| event | when |
+|---|---|
+| assigned | a ticket names the vm and was never told; it comes with its description and comments. A ticket that is archived or in a done column then is not told |
+| comment | a comment the agent was not told, written by someone other than the vm |
+| moved | its column differs from the one told, and the vm did not move it |
+| unassigned | a ticket told before no longer names the vm. It does not wake a sleeping vm |
+
+- **The vm's own writes** (any author `...@<vm>.<host>`) are never told; they are recorded as known.
+- **What was told** is kept on the host with the vm, so a restart or an upgrade of either daemon tells nothing twice and misses nothing. It goes with the vm. When the agent's conversation is another one than the record's, everything is told again.
+- **One message at a time.** Nothing is sent while the agent has a queued message or is `done`, `failed` or `limited`; the changes add up and go in the next message. A message the agent took is recorded as told.
+- **Awake.** A vm whose agent is starting, running a turn, waiting, or has queued messages is active, and does not sleep for idleness.
+- **Asleep.** A sleeping vm with a change to tell is asked for, as a page would ask, when `sleep.wake` has `tickets`; the pipeline wakes it within its limit, and the message is sent once it is awake. The journal says `<vm> wanted: comment on DSK-57`.
+- A vm whose daemon has no agent of that name gets nothing, and its status says `no agent`.
+
+The journal has `<vm> sent to <agent>: DSK-57 assigned, comment on DSK-57` per message and `<vm>: sending to <agent> failed: <reason>` once per reason.
 
 ## The limit
 
@@ -78,6 +109,11 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].kept` | `{ until }` while a person keeps it awake |
 | `vms[].since`, `how`, `by` | of a sleeping vm |
 | `vms[].wanted_by`, `waits` | who asked for a sleeping vm and why it waits |
+| `vms[].tickets` | the ids of its tickets, comma-separated (Unreleased) |
+| `vms[].agent` | its agent's state as last read, `no agent`, or `null` while it sleeps or without `agent` (Unreleased) |
+| `vms[].pending` | the changes not told yet (Unreleased) |
+| `vms[].delivered` | unix ms of the last message the agent took (Unreleased) |
+| `vms[].feed_error` | why the last reading or sending failed (Unreleased) |
 
 The journal has one line per decision: `<vm> asleep after 30m idle (pause, 3s)`, `<vm> woken: a page on <name>`, `<vm> put to sleep for <waker> (idle 12m)`, `<waker> waits: 2 of 2 awake and active`, and `putting <vm> to sleep failed: <reason>`.
 
