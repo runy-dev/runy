@@ -45,6 +45,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `persistent` | `false` | keep the machine when the resource is removed, and report an `Error` instead of recreating it |
 | `secrets` | none | the secrets the machine may use and how, see [Secrets](#secrets) |
 | `tasks` | none | the host's tasks the machine may ask the hub to run: a list of `{ task: ${ task.<name> } }`. Needs `daemon: true`. A change touches neither the machine nor its link |
+| `pipeline` | none | (Unreleased) the [pipeline](pipeline.md) that puts the vm to sleep when it is idle: `<name>` in the vm's namespace or `<namespace>/<name>`. A change touches neither the machine nor its link. A vm without it never sleeps by itself, see [Sleep](#sleep) |
 | `smolvm` | none | options only the smolvm driver understands |
 
 The `smolvm` block takes `smolfile` (a Smolfile in TOML, relative to the workspace, overridden by spec fields) and `overlay` (GiB). The flat keys `smolfile` and `overlay` are unknown keys. A block for a driver other than the selected one is an error. A common key the driver cannot honour is an `Error` naming the driver ("driver `x` does not support ..."). The environment variable `RUNY_SMOLVM` names the smolvm binary to run instead of `smolvm` from the `PATH`.
@@ -72,7 +73,7 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | field | meaning |
 |---|---|
 | `driver`, `machine`, `image`, `cpus`, `memory` | as configured or reported by the driver |
-| `state` | the driver's (`created`, `running`, `stopped`), `starting` between create and the first `running` seen, `updating` while an in-place update runs, `packing` while a pack is written, `failed` when the resource is `Error` |
+| `state` | the driver's (`created`, `running`, `stopped`), `starting` between create and the first `running` seen, `updating` while an in-place update runs, `packing` while a pack is written, `failed` when the resource is `Error`, (Unreleased) `asleep` while the vm sleeps |
 | `pid`, `restarts`, `reason` | the driver's pid, restart count and state reason |
 | `ready` | `true` once the runy binary is in place and the create and start hooks have passed (at once when there are none) |
 | `ports` | parsed from the spec's entries. The protocol is `tcp` unless the entry says `/udp`. A bare `PORT` is the same on both sides. `name`, `domain` and `url` are the entry's [proxy name](../names.md#machine-mappings): `name` is `null` for a mapping named by its guest port, `domain` and `url` are `null` for udp |
@@ -87,6 +88,10 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | `branch` | `{ of, at }` for a branch: the source vm and when, else `null` |
 | `egress` | `{ refused, recent }` with an egress policy (a machine with a network has one, see [Egress](#egress)), else `null` |
 | `private` | `blocked` when the machine refuses private destinations, `open` when it reaches them, `null` without a network |
+| `asleep` | (Unreleased) `{ since, how, by }` while the vm sleeps: since when (unix ms), `pause` or `stop`, and why (`idle 30m`, `runy vm sleep`, `making room for dsk-59`), else `null` |
+| `wanted` | (Unreleased) `{ since, by, waits }` while a sleeping vm is asked for: since when, by what (`a page on <name>`, `ssh to <name>`, `runy -m`, `runy vm wake`), and why it does not wake yet (`waits for a slot: dsk-57 is working`), else `null` |
+| `kept` | (Unreleased) `{ until }` while a person keeps the vm awake (`until` unix ms, `null` until released), else `null` |
+| `pipeline` | (Unreleased) `{ id, state, note }` of the pipeline the spec names: `running`, `stopped` or `missing`, with `note` saying what that means for the vm (`pipeline tickets is not declared: never sleeps`), else `null` |
 
 `${ vm.instance.<name> }` reads `status.ready`.
 
@@ -126,6 +131,20 @@ A changed spec does not recreate the machine unless its identity changed. The ki
 - A `cpus`, `memory`, `storage` or `smolvm.overlay` removed from the spec keeps the machine's value, with a note in the journal.
 
 The daemon records what it last applied to each machine, because the driver cannot report labels, ports and mounts. For an existing machine it decides in this order: a record that describes the machine (same name, `runy.spec` label and creation time) compares its identity with the spec's and diffs its settings against the spec. Without one, a label equal to the hash of the whole current spec (a machine made by an earlier runy) is adopted and nothing runs. A label equal to the identity hash is adopted with a journal warning that the settings could not be verified. Any other label is an identity change. The record is removed when the machine is deleted.
+
+## Sleep
+
+(Unreleased) A running vm can sleep: its machine is paused (memory and disks saved, no process of it left on the host) or stopped, and it is woken on demand. A paused machine wakes where it was, its processes, clock and network included, in about two seconds; a stopped one boots and runs its start hooks. A [pipeline](pipeline.md) puts its idle vms to sleep; a person does it with `runy vm sleep`, on any vm.
+
+- **Going to sleep.** The link to the guest's daemon is closed, then the machine is paused. When the driver cannot pause, or the pause fails, the machine is stopped instead and the journal says so. A vm that is not running is refused. The resource stays running: `state` is `asleep`, `asleep` says since when, how and why, and the journal has `asleep: <why> (pause, 3s)`.
+- **Its names stay served.** The names its link served and its mappings keep their routes. A browser's navigation (`Sec-Fetch-Mode: navigate`) to one of them asks for the vm and is held until it is awake, at most the pipeline's `sleep.hold` (20 seconds without one); then it is answered as usual, or by a page that says why it waits and reloads by itself. Any other request (a fetch, a tab's polling, a health check, a websocket, a client without that header) is answered `503` with `Retry-After`; it does not wake the vm and is not activity. A `CONNECT` to one of its names (ssh through the proxy) and `runy -m <machine>` ask for it and wait until it answers, at most 60 seconds; `runy -m` prints `waking <machine>` meanwhile. A mapped host port reached without the proxy refuses while the machine sleeps. Reading the vm (`runy ps`, `runy get`, the console's tree) never wakes it.
+- **Waking.** A request for a vm with a running pipeline is granted within the pipeline's limit (see [pipeline.md](pipeline.md#the-limit)); a vm without one, or whose pipeline is stopped or not declared, wakes at once, and its journal says that no limit applies. A paused machine is resumed, then the vm is ensured as after any start: its link connects again and its names come back. A failed resume is tried three more times with a backoff; then the vm sleeps on, the resource is `Error` with `could not wake machine <machine>: <reason>`, and the waiters are told `<machine> could not wake: <reason>`. The next request tries again.
+- **Other signals.** `restart`, `stop`, `setup`, `sync` and `pack` are refused while the vm sleeps: ``<id>: the machine is asleep: wake it first (`runy vm wake <name>`)``.
+- **`runy stop` wins.** Stopping a sleeping vm makes it idle like any vm, and nothing wakes an idle vm: not a page, ssh or `runy -m`. A paused machine stays paused, and `runy start` resumes it.
+- **Daemon restarts and upgrades.** Whether a vm sleeps, how and the names it keeps are recorded in the state database. A daemon that restarts or is upgraded finds a sleeper asleep, leaves its machine as it is and serves its names. A machine found running though its record says it sleeps (resumed by hand) is awake.
+- **Keeping one awake.** `runy vm keep <name>` keeps a vm awake until `--off`, or for `--for <duration>`; a sleeper it is given is woken. It is recorded, so it lasts through a daemon restart.
+- **Activity.** What keeps a vm from being idle: an open ssh session through the proxy, an open `runy -m` connection, a navigation to one of its names, and a metrics sample over 10 % cpu (for 90 seconds). A pipeline counts idleness from the last of these.
+- **Changes.** A spec change while the vm sleeps is applied when it wakes. Removing the document deletes the sleeping machine as any other.
 
 ## persistent
 
@@ -328,7 +347,7 @@ spec:
 ```
 
 - An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, `routes`, `metrics`, `journal` and `secrets`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
-- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `egress` and `branchable`. `env` is merged over the template's key by key, `secrets` entry by entry (an instance's entry for a secret replaces the template's), and the others replace. Any other key is ignored with a diagnostic naming it.
+- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `egress`, `branchable` and (Unreleased) `pipeline`. `env` is merged over the template's key by key, `secrets` entry by entry (an instance's entry for a secret replaces the template's), and the others replace. Any other key is ignored with a diagnostic naming it.
 - The instance is `Pending` until the template has a build.
 - A new build never touches an instance that exists: the machine keeps its disk, and only vms created afterwards use the new build. Edits to the template that apply to a running vm, such as `ports` or `hooks.start`, are applied to its instances in place.
 - `runy vm run` applies such a document and `runy vm rm` deletes it, see [cli.md](../cli.md#runy-vm). Instances made this way are applied documents.
