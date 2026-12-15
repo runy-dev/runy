@@ -1,6 +1,6 @@
 # vm.instance
 
-Scope: a virtual machine kept running by a driver, updated in place when its spec changes, with its state, pid and ports published. The only driver is `smolvm`, which runs an OCI image as a hardware-virtualized microVM with the smolvm CLI. Everything above the machine (hooks, the runy binary, ssh, the daemon link, proxy names, in-place updates) belongs to the kind and does not depend on the driver.
+Scope: a virtual machine kept running by a driver, updated in place when its spec changes, with its state, pid and ports published. The drivers are `smolvm`, which runs an OCI image as a hardware-virtualized microVM with the smolvm CLI, and (Unreleased) `smolcloud`, which runs it on the smol machines cloud through its HTTP API (see [The smolcloud driver](#the-smolcloud-driver)). Everything above the machine (hooks, the runy binary, ssh, the daemon link, proxy names, in-place updates) belongs to the kind and does not depend on the driver.
 
 Status: Unreleased (nightly). The kind was called `vm` before, and `smolvm` before that. There is no alias: `kind: vm` is an unknown kind whose message names `vm.instance` and `vm.template`, and ids are `vm.instance/<name>`. See [Machines of the old name](#machines-of-the-old-name).
 
@@ -8,11 +8,11 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 
 ## Spec
 
-`driver` is required. Without it the resource is `Error` ("`driver` is required (known drivers: smolvm)"). A name the daemon does not know is "unknown driver `x` (known drivers: smolvm)". One of `image`, `smolvm.smolfile`, `from`, `template` or `branch` must be given. Unknown keys are rejected.
+`driver` is required. Without it the resource is `Error` ("`driver` is required (known drivers: smolcloud, smolvm)"). A name the daemon does not know is "unknown driver `x` (known drivers: smolcloud, smolvm)". One of `image`, `smolvm.smolfile`, `from`, `template` or `branch` must be given (`smolcloud` has a default image). Unknown keys are rejected.
 
 | field | default | meaning |
 |---|---|---|
-| `driver` | required | the machine backend, `smolvm` |
+| `driver` | required | the machine backend, `smolvm` or (Unreleased) `smolcloud` |
 | `image` | required unless `smolvm.smolfile` or `from` gives one | the OCI image |
 | `from` | none | a pack to create the machine from instead of an image, see [From a pack](#a-machine-from-a-pack). Exclusive with `image`, `cmd` and `smolvm.smolfile` |
 | `template` | none | a template to create the machine from, see [Instances of a template](#instances-of-a-template) |
@@ -47,8 +47,51 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `tasks` | none | the host's tasks the machine may ask the hub to run: a list of `{ task: ${ task.<name> } }`. Needs `daemon: true`. A change touches neither the machine nor its link |
 | `pipeline` | none | (Unreleased) the [pipeline](pipeline.md) that puts the vm to sleep when it is idle: `<name>` in the vm's namespace or `<namespace>/<name>`. A change touches neither the machine nor its link. A vm without it never sleeps by itself, see [Sleep](#sleep) |
 | `smolvm` | none | options only the smolvm driver understands |
+| `smolcloud` | none | (Unreleased) options only the smolcloud driver understands, see [The smolcloud driver](#the-smolcloud-driver) |
 
 The `smolvm` block takes `smolfile` (a Smolfile in TOML, relative to the workspace, overridden by spec fields) and `overlay` (GiB). The flat keys `smolfile` and `overlay` are unknown keys. A block for a driver other than the selected one is an error. A common key the driver cannot honour is an `Error` naming the driver ("driver `x` does not support ..."). The environment variable `RUNY_SMOLVM` names the smolvm binary to run instead of `smolvm` from the `PATH`.
+
+### The smolcloud driver
+
+(Unreleased) `driver: smolcloud` runs the machine on the smol machines cloud. It is a machine of the local daemon like a smolvm one: the same hooks, runy binary, link, routed names, console, secrets and mesh announcement.
+
+```yaml
+kind: secret
+name: smol
+spec:
+  encrypted: |
+    -----BEGIN AGE ENCRYPTED FILE-----
+    ...
+---
+kind: vm.instance
+name: cloud
+spec:
+  driver: smolcloud
+  cpus: 1
+  memory: 256
+  storage: 1
+  net: true
+  daemon: true
+  smolcloud:
+    api_key: ${ secret.smol }
+```
+
+The `smolcloud` block:
+
+| field | default | meaning |
+|---|---|---|
+| `api_key` | required | the account's API key, as a secret: `${ secret.<name> }`. A key written into the file is an error (`` `api_key` must name a secret (`${ secret.<name> }`), never the key itself ``). The value is read when each request is made and never stored, logged, shown in the status or part of an error. A rotated value changes nothing on the machine |
+| `url` | `https://api.smolmachines.com` | the API's base URL |
+| `arch` | `amd64` | `amd64` or `arm64`: the machine's architecture, which picks the guest runy binary |
+| `bridge_port` | `7001` | the guest port the link's bridge listens on |
+
+- `image` defaults to `alpine:3.20`, and an empty `cmd` to `sleep 2147483647`: the machine runs until it is stopped. A workload that exits stops the machine.
+- `cpus`, `memory` (MiB) and `storage` (GiB) are the machine's resources. `cpus` changes on the running machine; `memory` and `storage` do when they grow, and a shrink is an `Error` (`memory cannot shrink (512 -> 256 MiB); smol cloud machines only grow`). Every other key is part of the identity: a change recreates the machine. `net: true` gives the machine an open network, `net: false` blocks it. `workdir` and `env` are the machine's; the workload runs as the image's user, and `user` applies to the commands runy runs in the machine.
+- The machine has no host ports and no host folders: `ports` and `volumes` are an `Error` naming the driver, and `daemon: true` is required (``driver `smolcloud` needs `daemon: true`: its machines have no host ports, so ssh and the services in them are reached through the daemon's link``). ssh and the services in the machine get their names from the link.
+- `from`, `template`, `branch`, `branchable`, `pack`, `credential` entries of `secrets` and an `egress` policy are not supported: each is an `Error` naming the driver.
+- The link goes through the API's tunnel to `bridge_port`, which runy publishes on the machine (a published port is reachable only with the account's key). Each time it links, runy resumes a paused machine, writes a new token into the machine (`/var/lib/runy/bridge.token`, mode 0600) and starts the bridge's listener there unless it runs; the listener serves a connection only after it sent that token, and logs to `/var/lib/runy/bridge.log`.
+- A machine the platform stopped while idle reads as `stopped`, like a machine stopped by hand.
+- A refused API call is the resource's `Error` with the call and the API's answer (`smolcloud: POST /v1/machines: 503 unavailable: <detail> (retryable)`). An answer that says it may be retried is tried again twice when it asks to wait 5 s or less.
 
 ### Ownership
 
@@ -192,7 +235,7 @@ They run before the machine is deleted, only for a machine that is not `persiste
 
 ## runy inside the machine
 
-With `runy: true`, the default, runy copies a Linux build of itself for the machine's architecture (the host's, `aarch64` or `x86_64`) to `/usr/local/bin/runy` after every start it makes, before the hooks. The binary comes from the first of these that has it:
+With `runy: true`, the default, runy copies a Linux build of itself for the machine's architecture (`aarch64` or `x86_64`: the host's for smolvm, (Unreleased) the `arch` of a smolcloud machine) to `/usr/local/bin/runy` after every start it makes, before the hooks. The binary comes from the first of these that has it:
 
 1. the folder named by `RUNY_GUEST_BINARIES`, holding `runy-linux-<arch>` and optionally its `.sha256`. When it is set but lacks the file, the resource is `Error` with `RUNY_GUEST_BINARIES (<dir>) has no runy-linux-<arch>`, and nothing else is tried;
 2. for a released runy, the release of the daemon's own version, downloaded from `https://runy.dev/cli/<version>/runy-linux-<arch>`, checked against its `.sha256` and cached in the daemon's cache folder, so it is fetched once per version. `RUNY_RELEASES_URL` replaces the base URL.
@@ -225,7 +268,7 @@ A [port](port.md) resource can pick the host side of a mapping: `ports: ["${ por
 
 ## daemon
 
-`daemon: true` makes the machine a [machine](../machines.md) of the hub. Once it is running and the binary, the create hooks and the start hooks are done, the hub links to the runy daemon inside it through the driver's stdio exec, with no ssh needed. `runy apply -m <machine>` and the other addressed commands then reach it by the machine's name. It needs `runy: true`, or the resource is `Error`.
+`daemon: true` makes the machine a [machine](../machines.md) of the hub. Once it is running and the binary, the create hooks and the start hooks are done, the hub links to the runy daemon inside it through the driver's stdio exec ((Unreleased) for smolcloud, the API's tunnel to the bridge's port), with no ssh needed. `runy apply -m <machine>` and the other addressed commands then reach it by the machine's name. It needs `runy: true`, or the resource is `Error`.
 
 - `workspaces` lists the paths registered as workspaces on that daemon on every connect. The first is the default. It defaults to `[workdir]`.
 - The machine is prepared in a fixed order: the binary copy, the create hooks, the start hooks, the ssh keys and sshd, then the link.
