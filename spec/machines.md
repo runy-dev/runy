@@ -139,6 +139,8 @@ The hub's proxy can serve the ports a machine runs, through the link it already 
 
 Anyone with root in a machine can replace its runy binary. The hub builds every name from parts it checks to be single lowercase DNS labels and skips an entry that fails, loses its name to a local route or to another machine, or is a top-level port called `ssh`, with one warning in the declaring resource's journal. A machine that announces more than 256 ports routes none of them and the declaring resource is `Error`. At most 64 tunnels are open into one machine. A new one waits up to 10 seconds for a slot, then the request is a 502.
 
+A vm with a network refuses private destinations by default, so a process in it does not reach the host's daemon API or the host's other ports over the network; the link is its way to the hub, see [vm-instance.md](kinds/vm-instance.md#private-destinations).
+
 A machine MUST NOT be named like the hub's host label, a mesh peer's host label, or `ssh`, `api`, `secret`, `runy` or `localhost`. The declaring resource is `Error` with a message naming the clash.
 
 ## In the console

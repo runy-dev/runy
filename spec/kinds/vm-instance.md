@@ -24,7 +24,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `cpus` | smolvm's | CPU count |
 | `memory` | smolvm's | memory in MiB |
 | `net` | smolvm's | network on or off |
-| `egress` | none | `{ allow, deny, block_private }`, see [Egress](#egress). Turns `net` on |
+| `egress` | none, but a machine with a network refuses private destinations | `{ allow, deny, block_private }`, see [Egress](#egress). Turns `net` on |
 | `ports` | `[]` | `HOST:GUEST[/udp]` entries, passed as written |
 | `volumes` | `[]` | `HOST:GUEST[:ro]` entries. A host path is resolved against the workspace root |
 | `env` | `{}` | a mapping of scalars like a process's |
@@ -65,7 +65,7 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
   "metrics": { "time": 1794441600000, "cpu_percent": 4.87, "cpus": 8,
     "memory": { "used": 4294967296, "total": 16750000000, "available": 11811160064 },
     "disk": { "used": 13207470080, "total": 64424509440 } },
-  "egress": null
+  "egress": null, "private": null
 }
 ```
 
@@ -85,7 +85,8 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | `template` | `{ id, build, stamp }` for an instance of a template, else `null` |
 | `branchable` | `true` while the machine runs as a branch source, as runy started it |
 | `branch` | `{ of, at }` for a branch: the source vm and when, else `null` |
-| `egress` | `{ refused, recent }` with an egress policy, else `null` |
+| `egress` | `{ refused, recent }` with an egress policy (a machine with a network has one, see [Egress](#egress)), else `null` |
+| `private` | `blocked` when the machine refuses private destinations, `open` when it reaches them, `null` without a network |
 
 `${ vm.instance.<name> }` reads `status.ready`.
 
@@ -111,7 +112,7 @@ A changed spec does not recreate the machine unless its identity changed. The ki
 
 | class | keys | on a change |
 |---|---|---|
-| identity | `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout`, `machine`, `egress.deny`, `egress.block_private` | the machine is recreated, or the resource is `Error` with `persistent: true` |
+| identity | `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout`, `machine`, `egress.deny`, `egress.block_private` (the value in effect, the default included) | the machine is recreated, or the resource is `Error` with `persistent: true` |
 | live | `cpus`, `memory`, `storage`, `smolvm.overlay` | when the value only grows, a resize on the running machine, no reboot |
 | stopped | `ports`, `volumes`, `env`, `workdir`, `net`, `egress.allow`, `branchable`, and `cpus` or `memory` when they shrink | stop, one update, start. The guest reboots once, the disk and the work of the create hooks survive, and the create hooks do not run again |
 | prepare | `persistent`, `hooks`, `runy`, `ssh`, `daemon`, `routes`, `workspaces`, `metrics`, `journal`, `pack`, `secrets`, `tasks` | the machine is not touched, except by a `credential` entry of `secrets`: another binding recreates the machine, and a new value of its secret restarts it |
@@ -227,13 +228,13 @@ While the machine runs, runy samples its CPU, memory and disk usage and writes e
 
 ## Egress
 
-`egress` limits what the guest may reach on the network. Without it the machine reaches what `net` allows. `egress` turns the network on, so `net` may be left out, and `egress` with `net: false` is an error.
+`egress` limits what the guest may reach on the network. Without it the machine reaches what `net` allows, except private destinations (see [Private destinations](#private-destinations)). `egress` turns the network on, so `net` may be left out, and `egress` with `net: false` is an error.
 
 | field | meaning |
 |---|---|
 | `allow` | when present, the machine reaches only what it lists. Each entry is a hostname, a `*.domain` pattern, a CIDR or an IP address |
 | `deny` | CIDRs or IP addresses the machine never reaches, checked before anything is allowed |
-| `block_private` | `true`: private, internal and link-local destinations are refused (the LAN, cloud metadata, CGNAT, the host's loopback), while the public internet stays open |
+| `block_private` | private, internal and link-local destinations are refused (the LAN, cloud metadata, CGNAT, the host's own addresses), while the public internet stays open. Left out, it is `true` for a machine with a network, see [Private destinations](#private-destinations). `false` opens them |
 
 - A hostname (`github.com`) allows the name and its subdomains. A pattern (`*.npmjs.org`) allows the subdomains of the domain, and `*` is allowed only as a leading `*.`. A CIDR is `address/prefix`, IPv4 or IPv6. A bare address is the one address (`/32` or `/128`). Anything else is a spec error naming the entry: a URL, a port, a wildcard elsewhere, an empty entry. `deny` takes CIDRs and addresses only.
 - `allow: []` allows nothing but the hosts of the machine's credentials.
@@ -241,9 +242,21 @@ While the machine runs, runy samples its CPU, memory and disk usage and writes e
 - When `allow` is present, the hosts of every `credential` entry of `secrets` (the secret's `inject.hosts`) are added to it as hostnames, so a credential always reaches its hosts. Without `allow` nothing is added.
 - A changed `allow` is applied to the stopped machine (stop, one update with the whole new list, start). Removing `allow` opens the network again. A changed `deny` or `block_private` recreates the machine, and is an `Error` with `persistent: true`.
 - While the machine runs and has a policy, the daemon reads what the policy refused every 5 seconds. Each new refusal is a warning in the resource's journal with the fields `{ "stream": "egress", "operation", "dest", "count" }`. `operation` is `resolve` for a name and `connect` for an address and port. `status.egress` is `{ refused, recent }`: `refused` counts the refusals read since the machine last started, and `recent` lists the 20 latest distinct ones, newest first, as `{ at, operation, dest, count }`. More than 200 refusals between two reads lose the oldest. Refusals from before a start, or from while the daemon was down, are not journaled.
-- A driver that cannot enforce a policy reports `egress` as an `Error` naming the driver.
+- A driver that cannot enforce a policy reports `egress` as an `Error` naming the driver. The default of `block_private` and `block_private: false` alone are not a policy it has to enforce: such a machine reaches private destinations, with no error.
 
-A template may set `egress` too: its builder machine gets the policy (without credential hosts) and its instances inherit it. An instance's own `egress` replaces the template's whole key.
+A template may set `egress` too: its builder machine gets the policy (without credential hosts) and its instances inherit it. An instance's own `egress` replaces the template's whole key, so an instance that writes `egress` without `block_private` gets the default even when the template opened private destinations.
+
+### Private destinations
+
+A machine with a network (`net: true`, or any `egress`) refuses private destinations unless its spec says `egress: { block_private: false }`. Without that, any process in the machine could reach the host at its address on the machine's network, where the daemon's API answers and can run commands on the host, along with the daemon's proxy and every other port the host serves.
+
+- Refused: the LAN, cloud metadata, CGNAT and link-local addresses, and the host's own addresses, so the daemon's API, its proxy and the host's other ports.
+- Kept: the public internet (as `allow` and `deny` say), the secrets gateway and the daemon link (board, tickets, tasks), which do not go over the machine's network, mounted folders and port mappings.
+- `block_private: false` opens private destinations. Like any `egress` it turns the network on. A machine without a network has nothing to block.
+- The default needs no `egress` key, and combines with `allow` and `deny`: `egress: { allow: [github.com] }` reaches only `github.com` and refuses private destinations.
+- A machine created before this default was created open. The upgrade leaves it running as it is: no recreate, no restart and no `Error`, also when its daemon is on another computer. Such a vm stays open while its spec leaves `block_private` out, also when its machine is recreated for another reason. `status.private` is `open`, and its journal says once per daemon start that the machine reaches private destinations and how to close it. `egress: { block_private: true }` closes it, which recreates the machine once (an `Error` with `persistent: true`, as for any identity change), and after that, removing the key keeps it closed.
+- A branch whose spec leaves the key out has its source's: a branch of an open source is open.
+- A machine whose driver cannot enforce a policy is open, with `status.private` `open` and the same note in its journal.
 
 ## Secrets
 

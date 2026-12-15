@@ -42,6 +42,7 @@ A template takes the keys of a [vm](vm-instance.md#spec), except `from`, `pack`,
 - `secrets` are for the instances. Each instance gets the template's entries plus its own. An instance's entry for a secret replaces the template's. The builder machine gets no secret, since its disk is packed and every instance starts from it, and a change of `secrets` never makes a build stale.
 - `branchable` is for the instances too. The builder never runs as a branch source.
 - `egress` applies to the builder as well as to the instances, so a build that downloads dependencies reaches only what the policy allows. The builder has no credentials, so no credential hosts are added. An instance's own `egress` replaces the policy whole. A changed `egress.allow` is applied to the kept builder of a refresh build in place. A changed `deny` or `block_private` makes the next build clean.
+- A builder with a network refuses private destinations like a vm (see [vm-instance.md](vm-instance.md#private-destinations)): a build reaches the internet, and the host only through its mounts. A build step that needs a LAN service or a port of the host needs `egress: { block_private: false }` in the template. A builder created before this default stays open and is refreshed as it is.
 
 ## Building
 
