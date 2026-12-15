@@ -319,6 +319,7 @@ spec:
 - The instance is `Pending` until the template has a build.
 - A new build never touches an instance that exists: the machine keeps its disk, and only vms created afterwards use the new build. Edits to the template that apply to a running vm, such as `ports` or `hooks.start`, are applied to its instances in place.
 - `runy vm run` applies such a document and `runy vm rm` deletes it, see [cli.md](../cli.md#runy-vm). Instances made this way are applied documents.
+- (Unreleased) A vm made for a ticket (`runy vm run --ticket`, or New VM… on a ticket's page) also gets `RUNY_TICKET` (the ticket's stable key), `RUNY_TICKET_ID` (its identifier) and `RUNY_TICKET_BRANCH` (the branch it is for) in `env`, unless the document sets them, and the ticket's `vm` link names it, see [workspaces.md](../workspaces.md#a-tickets-vm). Deleting it clears the links of its tickets.
 
 ## Branches
 
