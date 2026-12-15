@@ -17,8 +17,8 @@ A template runs nothing. Its spec is put under the spec of every instance that n
 | `harness` | string | required | the program that runs the agent. `claude` is the only one. Another name is an error |
 | `model` | string | required | the model, as the harness names it. A model the harness does not set makes the start fail |
 | `prompt` | string | none | standing instructions, added to the harness's own |
-| `permissions.mode` | string | `none` | `none`, `edits` or `plan`, see [Permissions](#permissions) |
-| `permissions.allow` | list of strings | `[]` | what the agent may do, as rules of the harness |
+| `permissions.mode` | string | `none` | `none`, `edits`, `plan` or `all` (Unreleased), see [Permissions](#permissions) |
+| `permissions.allow` | list of strings | `[]` | what the agent may do, as rules of the harness. An error with `mode: all` (Unreleased), which allows everything |
 | `permissions.deny` | list of strings | `[]` | what it may not do, as rules of the harness |
 | `limits.turns` | integer from 1 | none | turns an instance may take |
 | `limits.budget_usd` | number above 0 | none | what an instance may cost, in US dollars |
@@ -49,10 +49,25 @@ Nobody is asked. What the rules and the mode do not cover is refused at once, th
 | `none` | the agent reads in its folder and changes nothing |
 | `edits` | changes of files are allowed |
 | `plan` | the agent reads and plans and changes nothing |
+| `all` (Unreleased) | everything is allowed but what `deny` names |
 
 In each mode Claude reads files in the agent's folder, and runs commands there that it knows to only read (`git log`), without a rule. To read outside the folder, to change something in `none`, and to use the network need a rule.
 
 `mode: ask` is an error: it is not supported yet. The harness's mode without any check is never used.
+
+### Every tool, in a vm (Unreleased)
+
+With `mode: all` the agent runs every tool without being asked or refused: each request is allowed at once, so a tool has no rule to match and a command may have pipes or change folders. `deny` still applies: the harness refuses what it names before anyone is asked. `allow` has nothing to add and is an error.
+
+The mode is for an agent in a vm, where the machine is the boundary: a vm holds no secret value, reaches no private address unless it is given one, and leaves through what its host grants. On a host an agent can do what its user can, so there the mode is refused.
+
+A template may say `mode: all` anywhere. Where an instance runs decides:
+
+- In a vm's daemon whose host, asked over the vm's link, says that the machine is its vm, the instance runs.
+- In a vm made from a template or a pack whose link is not up yet, it waits with `state: starting` and a `reason`, and looks again.
+- In any other daemon (a host, a machine reached over ssh), it does not start: `state: failed`, with the reason and the modes to use instead as its `reason` and error condition, and a message to it is refused. The daemon looks again about once a minute, and at once on `restart` or a changed spec.
+
+A running agent takes the mode when its harness starts again: after its turn when the spec changed, or on `restart`. The conversation goes on.
 
 ## Status
 
