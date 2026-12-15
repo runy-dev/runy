@@ -74,6 +74,8 @@ Read: runy ticket show DSK-57 -w <workspace>
 - **What was told** is kept on the host with the vm, so a restart or an upgrade of either daemon tells nothing twice and misses nothing. It goes with the vm. When the agent's conversation is another one than the record's, everything is told again.
 - **One message at a time.** Nothing is sent while the agent has a queued message or is `done`, `failed` or `limited`; the changes add up and go in the next message. A message the agent took is recorded as told.
 - **Awake.** A vm whose agent is starting, running a turn, or has queued messages is active (its status's `active` says `agent running`). It does not sleep for idleness and is not put to sleep to make room for another vm, see [The limit](#the-limit).
+- **Not readable.** When the host cannot read a vm's agent (the vm's link is down, or its daemon does not answer in time), the vm counts as active for 10 minutes from the first reading that failed: its status's `active` says `agent not readable` and `feed_error` says why. After that it counts as idle again, so a vm whose daemon is gone does not hold a slot for ever. The next reading that succeeds ends it.
+- **Deadlines.** Reading a vm's tickets, reaching its daemon, reading its agent and sending to it each have 10 seconds. The pipeline reads its vms apart, at most 8 at once: a vm that is slow to answer holds up only itself.
 - **Asleep.** A sleeping vm with a change to tell is asked for, as a page would ask, when `sleep.wake` has `tickets`; the pipeline wakes it within its limit, and the message is sent once it is awake. The journal says `<vm> wanted: comment on DSK-57`.
 - A vm whose daemon has no agent of that name gets nothing, and its status says `no agent`.
 
@@ -104,7 +106,7 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `summary` | what `runy ps` shows: `<n> of <limit> awake`, then how many are asleep and waiting, and `sleep off` with `sleep.after: never` |
 | `awake` | `{ limit, now }` |
 | `vms[].state` | `awake`, `sleeping` (being put to sleep), `asleep`, `waiting` (asked for, no slot yet) or `waking` |
-| `vms[].active` | what keeps an awake vm active now (`ssh`, `runy -m`, `cpu 34%`, `agent running`, `agent idle, 1 queued`), else `null` |
+| `vms[].active` | what keeps an awake vm active now (`ssh`, `runy -m`, `cpu 34%`, `agent running`, `agent idle, 1 queued`, `agent not readable`), else `null` |
 | `vms[].idle_since`, `vms[].sleeps_at` | unix ms of an idle vm's last activity and of when it sleeps, else `null` |
 | `vms[].kept` | `{ until }` while a person keeps it awake |
 | `vms[].since`, `how`, `by` | of a sleeping vm |
