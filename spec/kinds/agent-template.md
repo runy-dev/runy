@@ -22,6 +22,7 @@ A template runs nothing. Its spec is put under the spec of every instance that n
 | `permissions.deny` | list of strings | `[]` | what it may not do, as rules of the harness |
 | `limits.turns` | integer from 1 | none | turns an instance may take |
 | `limits.budget_usd` | number above 0 | none | what an instance may cost, in US dollars |
+| `limits.turn_time` | duration, or `never` | `1h` | how long one turn may run (Unreleased): `30s`, `45m`, `2h`, or a number of seconds. A turn over it is ended and tried again, see [agent-instance.md](agent-instance.md#when-a-turn-fails) |
 | `env` | map of strings | `{}` | environment variables of the harness. A `${ secret.<name> }` is put in when the harness starts and is neither stored nor shown |
 | `claude.settings_from` | list of `user`, `project`, `local` | `[]` | the settings files Claude loads. None unless said, since their rules and hooks would add to the template's |
 | `claude.executable` | string | the one that comes with the adapter | another `claude` program, relative to the workspace root |

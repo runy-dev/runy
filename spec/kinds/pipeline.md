@@ -79,6 +79,21 @@ Read: runy ticket show DSK-57 -w <workspace>
 - **Asleep.** A sleeping vm with a change to tell is asked for, as a page would ask, when `sleep.wake` has `tickets`; the pipeline wakes it within its limit, and the message is sent once it is awake. The journal says `<vm> wanted: comment on DSK-57`.
 - A vm whose daemon has no agent of that name gets nothing, and its status says `no agent`.
 
+### When its agent stops
+
+Unreleased (nightly). An agent that is `failed` (its turns kept failing, its program cannot run) or `done` (a limit of its template) no longer works on the vm's tickets. The agent tries a failed turn again by itself first, see [agent-instance.md](agent-instance.md#when-a-turn-fails); the pipeline does not send a message again.
+
+- **On the ticket.** Each ticket of the vm that is not archived or done gets one comment, by `agent:runy@<host>`, that says so, why, and what a person can do. It is written once while the agent stays stopped, also over a restart of either daemon:
+
+  ```
+  The agent orchestrator in the vm dsk-57 stopped working on this ticket: it failed (the turn failed: overloaded (4 turns in a row); `restart` tries again). Comment on this ticket to start it again with your comment, or restart it with `runy signal agent.instance/orchestrator restart -m dsk-57`.
+  ```
+
+  For `done` it names the limit and says to raise `limits.turns` or `limits.budget_usd` in the template; a comment does not start it again.
+- **Starting again.** A comment on such a ticket after the note, by anyone but the vm and the pipeline, sends a failed agent `restart`, and the comment is told to it in the next message. A `restart` by hand, or a raised limit, does the same without a comment. Should it stop again, the tickets get a new note.
+- **Not told.** The pipeline's notes are never told to the agent.
+- The pipeline's status says it per vm in `stuck`, and the journal has `<vm>: the agent <agent> is failed: <reason>; said on DSK-57` once.
+
 The journal has `<vm> sent to <agent>: DSK-57 assigned, comment on DSK-57` per message and `<vm>: sending to <agent> failed: <reason>` once per reason.
 
 ## The limit
@@ -116,6 +131,7 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].pending` | the changes not told yet (Unreleased) |
 | `vms[].delivered` | unix ms of the last message the agent took (Unreleased) |
 | `vms[].feed_error` | why the last reading or sending failed (Unreleased) |
+| `vms[].stuck` | why its agent no longer works on its tickets and on which tickets that was said: `the agent orchestrator is failed: <reason>; said on DSK-57`, else `null` (Unreleased) |
 
 The journal has one line per decision: `<vm> asleep after 30m idle (pause, 3s)`, `<vm> woken: a page on <name>`, `<vm> put to sleep for <waker> (idle 12m)`, `<waker> waits: 2 of 2 awake and active`, and `putting <vm> to sleep failed: <reason>`.
 

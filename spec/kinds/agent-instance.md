@@ -70,7 +70,7 @@ Its environment is the daemon's, with the spec's `env` over it. Variables that b
 | `idle` | it waits for a message |
 | `limited` | the usage limit of the account's plan is reached. It goes on by itself at `limit.resets_at` |
 | `done` | a limit of the spec is reached |
-| `failed` | its program cannot run |
+| `failed` | its program cannot run, or its turns kept failing (Unreleased) |
 
 - `${ agent.instance.<name> }` reads `status.state`.
 - `reason` says what a person has to know about the state: which limit was reached, why it failed, what is being waited for, or that the last turn failed.
@@ -102,6 +102,15 @@ Its environment is the daemon's, with the spec's `env` over it. Variables that b
 - Before the program is started again, everything the last one left running in its process group is killed.
 - A program that ends by itself is started again after 1, 2, 4, 8 and 16 seconds. After the sixth end in a row without a finished turn the instance is `failed`, until a `restart` or a changed spec.
 - A turn that the plan's limit ended goes on at the reset with one message that says so. Instances that were stopped by the limit go on one after another.
+
+### When a turn fails
+
+Unreleased (nightly).
+
+- A turn that fails (an error of the model or of its gateway) goes on after a pause with one message from runy that says it failed and why. The pauses are 30 seconds, 1 minute and 2 minutes. While it waits the state is `starting`, the message is `queued`, and `reason` says `the turn failed: <error>; it goes on in 30s (try 1 of 3)`.
+- A turn that runs longer than `limits.turn_time` (one hour unless the template says otherwise) is ended as an `interrupt` ends it, and goes on the same way, with a message that says it ran over the limit and that a tool it ran was stopped.
+- After the fourth such turn in a row the instance is `failed`, its `reason` the last error with `(4 turns in a row)` and that a `restart` tries again. It stays so until a `restart` or a changed spec. A turn that ends well counts the row from zero.
+- An `interrupt` while it waits drops the message that goes on.
 - Deleting the conversation deletes what runy keeps of it. The harness's own record of it, in the harness's folder, is not touched.
 
 ## Limits of the spec
