@@ -64,9 +64,12 @@ Every request of a machine over the link is written to the vm's journal and to t
 ```
 machine sandbox asked for secret _/db over the hub: granted
 machine sandbox asked for the gateway of secret _/anthropic over the hub: refused
+machine sandbox asked for secret _/db over the hub: unavailable, the host has no value of it now
 ```
 
-A machine asks again for what it was refused, since the vm may grant it later. A refusal is written once for each machine and secret. The same refusal is not written again until that secret is granted to that machine.
+(Unreleased) The hub tells two answers apart. A secret the vm does not grant is refused, and the refusal is final: the machine does not ask for it again until the vm's grants can have changed. A secret the vm grants but the hub cannot hand over now (it has no value yet, or the hub is stopping) is unavailable, and the machine asks again later. The hub tells the machine over the link when the vm's grants change (its `secrets`, its template's, or what those entries render to, such as a secret of a namespace that is enabled or a value that is rotated), and the machine then asks again for what was refused. It also asks again on a new link, after an upgrade of either daemon and on `restart` of the secret. Granting a secret on the host therefore reaches a running machine without restarting it. A machine of an older version asks again for any refusal with a growing pause, and a newer machine treats the refusal of an older hub the same way, since that refusal does not say whether it is final.
+
+A refusal is written once for each machine, secret and answer. The same refusal is not written again until that secret is granted to that machine.
 
 ## The remote follows the hub
 
