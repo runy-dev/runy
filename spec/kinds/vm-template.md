@@ -6,7 +6,7 @@ Status: Unreleased (nightly). The kind was called `template` before. There is no
 
 Documentation: [vm.template](https://runy.dev/kinds/vm-template/). Related: [vm-instance.md](vm-instance.md).
 
-A template holds what a [vm](vm-instance.md) holds and turns it into a pack, a copy of a prepared machine's disk. A vm with `template: sandbox` is created from the template's current build, so it starts with the tools, checkout and build outputs the build left on the disk. A template has to use a driver that can pack a machine. `smolvm` can. A wanted template runs nothing by itself: a build starts with `runy build`.
+A template holds what a [vm](vm-instance.md) holds and turns it into a pack, a copy of a prepared machine's disk. A vm with `template: sandbox` is created from the template's current build, so it starts with the tools, checkout and build outputs the build left on the disk. A template has to use a driver that can pack a machine. `smolvm` can, and (Unreleased) `smolcloud`, whose pack is an artifact in the account's registry. A builder of a driver without host ports has no ssh mapping. A wanted template runs nothing by itself: a build starts with `runy build`.
 
 ```yaml
 kind: vm.template
@@ -39,9 +39,9 @@ A template takes the keys of a [vm](vm-instance.md#spec), except `from`, `pack`,
 - `hooks.start` runs in the builder of a refresh build. Instances inherit it and run it on every start.
 - Children such as a `port` are declared as on a vm and are cloned under each instance.
 - A template in another namespace than its instance may not read other resources through expressions. Such a template can only be used by vms of its own namespace.
-- `secrets` are for the instances. Each instance gets the template's entries plus its own. An instance's entry for a secret replaces the template's. The builder machine gets no secret, since its disk is packed and every instance starts from it, and a change of `secrets` never makes a build stale.
+- `secrets` are for the instances. Each instance gets the template's entries plus its own. An instance's entry for a secret replaces the template's. The builder machine gets no secret, since its disk is packed and every instance starts from it, and a change of `secrets` never makes a build stale. (Unreleased) The exception is a `credential` entry: the builder gets those (with `secret` and `credential` alone), since a credential's value never enters the machine, so a build step can clone over HTTPS with a token the driver sets. A changed binding makes the next build a clean one.
 - `branchable` is for the instances too. The builder never runs as a branch source.
-- `egress` applies to the builder as well as to the instances, so a build that downloads dependencies reaches only what the policy allows. The builder has no credentials, so no credential hosts are added. An instance's own `egress` replaces the policy whole. A changed `egress.allow` is applied to the kept builder of a refresh build in place. A changed `deny` or `block_private` makes the next build clean.
+- `egress` applies to the builder as well as to the instances, so a build that downloads dependencies reaches only what the policy allows. The builder's credential hosts are added, as for a vm ((Unreleased) before, the builder had no credentials and so no credential hosts). An instance's own `egress` replaces the policy whole. A changed `egress.allow` is applied to the kept builder of a refresh build in place. A changed `deny` or `block_private` makes the next build clean.
 - A builder with a network refuses private destinations like a vm (see [vm-instance.md](vm-instance.md#private-destinations)): a build reaches the internet, and the host only through its mounts. A build step that needs a LAN service or a port of the host needs `egress: { block_private: false }` in the template. A builder created before this default stays open and is refreshed as it is.
 
 ## Building

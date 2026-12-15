@@ -35,7 +35,10 @@ spec:
 - The machine has no host ports or host folders. `ports` and `volumes` are errors, and `daemon: true` is required: ssh and the services in the machine are reached through the link, by their routed names.
 - The link goes over the API's authenticated tunnel to a port the guest's bridge listens on. Each time the hub links, it resumes a paused machine, writes a fresh token into the machine and starts the listener unless it runs; the listener serves a connection only after it sent that token.
 - The guest runy binary follows the machine's architecture, not the host's.
-- Packs, templates, branches, credential bindings and egress policies are not supported yet: each is an error naming the driver.
+- Branches and egress policies are not supported yet: each is an error naming the driver.
+- A credential binding is a credential stored in the account for the machine alone, with the secret's hosts and, for a header, the formatted value the API sets as that header. Each start and wake stores the current value; deleting the machine deletes its stored credentials.
+- A pack is the stopped machine exported to the account's registry; the pack file names the artifact, and a machine `from` it (a template's instance) starts from the artifact. Templates build in a cloud builder machine, which also gets the template's credential bindings.
+- A size over the account's limits for one machine is an error naming the limit, before the API is asked.
 - A refused API call is the resource's error with the call and the API's answer; an answer that says it may be retried is tried again after a short wait.
 
 ## Compatibility
@@ -51,7 +54,8 @@ New keys and a new driver only. Existing resource files are unchanged. The messa
 ## Open questions
 
 - Whether a machine the platform stops while idle should be started again by the hub when something asks for it, as a sleeping vm is woken.
-- Credential bindings and egress policies map to features the API has; they are left for a later change.
+- Egress policies map to a feature the API has; they are left for a later change.
+- The registry keeps every exported artifact: the API has no call that deletes one.
 
 ## Status
 
