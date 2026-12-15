@@ -38,7 +38,7 @@ spec:
 
 ## The link
 
-The hub runs a child process whose stdio is a byte stream to `runy daemon bridge` on the remote: the driver's stdio exec for a vm, `ssh -T` for a box. The bridge makes sure a daemon of its own build runs there (it starts one, or upgrades it in place, like any CLI call), prints a banner with its version, and then the hub talks to the remote daemon's API over that stream. The versions MUST be equal, otherwise the machine is `incompatible`. When the stream breaks the machine is `disconnected` and the hub reconnects, waiting 1 second at first and up to 30 seconds between tries.
+The hub runs a child process whose stdio is a byte stream to `runy daemon bridge` on the remote: the driver's stdio exec for a vm, `ssh -T` for a box. The bridge makes sure a daemon of its own build runs there (it starts one, or upgrades it in place, like any CLI call), prints a banner with its version, and then the hub talks to the remote daemon's API over that stream. The versions MUST be equal, otherwise the machine is `incompatible`. When the stream breaks the machine is `disconnected` and the hub reconnects, waiting 1 second at first and up to 30 seconds between tries. When the driver reads a vm's machine as not running, the link waits as `disconnected (the machine is <state>)` instead of retrying, and the vm's journal says `machine <machine> reads as <state>: its link waits until it runs`. When the driver reads it as running again, the link connects at once and the journal says `machine <machine> runs again (it read as <state>): linking`.
 
 | state | meaning |
 |---|---|
@@ -65,6 +65,8 @@ Every request of a machine over the link is written to the vm's journal and to t
 machine sandbox asked for secret _/db over the hub: granted
 machine sandbox asked for the gateway of secret _/anthropic over the hub: refused
 ```
+
+A machine asks again for what it was refused, since the vm may grant it later. A refusal is written once for each machine and secret. The same refusal is not written again until that secret is granted to that machine.
 
 ## The remote follows the hub
 
