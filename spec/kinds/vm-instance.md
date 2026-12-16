@@ -230,7 +230,17 @@ A failing create hook stops the sequence. The machine keeps running, `ready` is 
 - when the list changes while the machine runs, and while an earlier run has not passed;
 - on a cold start that finds the machine running, when the list differs from the one that last passed. A machine with no stored hash is taken as passed.
 
-They run before sshd and before the link to the daemon inside is opened. They SHOULD be idempotent. They do not run for a machine runy only adopts across a daemon upgrade, or finds already running after a daemon restart with an unchanged list. The journal numbers them from 1 and tags their output lines with `{ "hook": "start", "index": N }`. A failing start hook stops the sequence, leaves the machine running, sets `ready` to `false` and makes the resource `Error` with "start hook N failed: ...". `sync` runs them again. Adding or editing `hooks.start` never recreates or reboots the machine and does not make the create hooks run again.
+They run before sshd and, unless they use the hub (see [Hooks that use the hub](#hooks-that-use-the-hub)), before the link to the daemon inside is opened. They SHOULD be idempotent. They do not run for a machine runy only adopts across a daemon upgrade, or finds already running after a daemon restart with an unchanged list. The journal numbers them from 1 and tags their output lines with `{ "hook": "start", "index": N }`. A failing start hook stops the sequence, leaves the machine running, sets `ready` to `false` and makes the resource `Error` with "start hook N failed: ...". `sync` runs them again. Adding or editing `hooks.start` never recreates or reboots the machine and does not make the create hooks run again.
+
+### Hooks that use the hub
+
+(Unreleased) With `daemon: true` and a `secrets` entry with `proxy` or `resource`, or a `tasks` entry, the create and start hooks may use what the hub grants the machine: the gateway (`http://<name>.secret.localhost` through the proxy inside the machine), the secrets resources inside read, and the hub's tasks. For those to answer, the machine is linked before the hooks run:
+
+- once the runy binary is in place, runy writes the hold file `~/.config/runy/hold-workspaces` of the root user in the machine, links to the daemon inside (starting it when it does not run) and waits for the link to connect, for up to 180 seconds. A link that does not connect in time, or one that is `incompatible`, fails the hooks as a failing hook does, with ``the hooks use the hub through the link to machine <m>, which did not connect within 180s (<state>)``: the machine keeps running and linked, `ready` is `false`, and `sync` retries.
+- while the hold file exists, a daemon that starts in the machine leaves the workspaces it has registered alone, so the stacks it runs do not start ahead of the hooks; a `runy` command a hook runs still reaches the daemon and starts its own workspace. The hub registers `workspaces` on that daemon only once the hooks passed.
+- once they passed, runy removes the hold file (the daemon then starts its registered workspaces), registers `workspaces` and goes on with sshd.
+
+A daemon the link starts runs with the vm's `env`, as one a hook starts does. Without such an entry, or without hooks to run, the machine is linked after the hooks as before.
 
 ### Remove hooks
 
@@ -271,10 +281,10 @@ A [port](port.md) resource can pick the host side of a mapping: `ports: ["${ por
 
 ## daemon
 
-`daemon: true` makes the machine a [machine](../machines.md) of the hub. Once it is running and the binary, the create hooks and the start hooks are done, the hub links to the runy daemon inside it through the driver's stdio exec ((Unreleased) for smolcloud, the API's tunnel to the bridge's port), with no ssh needed. `runy apply -m <machine>` and the other addressed commands then reach it by the machine's name. It needs `runy: true`, or the resource is `Error`.
+`daemon: true` makes the machine a [machine](../machines.md) of the hub. Once it is running and the binary, the create hooks and the start hooks are done ((Unreleased) before the hooks when they use the hub, see [Hooks that use the hub](#hooks-that-use-the-hub)), the hub links to the runy daemon inside it through the driver's stdio exec ((Unreleased) for smolcloud, the API's tunnel to the bridge's port), with no ssh needed. (Unreleased) The bridge runs with the vm's `env`, which a daemon it starts inherits. `runy apply -m <machine>` and the other addressed commands then reach it by the machine's name. It needs `runy: true`, or the resource is `Error`.
 
 - `workspaces` lists the paths registered as workspaces on that daemon on every connect. The first is the default. It defaults to `[workdir]`.
-- The machine is prepared in a fixed order: the binary copy, the create hooks, the start hooks, the ssh keys and sshd, then the link.
+- The machine is prepared in a fixed order: the binary copy, the create hooks, the start hooks, the ssh keys and sshd, then the link ((Unreleased) with hooks that use the hub: the binary copy, the link, the create and start hooks, the registered workspaces, the ssh keys and sshd).
 - `restart` and `setup` close the link first and open it again after. It closes with the machine when the machine stops.
 - The machine's workspaces show nested in the console, where each resource inside has its own Output. This resource's journal has only its own lines.
 

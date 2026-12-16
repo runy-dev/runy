@@ -38,6 +38,7 @@ spec:
 - Branches and egress policies are not supported yet: each is an error naming the driver.
 - A credential binding is a credential stored in the account for the machine alone, with the secret's hosts and, for a header, the formatted value the API sets as that header. Each start and wake stores the current value; deleting the machine deletes its stored credentials.
 - A pack is the stopped machine exported to the account's registry; the pack file names the artifact, and a machine `from` it (a template's instance) starts from the artifact. Templates build in a cloud builder machine, which also gets the template's credential bindings.
+- A cloud machine has no host folder to clone from, so its hooks and a template's build steps fetch through the hub's gateway (`proxy` entries of `secrets`). With `daemon: true` and such an entry (or a `resource` or `tasks` entry), a vm is linked before its hooks run and waits for the link, and a template's builder is linked while its steps run, granted only the `proxy` entries. The daemon inside holds its registered workspaces until the hooks passed, so its stacks do not start ahead of them. This holds for every driver.
 - A size over the account's limits for one machine is an error naming the limit, before the API is asked.
 - A refused API call is the resource's error with the call and the API's answer; an answer that says it may be retried is tried again after a short wait.
 

@@ -39,7 +39,7 @@ A template takes the keys of a [vm](vm-instance.md#spec), except `from`, `pack`,
 - `hooks.start` runs in the builder of a refresh build. Instances inherit it and run it on every start.
 - Children such as a `port` are declared as on a vm and are cloned under each instance.
 - A template in another namespace than its instance may not read other resources through expressions. Such a template can only be used by vms of its own namespace.
-- `secrets` are for the instances. Each instance gets the template's entries plus its own. An instance's entry for a secret replaces the template's. The builder machine gets no secret, since its disk is packed and every instance starts from it, and a change of `secrets` never makes a build stale. (Unreleased) The exception is a `credential` entry: the builder gets those (with `secret` and `credential` alone), since a credential's value never enters the machine, so a build step can clone over HTTPS with a token the driver sets. A changed binding makes the next build a clean one.
+- `secrets` are for the instances. Each instance gets the template's entries plus its own. An instance's entry for a secret replaces the template's. The builder machine gets no secret, since its disk is packed and every instance starts from it, and a change of `secrets` never makes a build stale. (Unreleased) The exception is a `credential` entry: the builder gets those (with `secret` and `credential` alone), since a credential's value never enters the machine, so a build step can clone over HTTPS with a token the driver sets. A changed binding makes the next build a clean one. (Unreleased) With `daemon: true`, the builder also gets the `proxy` entries (with `secret` and `proxy` alone), whose values stay on the hub: see [Builds that use the gateway](#builds-that-use-the-gateway). It never gets `resource` entries or `tasks`, since what the daemon inside reads could be written into the disk every instance starts from.
 - `branchable` is for the instances too. The builder never runs as a branch source.
 - `egress` applies to the builder as well as to the instances, so a build that downloads dependencies reaches only what the policy allows. The builder's credential hosts are added, as for a vm ((Unreleased) before, the builder had no credentials and so no credential hosts). An instance's own `egress` replaces the policy whole. A changed `egress.allow` is applied to the kept builder of a refresh build in place. A changed `deny` or `block_private` makes the next build clean.
 - A builder with a network refuses private destinations like a vm (see [vm-instance.md](vm-instance.md#private-destinations)): a build reaches the internet, and the host only through its mounts. A build step that needs a LAN service or a port of the host needs `egress: { block_private: false }` in the template. A builder created before this default stays open and is refreshed as it is.
@@ -60,6 +60,8 @@ A build runs in the template's builder machine, `runy-build-<namespace>-<name>` 
 - A clean build deletes any builder, creates a new one from the image, runs the `build` steps and packs it.
 - A refresh build starts the kept builder, applies the template's changed `cpus`, `memory`, `env` or `volumes` to it, runs `hooks.start` and the `refresh` steps, and packs it.
 
+(Unreleased) With `daemon: true` and a `proxy` entry in `secrets`, the steps run with the builder linked (see [Builds that use the gateway](#builds-that-use-the-gateway)).
+
 After the steps runy runs `stamp`, records its output, packs the builder and leaves it stopped. A failing `stamp` fails the build. The steps are journaled in the template's Output.
 
 A build is clean, whatever was asked for, when:
@@ -70,6 +72,17 @@ A build is clean, whatever was asked for, when:
 - there is no builder machine.
 
 The journal says which applies. A failed refresh keeps the builder for the next build to retry on. A failed clean build deletes it. A build the daemon stopped in the middle, by a restart or an upgrade, runs again once as the kind of build it was.
+
+
+### Builds that use the gateway
+
+(Unreleased) A template with `daemon: true` and a `proxy` entry in `secrets` builds with its builder linked to the daemon inside, so a step can clone or download through the hub's gateway (`git clone http://forge.secret.localhost/org/repo.git`) with a value the machine never holds:
+
+- once the runy binary is in place, before the `build` steps (or before `hooks.start` and the `refresh` steps), runy writes the hold file of the daemon inside (as for a vm's [hooks that use the hub](vm-instance.md#hooks-that-use-the-hub)), links to it and waits for the link to connect, for up to 180 seconds; a link that does not connect fails the build (``the build steps use the hub through the link to machine <m>, which did not connect within 180s (<state>)``).
+- the builder is a machine of the hub while the steps run, held by the template, granted only those `proxy` entries; nothing in it is routed and no workspace is registered on its daemon. `runy -m runy-build-<...>` reaches its daemon meanwhile.
+- after the steps the hold file is removed and the link closed, then `stamp` runs and the builder is packed.
+
+A daemon the link starts runs with the template's `env`. Without `daemon: true` or without a `proxy` entry the builder is not linked.
 
 ## Status
 
