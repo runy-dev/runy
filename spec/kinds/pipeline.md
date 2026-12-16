@@ -69,8 +69,22 @@ Read: runy ticket show DSK-57 -w <workspace>
 | comment | a comment the agent was not told, written by someone other than the vm |
 | moved | its column differs from the one told, and the last move since was not the vm's (a move records who made it) |
 | unassigned | a ticket that named the vm no longer does: its link was changed or cleared, it was deleted, or its workspace was removed. It does not wake a sleeping vm |
+| artifact attached | an artifact is attached to one of its tickets by someone other than the vm (Unreleased): its name, latest version and review state |
+| artifact version | a new version of an artifact attached to its tickets, by someone other than the vm, with its note (Unreleased). The vm's own version, which asks for a review, is not told |
+| artifact review | a verdict on such an artifact, `approved` or `changes requested`, or a change of it, with the version it is on and who gave it (Unreleased) |
+| artifact comment | a comment on such an artifact by someone other than the vm or the pipeline, with the version and passage it is on (Unreleased) |
+| artifact removed, restored | such an artifact is removed or brought back by someone other than the vm (Unreleased). Neither wakes a sleeping vm |
 
-- **The vm's own writes** (any author `...@<vm>.<host>`, its comments and its moves) are never told.
+A ticket's artifacts are those it has attached. An assigned ticket lists the ones that are not removed, each with its latest version, its review state and the command that reads it, and an artifact that is new to the agent is told by its attachment, with its latest version. An artifact attached to several of the vm's tickets is told once per change, naming each of them. Each artifact event ends with the command that reads it (`runy artifact get <id> -o - -w <workspace>`; for a verdict or a comment `runy artifact show`):
+
+```
+plan.md v2 (on DSK-57) was reviewed by human:ann@desk: changes requested.
+Read: runy artifact show <artifact> -w <workspace>
+```
+
+A verdict given with a comment (`runy artifact review --comment`) is told as both.
+
+- **The vm's own writes** (any author `...@<vm>.<host>`, its comments and its moves, its artifacts' versions, comments and attachments) are never told.
 - **What was told** is kept on the host with the vm: the version of each workspace's board that the agent's last message was made of. The next message tells what changed since, so a change made while a message is on its way goes in the next one, and a restart or an upgrade of either daemon tells nothing twice and misses nothing. It goes with the vm: deleting the vm deletes it. When the agent's conversation is another one than the record's, or the board no longer has the version recorded (the workspace was made again), everything is told again. A workspace whose copy this daemon drops tells nothing more, not even that its tickets were taken away. A record written by an earlier nightly counts the boards as they are when it is first read as told.
 - **One message at a time.** Nothing is sent while the agent has a queued message or is `done`, `failed` or `limited`; the changes add up and go in the next message. A message the agent took is recorded as told.
 - **Awake.** A vm whose agent is starting, running a turn, or has queued messages is active (its status's `active` says `agent running`). It does not sleep for idleness and is not put to sleep to make room for another vm, see [The limit](#the-limit).
