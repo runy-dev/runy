@@ -65,13 +65,13 @@ Read: runy ticket show DSK-57 -w <workspace>
 
 | event | when |
 |---|---|
-| assigned | a ticket names the vm and was never told; it comes with its description and comments. A ticket that is archived or in a done column then is not told |
+| assigned | a ticket comes to name the vm, or is opened again (taken out of a done column or the archive); it comes with its description and comments. A ticket that is archived or in a done column then is not told |
 | comment | a comment the agent was not told, written by someone other than the vm |
-| moved | its column differs from the one told, and the vm did not move it |
-| unassigned | a ticket told before no longer names the vm. It does not wake a sleeping vm |
+| moved | its column differs from the one told, and the last move since was not the vm's (a move records who made it) |
+| unassigned | a ticket that named the vm no longer does: its link was changed or cleared, it was deleted, or its workspace was removed. It does not wake a sleeping vm |
 
-- **The vm's own writes** (any author `...@<vm>.<host>`) are never told; they are recorded as known.
-- **What was told** is kept on the host with the vm, so a restart or an upgrade of either daemon tells nothing twice and misses nothing. It goes with the vm. When the agent's conversation is another one than the record's, everything is told again.
+- **The vm's own writes** (any author `...@<vm>.<host>`, its comments and its moves) are never told.
+- **What was told** is kept on the host with the vm: the version of each workspace's board that the agent's last message was made of. The next message tells what changed since, so a change made while a message is on its way goes in the next one, and a restart or an upgrade of either daemon tells nothing twice and misses nothing. It goes with the vm: deleting the vm deletes it. When the agent's conversation is another one than the record's, or the board no longer has the version recorded (the workspace was made again), everything is told again. A workspace whose copy this daemon drops tells nothing more, not even that its tickets were taken away. A record written by an earlier nightly counts the boards as they are when it is first read as told.
 - **One message at a time.** Nothing is sent while the agent has a queued message or is `done`, `failed` or `limited`; the changes add up and go in the next message. A message the agent took is recorded as told.
 - **Awake.** A vm whose agent is starting, running a turn, or has queued messages is active (its status's `active` says `agent running`). It does not sleep for idleness and is not put to sleep to make room for another vm, see [The limit](#the-limit).
 - **Not readable.** When the host cannot read a vm's agent (the vm's link is down, or its daemon does not answer in time), the vm counts as active for 10 minutes from the first reading that failed: its status's `active` says `agent not readable` and `feed_error` says why. After that it counts as idle again, so a vm whose daemon is gone does not hold a slot for ever. The next reading that succeeds ends it.
