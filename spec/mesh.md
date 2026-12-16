@@ -76,12 +76,13 @@ Each daemon sends its peers the domains it serves itself, with the resource behi
 - A daemon's own domains win: a remote domain that collides with a local one is ignored and a warning is logged. Between two peers, the first to announce a domain keeps it.
 - The proxy's 404 page lists remote domains as `<url> - <resource> via <peer>`.
 - `runy mesh ls` (alias `routes`) prints the route table: this daemon's own domains, which are what it announces to its peers, followed by the domains its peers serve. It works with the mesh off and lists local domains only. The console's name `runy.localhost` and the secrets gateway's names are not announced.
+- (Unreleased) The names a sleeping vm keeps (see [vm.instance](kinds/vm-instance.md#sleep)) stay in the list while its link is closed, one per route as when it was awake, with `Via` `machine <name> (asleep)` and the `vm.instance` as their resource. They are listed by the daemon holding the vm only: a peer is not told of them.
 
 | column of `runy mesh ls` | meaning |
 |---|---|
 | `Domain` | the host the proxy routes |
 | `Protocol` | `http`, or `tcp` for a route that answers `CONNECT` only |
-| `Via` | `local`, `machine <name>` for a route into one of this daemon's machines, the name of the peer that serves the domain, or `<peer> / machine <name>` for a peer's machine route |
+| `Via` | `local`, `machine <name>` for a route into one of this daemon's machines (`machine <name> (asleep)` while its vm sleeps), the name of the peer that serves the domain, or `<peer> / machine <name>` for a peer's machine route |
 | `Resource` | the resource that registered it, on the daemon that serves it |
 | `Workspace` | that resource's workspace |
 | `Target` | the backend address of a local domain (empty for a machine route). For a machine route or a peer's, the URL through this proxy (empty for `tcp`) |
@@ -109,6 +110,7 @@ A peer sees a secret as its placeholder and cannot ask any daemon for a value. T
 (Unreleased) The console's Mesh page draws the mesh. This computer is on the left and its peers are in a column on the right, with a pipe for each link. Each host shows its label, its state (this computer, direct, relayed, connecting, or disconnected with the reason), its version and the number of names it serves, and its machines as rows inside it. A machine shows no state, because only its names are announced. Links between two peers are not drawn, because a daemon knows only its own links.
 
 - A connected pipe carries moving marks: blue towards the peer when the peer serves names, green towards this computer when it does. A relayed link is drawn in segments with a slower flow. A link coming up pulses amber, and a link that is down is grey, dashed and still. With reduced motion the pipes stay and the marks stop.
+- (Unreleased) A machine whose vm sleeps stays on the page, its state `asleep`, with the names it keeps and a Wake button that wakes the vm as `runy vm wake` does. Its names link to the `vm.instance` on this computer; the machine's own daemon is not asked.
 - Selecting a host, a machine or a pipe shows its state, path, since when and routed names under the diagram. The facts of this computer and the full routes list with its filter are below.
 - On a phone the hosts stack with the pipes down a trunk on the left.
 - A connected peer is asked for its version at most once a minute while the page is open.
