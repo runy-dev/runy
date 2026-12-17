@@ -1,6 +1,6 @@
 # runy
 
-runy is a service runner for development workspaces. A daemon reconciles resources declared in YAML (processes, ports, folders, files, git worktrees, microVMs, templates, ssh machines, file watchers, secrets) and keeps them running; the `runy` CLI and a web console talk to it. One binary holds the CLI, the daemon and the console.
+runy is a service runner for development workspaces. A daemon reconciles resources declared in YAML (processes, ports, folders, files, git worktrees, microVMs, templates, ssh machines, file watchers, secrets, tasks) and keeps them running; the `runy` CLI and a web console talk to it. One binary holds the CLI, the daemon and the console.
 
 Condensed from https://runy.dev. Where they disagree, the site is right.
 
@@ -15,8 +15,8 @@ runy self status [--format text|json]
 runy self remove <stable|nightly>
 ```
 
-- `self upgrade|use` move a daemon that runs an installed channel's binary; others only with `--daemon`. Manifests are minisign-signed. Homebrew installs: `brew upgrade runy`.
-- API and console on `127.0.0.1:4122` (`--port`); proxy on `0.0.0.0:80`, loopback clients only (`--proxy-addr` or env `RUNY_PROXY_ADDR` moves it; if taken the daemon runs without it). Without `watchman` files are read at start and on `runy signal workspace restart`.
+- `self upgrade|use` move a daemon that runs an installed channel's binary; others only with `--daemon`. Manifests are minisign-signed. Homebrew installs: `brew upgrade runy`. Binaries outside channels: `https://runy.dev/cli/latest/runy-<darwin|linux>-<aarch64|x86_64>`.
+- API and console on `127.0.0.1:4122` (`--port`); proxy on `0.0.0.0:80`, loopback clients only (`--proxy-addr` or env `RUNY_PROXY_ADDR` moves it; if taken the daemon runs without it). Without `watchman` files are read at start and on `runy signal workspace restart`, and `watch`/`watcher` stay idle.
 
 Full page: https://runy.dev/start/installation/
 
@@ -33,7 +33,7 @@ Full page: https://runy.dev/start/installation/
 ```sh
 runy load [--ns notes] products/notes/.runy   # load and watch; remembered
 runy unload products/notes/.runy
-runy sources                                  # PATH NAMESPACE FILES RESOURCES ORIGIN STATE
+runy sources
 ```
 
 Sources in `.runy.json` cannot be unloaded. Sources may not overlap.
@@ -49,9 +49,9 @@ Sources in `.runy.json` cannot be unloaded. Sources may not overlap.
 
 **Applying through the API.** `runy apply -f - -n scratch --enabled` (YAML on stdin) stores documents in the daemon's state, reconciled like files, kept until `runy delete`. Files win: an id a file declares cannot be applied.
 
-**Children.** `children: [{ kind, name, spec?, needs?, children? }]`: `ssh` under `vm.instance/sandbox` is `port/sandbox.ssh`, in the parent's namespace, no `autorun`, runs exactly when its parent does. `start`, `stop`, `apply`, `delete` on a child are refused. The parent reads `child.<kind>.<name>`, the child `parent`; others `port["sandbox.ssh"]`.
+**Children.** `children: [{ kind, name, spec?, needs?, children? }]`: `ssh` under `vm.instance/sandbox` is `port/sandbox.ssh`, in the parent's namespace, no `autorun`, runs exactly when its parent does. `start`, `stop`, `apply`, `delete` on a child are refused. Others read it as `port["sandbox.ssh"]`.
 
-**Signals.** `runy signal <id> <signal>` or `runy signal workspace restart` (re-reads files and `env`). `process`, `vm.instance`: `restart`, `stop`; `vm.instance` also `setup`, `sync`, `pack`; `vm.template`: `build`, `adopt`, `remove`, `prune`; `worktree`: `setup`; `box`: `setup`, `restart`; `port`, `file`, `secret`: `restart`. Arguments are JSON: `'{"build":{"clean":true}}'`. A stop sends SIGTERM to the process group, SIGKILL after 5 s.
+**Signals.** `runy signal <id> <signal>` or `runy signal workspace restart` (re-reads files and `env`). `process`, `vm.instance`: `restart`, `stop`; `vm.instance` also `setup`, `sync`, `pack`; `vm.template`: `build`, `adopt`, `remove`, `prune`; `task`: `run`, `{"cancel":"<run id>"}`; `worktree`: `setup`; `box`: `setup`, `restart`; `port`, `file`, `secret`: `restart`. Arguments are JSON: `'{"build":{"clean":true}}'`. A stop sends SIGTERM to the process group, SIGKILL after 5 s.
 
 Full pages: https://runy.dev/concepts/workspaces/ https://runy.dev/concepts/resources/
 
@@ -60,7 +60,7 @@ Full pages: https://runy.dev/concepts/workspaces/ https://runy.dev/concepts/reso
 One file holds documents separated by `---`.
 
 ```yaml
-kind: port                       # process|port|folder|file|worktree|vm|template|box|watcher|secret|task
+kind: port                       # process|port|folder|file|worktree|vm.instance|vm.template|box|watcher|secret|task
 name: web                        # unique per kind within a namespace
 spec: { preferred: 3010 }
 ---
@@ -121,7 +121,7 @@ spec:
   journal: { max_lines: 1000 }
 ```
 
-`restart`: `never`, `always`, `{ kind: fixed, delay: 1000, max_restarts, on }` or `{ kind: exponential, initial_delay: 1000, max_delay: 30000, multiplier: 2, max_restarts, on }` (ms). `on` is `always` (default) or `failure` (non-zero exit, signal, or `failures` health failures; a clean exit stays `stopped`). After `max_restarts` the state is `failed`. Status: `pid`, `state` (`starting`, `running`, `stopped`, `failed`), `restarts`, `exit_code`, `healthy`, `health.<check>`. Secret placeholders become values in `env` and `exec` health `env` only. Pass `--ignore-lock` to `astro dev`.
+`restart`: `never`, `always`, `{ kind: fixed, delay: 1000, max_restarts, on }` or `{ kind: exponential, initial_delay: 1000, max_delay: 30000, multiplier: 2, max_restarts, on }` (ms). `on` is `always` (default) or `failure` (non-zero exit, signal, or `failures` health failures; a clean exit stays `stopped`). After `max_restarts` the state is `failed`. Status: `pid`, `state` (`starting`, `running`, `stopped`, `failed`), `restarts`, `started_at`, `exit_code`, `healthy`, `health.<check>`. Secret placeholders become values in `env` and `exec` health `env` only.
 
 ### port
 
@@ -205,7 +205,7 @@ spec:
 
 Required: `driver` and one of `image`, `smolvm.smolfile`, `from`, `template`, `branch`.
 
-Keys (defaults in parentheses): `image`; `from` (pack file; exclusive with `image`, `cmd`, `smolvm.smolfile`); `template` (name or `<namespace>/<name>`); `branch` (running vm; exclusive with `image`, `from`, `template`, `cmd`, `smolvm.smolfile`); `branchable` (`false`); `pack` (path the `pack` signal writes); `cmd` (list; image's); `machine` (`<namespace>-<name>`, `<name>` at top level); `cpus`, `memory` (MiB), `net`, `workdir`, `user`, `storage` (GiB), `stop_timeout` (s) (smolvm's defaults); `egress` (`{ allow, deny, block_private }`, turns `net` on); `ports` (`HOST:GUEST[/udp]`, `[]`); `volumes` (`HOST:GUEST[:ro]`, host path relative to root, `[]`); `env` (map); `runy` (`true`: copy a Linux runy in); `hooks.create|start|remove` (shell lists, `[]`); `ssh` (`true` or `{ user, keys }`, off); `daemon` (`false`; link to the daemon inside, needs `runy: true`); `routes` (all with `daemon: true`, else none); `workspaces` (`[workdir]`); `metrics` (`true`, `false` or `{ interval }` 5 to 3600 s; default 60 s, samples go to the journal as `stream: metrics`); `journal.max_lines` (`5000`); `persistent` (`false`: keep the machine when the document is removed); `secrets`; `smolvm` (`{ smolfile, overlay (GiB) }` only).
+Keys (defaults in parentheses): `image`; `from` (pack file; exclusive with `image`, `cmd`, `smolvm.smolfile`); `template` (name or `<namespace>/<name>`); `branch` (running vm; exclusive with `image`, `from`, `template`, `cmd`, `smolvm.smolfile`); `branchable` (`false`); `pack` (path the `pack` signal writes); `cmd` (list; image's); `machine` (`<namespace>-<name>`, `<name>` at top level); `cpus`, `memory` (MiB), `net`, `workdir`, `user`, `storage` (GiB), `stop_timeout` (s) (smolvm's defaults); `egress` (`{ allow, deny, block_private }`, turns `net` on); `ports` (`HOST:GUEST[/udp]`, `[]`); `volumes` (`HOST:GUEST[:ro]`, host path relative to root, `[]`); `env` (map); `runy` (`true`: copy a Linux runy in); `hooks.create|start|remove` (shell lists, `[]`); `ssh` (`true` or `{ user, keys }`, off); `daemon` (`false`; link to the daemon inside, needs `runy: true`); `routes` (all with `daemon: true`, else none); `workspaces` (`[workdir]`); `metrics` (`true`, `false` or `{ interval }` 5 to 3600 s; default 60 s, samples go to the journal as `stream: metrics`); `journal.max_lines` (`5000`); `persistent` (`false`: keep the machine when the document is removed); `secrets`; `tasks` (see task); `smolvm` (`{ smolfile, overlay (GiB) }` only).
 
 Rules:
 - Status: `state` (`created`, `running`, `stopped`, `starting`, `updating`, `packing`, `failed`), `ports[]` (`host`, `guest`, `name`, `domain`, `url`), `ssh` (`{ domain, port, user, command }`), `ready` (binary in place, hooks passed), `daemon` (`{ state, version, reason }`), `pack`, `template`, `branch`, `egress`. A machine found stopped on its own is not restarted. Wait with `needs: ["${ vm.instance.sandbox }"]` (ready).
@@ -218,8 +218,8 @@ Rules:
 - Egress: `allow` means only what it lists (hostname with subdomains, `*.domain`, CIDR, IP), `deny` CIDRs/IPs first, `block_private: true` refuses LAN, metadata and host loopback; `net: false` with `egress` is an error. `inject.hosts` of `credential` entries join `allow`. A changed `allow` applies in place; changed `deny`/`block_private` recreates.
 - `secrets` entries `{ secret: "${ secret.<name> }" or "${ ns.<ns>.secret.<name> }", credential?: VAR, resource?: true, proxy?: true }`: at least one flag, a secret in one entry only, `credential`/`proxy` need `inject`. A changed `credential` binding recreates, a rotated value restarts; the others apply in place.
 - Packs: `from: packs/sandbox.smolmachine` is read at creation only. `pack: <path>` plus signal `pack` writes a pack (stops and restarts the machine).
-- Instances: `spec: { template: sandbox, env: { TASK_REF: feature/x }, memory: 4096 }`, or `runy vm run sandbox --name task-42 -e TASK_REF=feature/x --memory 4096 --cpus 2 --wait`; `runy vm rm task-42`. It inherits the template's spec except build-only keys (`image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create`), runs no create hooks, and sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env` (merged), `secrets` (merged), `egress` (replaces), `branchable`. `Pending` until the template has a build; new builds never touch existing instances.
-- Branches: `spec: { branch: sandbox, env: { FEATURE: fix } }` or `runy vm branch sandbox --name try-fix -e FEATURE=fix --wait` copies a running vm (memory, processes, disks) in about half a second. The source needs `branchable: true` (else `Error`). Spec rules as for an instance; no create hooks. A smaller `cpus`/`memory`/`storage`, other `volumes`, `net` or `egress` is an `Error`. Give the source `port` children (cloned), not literal host ports. A source cannot be deleted while branches exist.
+- Instances: `spec: { template: sandbox, env: { TASK_REF: feature/x } }`, or `runy vm run sandbox --name task-42 -e TASK_REF=feature/x --wait`; `runy vm rm task-42`. It inherits the template's spec except build-only keys (`image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create`), runs no create hooks, and sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env` (merged), `secrets` (merged), `egress` (replaces), `branchable`. `Pending` until the template has a build; new builds never touch existing instances.
+- Branches: `spec: { branch: sandbox, env: { FEATURE: fix } }` or `runy vm branch sandbox --name try-fix -e FEATURE=fix --wait` copies a running vm (memory, processes, disks). The source needs `branchable: true` (else `Error`). Spec rules as for an instance; no create hooks. A smaller `cpus`/`memory`/`storage`, other `volumes`, `net` or `egress` is an `Error`. Give the source `port` children (cloned), not literal host ports. A source cannot be deleted while branches exist.
 - Signals: `restart` (no recreate), `stop`, `setup` (create then start hooks), `sync` (start hooks, runy copy), `pack`. `setup` and `sync` need a running machine.
 
 Full page: https://runy.dev/kinds/vm-instance/
@@ -235,16 +235,16 @@ spec:
   driver: smolvm
   image: debian:bookworm-slim
   net: true
-  build:                          # shell commands in the new builder of a clean build
+  build:                          # clean build steps
     - apt-get update && apt-get install -y git build-essential
-  refresh:                        # in the kept builder of a refresh build, after hooks.start
+  refresh:                        # refresh build steps
     - git -C /work/app pull -q --ff-only
   stamp: git -C /work/app rev-parse HEAD   # output recorded with the build
 ```
 
 - Takes vm keys except `from`, `pack`, `template`, `persistent`, plus `build`, `refresh` (`[]`), `stamp`. `build` replaces `hooks.create` (not inherited); instances inherit `hooks.start`; the builder gets no `secrets`.
-- `runy build <name> [-n <ns>] [--clean] [--wait]` (template must be running). Clean: new builder `runy-build-<namespace>-<name>` from the image, run `build`, pack. Refresh: start the kept builder, run `hooks.start` and `refresh`, pack. Clean when `--clean`, stale (`image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout` or `build` changed), first, or after an adopted build.
-- Signals: `build`, `{"build":{"clean":true}}`, `{"adopt":{"path":"packs/x.smolmachine","stamp":"v1"}}` (next build clean), `{"remove":{"build":2}}`, `prune`. Status `state` (`unbuilt`, `building`, `built`, `failed`), `build`, `builds`, `stale`.
+- `runy build <name> [-n <ns>] [--clean] [--wait]` (template must be running). Clean: new builder `runy-build-<namespace>-<name>` (top level `runy-build-<name>`) from the image, run `build`, pack. Refresh: start the kept builder, run `hooks.start` and `refresh`, pack. Clean when `--clean`, stale (`image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout` or `build` changed), first, no builder, or after an adopted build.
+- Signals: `build`, `{"build":{"clean":true}}`, `{"adopt":{"path":"packs/x.smolmachine","stamp":"v1"}}` (next build clean), `{"remove":{"build":2}}`, `prune`. Status `state` (`unbuilt`, `building`, `built`, `failed`), `build`, `builds`, `stale`, `builder`.
 
 Full page: https://runy.dev/kinds/vm-template/
 
@@ -256,11 +256,11 @@ A machine reached over ssh whose runy daemon the hub links to.
 kind: box
 name: build
 spec:
-  host: stan@build.lan           # required; anything ssh accepts
+  host: me@build.lan           # required; anything ssh accepts
   workspaces: [~/src/app]        # registered on every connect; first is the default
 ```
 
-Other keys: `name` (machine name; default resource name), `ssh_args` (`[]`), `binary` (`.local/share/runy/bin/runy`), `port` (`4122`), `routes` (all). The hub connects with `ssh -T -o BatchMode=yes` (no password prompt) and uploads the matching runy when its sha256 differs. Status `state` (`connecting`, `connected`, `disconnected`, `incompatible`, `closed`), `ready`, `workspaces`, `routes`, `reason`. Removing it only closes the link. A box has no `secrets`.
+Other keys: `name` (machine name; default resource name), `ssh_args` (`[]`), `transport` (`ssh` only), `binary` (`.local/share/runy/bin/runy`), `port` (`4122`), `routes` (all). The hub runs `ssh -T -o BatchMode=yes` and uploads the matching runy when its sha256 differs. Status `state` (`connecting`, `connected`, `disconnected`, `incompatible`, `closed`), `ready`, `workspaces`, `routes`, `reason`. Removing it only closes the link. A box has no `secrets`.
 
 ### watcher
 
@@ -286,11 +286,11 @@ spec:
 
 Names use ASCII letters, digits, `.`, `_`, `-`; with `inject` DNS labels. Status `{ value (placeholder), source, revision, url }`; `url` exists as soon as `inject` is set. Readers are `Pending` until resolved (start, spec change, `restart`). Common error: `not a recipient: add `age1...` to the workspace's recipients and run `runy secret rekey` where the value can be read`.
 
-Full pages: https://runy.dev/kinds/process/ https://runy.dev/kinds/port/ https://runy.dev/kinds/folder/ https://runy.dev/kinds/file/ https://runy.dev/kinds/worktree/ https://runy.dev/kinds/box/ https://runy.dev/kinds/watcher/ https://runy.dev/kinds/secret/ https://runy.dev/kinds/task/
+Full pages: https://runy.dev/kinds/process/ https://runy.dev/kinds/port/ https://runy.dev/kinds/folder/ https://runy.dev/kinds/file/ https://runy.dev/kinds/worktree/ https://runy.dev/kinds/box/ https://runy.dev/kinds/watcher/ https://runy.dev/kinds/secret/
 
 ### task
 
-`kind: task`: a fixed program run on request, never at start. Spec: `cmd` (required, no shell), `args` (strings, `{ param: p }`, `{ param: p, flag: --f }`), `params` (`{ enum | pattern, required (true), default }`), `cwd` (root), `env`, `timeout` (3600 s), `concurrency` (1), `output` (`status`|`full`). Status `{ ref, state, concurrency, runs }`; `${ task.x }` is `runy-task:<ns>/x`. `runy task ls|run <name> [-p k=v]... [--detach]|runs|cancel <name> <run>`. A vm grants host tasks with `tasks: [{ task: ${ task.deploy } }]` (needs `daemon: true`); in the machine `runy task run deploy --hub`.
+`kind: task`: a fixed program run on request, never at start. Spec: `cmd` (required, no shell), `args` (strings, `{ param: p }`, `{ param: p, flag: --f }`), `params` (each `enum` or `pattern`, `required` (true), `default`), `cwd` (root), `env`, `timeout` (3600 s), `concurrency` (1; a run past it is refused as busy, never queued), `output` (`status`|`full`), `description`. A value over 256 bytes, with a control character or starting with `-` is refused. Status `{ ref, state, concurrency, runs }` (last 20; `running`, `exited`, `timed_out`, `cancelled`, `interrupted`); `${ task.x }` is `runy-task:<ns>/x`. `runy task run` exits with the program's code, or 64 bad argument, 69 daemon or link lost, 75 busy, 77 refused, 124 timed out, 130 cancelled. A vm grants host tasks with `tasks: [{ task: ${ task.deploy } }]` (needs `daemon: true`); in the machine `runy task run deploy` runs the hub's when the machine has no `deploy`, `--hub` always.
 
 Full page: https://runy.dev/kinds/task/
 
@@ -302,31 +302,31 @@ health:
   db:  { exec: { cmd: ./scripts/db-ready.sh }, period: 10 }
 ```
 
-One probe per check: `http` (`host` `localhost`, `port`, `path` `/`; passes on 2xx/3xx), `tcp` (`host`, `port`), `exec` (`cmd`, `args`, `cwd`, `env`; exit 0). Schedule (seconds): `initial_delay` 0, `period` 5, `timeout` 5, `failures` none. With `failures: N`, N failures in a row stop the child as a failed exit and `restart` decides; without it a check only reports. Gate dependents: `needs: ['${ process.api.status.health.web.ok }']`.
+One probe per check: `http` (`host` `localhost`, `port`, `path` `/`; passes on 2xx/3xx), `tcp` (`host` `localhost`, `port`), `exec` (`cmd`, `args`, `cwd`, `env`; exit 0). Schedule (seconds): `initial_delay` 0, `period` 5, `timeout` 5, `failures` none. With `failures: N`, N failures in a row stop the child as a failed exit and `restart` decides; without it a check only reports. Gate dependents: `needs: ['${ process.api.status.health.web.ok }']`.
 
 Full page: https://runy.dev/guides/health-checks/
 
 ## Domains and the proxy
 
-The proxy (`--proxy-addr`, default `0.0.0.0:80`, loopback clients only) routes by `Host`: HTTP/1.1, streaming, WebSockets, `CONNECT`. Unknown host: 404 page; dead backend: 502 page. `*.localhost` resolves to loopback in browsers; other domains need a DNS record to `127.0.0.1`. For https put a tunnel in front and use the URL form (`https://runy.umka.day`) in `domains`.
+The proxy (`--proxy-addr`, default `0.0.0.0:80`, loopback clients only) routes by `Host`: HTTP/1.1, streaming, WebSockets, `CONNECT`. Unknown host: 404 page; dead backend: 502 page. `*.localhost` resolves to loopback in browsers; other domains need a DNS record to `127.0.0.1`. For https put a tunnel in front and use the URL form (`https://app.example.dev`) in `domains`.
 
 `<host>` below is the daemon's host label (one DNS label): `runy daemon host <label>` override (kept in `daemon.json`; `--clear` drops it), else the mesh name if a label, else the OS host name's first component. `runy info host` prints it. Not allowed: `ssh`, `api`, `secret`, `runy`, `localhost`, a machine's or known peer's name; machines may not take those labels either. Names end in the daemon's base domain, `localhost` unless `runy daemon domain <base>` (kept in `daemon.json`; `--clear` resets) sets another; other bases need your own wildcard DNS.
 
 | name | reaches |
 |---|---|
 | `web.localhost`, `https://x.example.dev` (`domains` entries) | a `port` |
-| `<port>.<namespace>.<workspace>.<host>.localhost` (top level: `<port>.<workspace>.<host>...`) | any running `port` unless `routes: false`; `<workspace>` is the folder name, the full name (`umka-2hx049km`) if two share it; a top-level port named `ssh` or `api` gets none |
+| `<port>.<namespace>.<workspace>.<host>.localhost` (top level: `<port>.<workspace>.<host>...`) | any running `port` unless `routes: false`; `<workspace>` is the folder name, the full name (`app-2hx049km`) if two share it; a top-level port named `ssh` or `api` gets none |
 | `<name>.<machine>.localhost` | a vm tcp mapping; `<machine>` is the vm's machine name; `<name>` the `port` resource supplying the host side, else the guest port |
 | `ssh.<machine>.localhost` | a vm's sshd (mapping to guest 22, else the link; `CONNECT` only) |
 | `<port>.<namespace>.<workspace>.<machine>.localhost` | a port inside a linked machine |
 | `api.<machine>.localhost` | a linked machine's daemon API |
 | `api.<host>.localhost` | this daemon's API (no `domains` entry may take it) |
-| `runy.localhost` | this daemon's console and API (built in, not announced to peers; no `domains` entry may take it) |
+| `runy.localhost` | this daemon's console and API (not announced to peers; no `domains` entry may take it) |
 | `<name>.<namespace>.secret.localhost` (top level `<name>.secret.localhost`) | a secret's gateway |
 
 - A machine's or vm's names also answer as `….<machine>.<host>.localhost`; peers route only that form when two daemons hold a machine of one name.
 - A host another resource holds fails the apply with an `Error`. A local route wins over a remote one. ssh needs `runy ssh-config --install`.
-- Browsers may call the daemon API only from loopback, `dev.runy.localhost` and the daemon's or a peer's own routed names; names routed into a machine get 403; admin calls are refused from web pages.
+- Web pages may call the API only from loopback, `dev.runy.localhost` or the daemon's or a peer's own routed names (not names routed into a machine: 403), and never the admin calls.
 
 Full page: https://runy.dev/guides/domains/
 
@@ -337,11 +337,10 @@ A machine is another runy daemon the hub links to: a `vm.instance` with `daemon:
 ```sh
 runy apply -m acme-sandbox -n demo -f service.yaml --enabled
 runy get -m acme-sandbox demo/process/api
-runy ps -m acme-sandbox
-runy get -m sandbox --host mini demo/process/api   # two mesh computers hold that name
+runy get -m sandbox --host desk demo/process/api   # two mesh computers hold that name
 ```
 
-- `-m`, `-w`, `--host` work on `apply`, `delete`, `get`, `start`, `stop`, `signal`, `ns`, `load`, `unload`, `sources`, `ps`, `build`, `vm`. With `-m` the cwd is not consulted (`apply` uses the top level unless `-n`). Without `-w`: the machine's default workspace (first of `workspaces`; a vm's is `workdir`), else `machine sandbox has no default workspace; pass -w <name>`.
+- `-m`, `-w`, `--host` work on `apply`, `delete`, `get`, `start`, `stop`, `signal`, `ns`, `load`, `unload`, `sources`, `ps`, `build`, `vm`, `task`; `-m`, `--host` on `gc`, `workspace rm`. With `-m` the cwd is not consulted (`apply` uses the top level unless `-n`). Without `-w`: the machine's default workspace (first of `workspaces`; a vm's is `workdir`), else `machine sandbox has no default workspace; pass -w <name>`.
 - The link runs `runy daemon bridge` on the remote; versions must be equal, else `incompatible`; states `connecting`, `connected`, `disconnected` (retries 1 to 30 s). The hub keeps the machine's binary equal to its own.
 
 Full page: https://runy.dev/concepts/machines/
@@ -354,14 +353,13 @@ Pairs daemons on several computers so each proxy serves the others' domains.
 runy mesh invite                 # ticket valid 10 minutes, one use
 runy mesh join runy-mesh-...     # on the other box
 runy mesh                        # peers
-runy mesh ls                     # alias routes: the route table
+runy mesh ls                     # route table (alias routes)
 runy mesh forget <name|id>       # this side only
 runy mesh name <name>            # default hostname
 runy mesh relay off|n0|<url>...  # off by default; n0 = iroh public relays, for testing
 ```
 
 - Only routes and tunnels cross (HTTP, WebSocket, `CONNECT`), one hop; a daemon's own domain wins. Peers find each other by mDNS or a relay.
-- When two daemons hold a machine of one name, use `-m box --host mini`.
 - `runy daemon start --mesh on|off` (or `RUNY_MESH=off`), `--mesh-addr <ip:port>` (UDP, default `0.0.0.0:0`).
 - Pairing grants control: a paired peer can call every API of your daemon (apply, signal, commands in machines), both ways. Pair only trusted computers; a ticket is a secret. Published ports are reachable by peers unless `routes: false`.
 
@@ -375,11 +373,11 @@ A `secret` resolves a value into daemon memory and publishes a placeholder `runy
 runy secret key                                # this machine's age public key; creates secrets.key
 printf '%s' "$TOKEN" | runy secret set github   # encrypt to every recipient
 runy secret get github
-runy secret ls                                 # SECRET FILE FROM STATE
+runy secret ls
 runy secret rekey [--source <folder>]...
 ```
 
-- `recipients` in `.runy.json` (`{ "alice": "age1..." }`): any machine whose key is listed can decrypt. `set [-n <ns>] [--file <yaml>] [--source <folder>]` reads stdin, drops one trailing newline, replaces only the `encrypted:` block (a new secret becomes `<source>/<name>.secret.yaml` in the source with that default namespace; with several: `several sources hold that namespace: pass --source <folder>`). `command`, `file`, `env` and applied secrets are refused.
+- `recipients` in `.runy.json`: any machine whose key is listed can decrypt. `set [-n <ns>] [--file <yaml>] [--source <folder>]` reads stdin, drops one trailing newline, replaces only the `encrypted:` block (a new secret becomes `<source>/<name>.secret.yaml` in the source with that default namespace; with several: `several sources hold that namespace: pass --source <folder>`). `command`, `file`, `env` and applied secrets are refused.
 - Add a person or machine: they run `runy secret key`; add to `recipients`; `runy secret rekey`; commit. Remove one: delete the entry, `rekey`, rotate the values (rekey revokes nothing). Back up `secrets.key`.
 
 A vm gets a secret only if it lists it under `secrets`:
@@ -392,7 +390,6 @@ A vm gets a secret only if it lists it under `secrets`:
 
 - `proxy`: processes in the VM call `http://<name>.<namespace>.secret.localhost` (top level `<name>.secret.localhost`) on the machine's proxy; the hub's gateway forwards. Refusal is a fixed 403; unreachable host 502; unlinked machine 404.
 - `resource`: a `secret` document with the same namespace and name in the machine's workspace gets the value from the host (`source: hub`). Any root process in the VM can read it.
-- Claude Code in a machine: see https://runy.dev/guides/secrets/#claude-code-in-a-machine
 
 Gateway (secret with `inject`): `curl http://anthropic.secret.localhost/v1/models` goes to `https://api.anthropic.com/v1/models`. It forwards to the first of `inject.hosts` on 443, replaces the configured header, refuses browser requests (403), serves loopback only, is not announced to peers. Answers: `403` browser or machine without `proxy: true`; `503` no value; `502` unreachable. Clients take a base URL (`ANTHROPIC_BASE_URL: ${ secret.anthropic.status.url }`, any key).
 
@@ -400,7 +397,7 @@ Full pages: https://runy.dev/concepts/secrets/ https://runy.dev/guides/secrets-t
 
 ## Journals and the query language
 
-Each resource writes output and events to a SQLite journal in the workspace cache folder; a process's stdout/stderr line by line plus starts, exits, signals, health transitions. It keeps its last `max_lines` (process 1000, vm 5000). The console filter and the `Journal` RPC share a query language; all conditions must hold, several values of one field are alternatives:
+Each resource writes output and events (a process's stdout/stderr lines, starts, exits, signals, health transitions) to a SQLite journal in the workspace cache folder. It keeps its last `max_lines` (process 1000, vm 5000). The console filter and the `Journal` RPC share a query language; all conditions must hold, several values of one field are alternatives:
 
 - `@stdout`, `@stderr`: stream. `level: warn` (`trace`, `debug`, `info`, `warn`, `error`). `field: value`: a field containing the value (`req.id: 42` descends). A bare word: the message contains it. `@stderr level: error connection` combines all three.
 
@@ -423,14 +420,14 @@ Full page: https://runy.dev/guides/checking/
 
 ## CLI reference
 
-Global: `--port <PORT>` (4122), `-w/--workspace`, `-m/--machine`, `--host <LABEL>` (on `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `load`, `unload`, `sources`, `ps`), `--json`, `--verbose`, `-n/--no-daemon`, `--daemonize <true|false>`. Every command starts the daemon except `check`, `schema`, `self`.
+Global: `--port <PORT>` (4122), `-w/--workspace`, `-m/--machine`, `--host <LABEL>` (those three on the commands listed under Machines), `--json`, `--verbose`, `-n/--no-daemon`, `--daemonize <true|false>`. Every command starts the daemon except `check`, `schema`, `ssh-config`, `self`.
 
 ```sh
 runy ns [enable|disable <NAMES>... | create <NAME> | delete <NAME>]
 runy load [--ns <NAME>] <DIR>...     runy unload <DIR>...     runy sources
 runy check ...    runy schema ...    runy self ...          # see above
 runy start <ID>...    runy stop <ID>...                     # ids: <ns>/<kind>/<name> or <kind>/<name>
-runy ps                              # workspace, namespace, id, condition, status; machines table
+runy ps
 runy apply -f <FILE|-> [-n <NS>] [--enabled] [--dry-run]    # -f repeatable; created|configured|unchanged
 runy delete <ID>... | -f <FILE>      # applied documents only; a parent deletes its children
 runy get <ID> [-o yaml|json]
@@ -438,13 +435,13 @@ runy build <TEMPLATE> [-n <NS>] [--clean] [--wait]
 runy vm run <TEMPLATE> --name <N> [-e K=V]... [--memory <MIB>] [--cpus <N>] [--branchable] [-n <NS>] [--wait]
 runy vm branch <SOURCE> --name <N> [-e K=V]... [--memory <MIB>] [--cpus <N>] [-n <NS>] [--wait]
 runy vm rm <NAME>... [-n <NS>]
-runy workspace rm <NAME> [--purge]
+runy workspace rm <NAME> [--purge]  # forget it; --purge first removes what it runs or keeps
 runy gc [--apply] [--format text|json]
 runy signal <ID> <SIGNAL>            # or: runy signal workspace restart
 runy secret key|set|get|rekey|ls     # see Secrets
 runy connect <host> <port>           # stdin/stdout tunnel to a proxy route (ssh ProxyCommand); port ignored
-runy task ls|run|runs|cancel ...      # see task
-runy ssh-config [--install|--path]   # --install: Include the daemon's ssh file in ~/.ssh/config
+runy task ls|run <NAME> [-p K=V]... [--detach] [--hub]|runs [<NAME>]|cancel <NAME> <RUN>
+runy ssh-config [--install [--ssh-config <FILE>] | --path]   # --install: Include the daemon's ssh file
 runy daemon start|stop|restart|host [<label>|--clear]|domain [<base>|--clear]
 runy mesh [ls|invite|join <ticket>|forget <name|id>|name <name>|relay ...]
 runy info folder|host
