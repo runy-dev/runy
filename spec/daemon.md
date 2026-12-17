@@ -46,9 +46,9 @@ Calls made during the adoption wait for it. `runy ps` answers once it is done. A
 
 | folder | default | holds |
 |---|---|---|
-| state | `~/.config/runy` (`$XDG_CONFIG_HOME/runy`) | what cannot be regenerated: `state.sqlite` (the workspace list, each workspace's applied documents, enabled namespaces, `runy start` and `runy stop` overrides, loaded sources, and the records of its resources), `secrets.key`, `secrets.revision`, `daemon.json` (the host label and the base domain), the mesh identity and peers and the UDP ports it bound last, and `ssh/config` |
-| cache | `~/.cache/runy` (`$XDG_CACHE_HOME/runy`) | what can be regenerated: journals, `folder` resources with `cache: true`, template builds, worktrees, the guest runy binaries a vm downloads and the handover record. The daemon's own logs, when daemonized, go to `runy.out.log` and `runy.err.log` there |
-| data | `~/.local/share/runy` (`$XDG_DATA_HOME/runy`) | the installed release channels, see [releases.md](releases.md) |
+| state | `~/.config/runy` (`$XDG_CONFIG_HOME/runy`) | what cannot be regenerated: `state.sqlite` (the workspace list, each workspace's applied documents, enabled namespaces, `runy start` and `runy stop` overrides, loaded sources, and the records of its resources), `secrets.key`, `secrets.revision`, `daemon.json` (the host label and the base domain), the mesh identity and peers and the UDP ports it bound last, and `ssh/config`. (Unreleased) `docs.sqlite` holds the workspace documents (boards, tickets, artifacts, file records), and on a file host `files.sqlite` holds the clock of each file no ticket refers to, see [workspaces.md](workspaces.md#deleting-files) |
+| cache | `~/.cache/runy` (`$XDG_CACHE_HOME/runy`) | what can be regenerated: journals, `folder` resources with `cache: true`, template builds, worktrees, the guest runy binaries a vm downloads and the handover record. (Unreleased) Also the coding agents' adapter and the copies of workspace files this computer fetched or sent to another file host. The daemon's own logs, when daemonized, go to `runy.out.log` and `runy.err.log` there |
+| data | `~/.local/share/runy` (`$XDG_DATA_HOME/runy`) | the installed release channels, see [releases.md](releases.md). (Unreleased) On a file host, the workspaces' files, see [workspaces.md](workspaces.md#files) |
 
 Setting `XDG_CACHE_HOME` without `XDG_CONFIG_HOME` is refused. A wiped cache loses none of the state.
 
@@ -61,7 +61,7 @@ runy gc            # what is reclaimable, with sizes and reasons
 runy gc --apply    # remove it
 ```
 
-The report lists template builds no instance uses any more, machines with runy's labels that no resource holds, the cache folders of workspaces the daemon does not know, guest binaries of other versions, and the vm driver's cache of unpacked packs. See [cli.md](cli.md#runy-gc).
+The report lists template builds no instance uses any more, machines with runy's labels that no resource holds, the cache folders of workspaces the daemon does not know, guest binaries of other versions, the vm driver's cache of unpacked packs and (Unreleased) workspace files: stored files due for deletion and cached copies no live record needs. See [cli.md](cli.md#runy-gc).
 
 ## Open questions
 

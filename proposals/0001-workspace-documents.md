@@ -269,12 +269,12 @@ Draft (2026-12-12). Stages 1 (a local document, the board and the ticket command
 
 Where the implemented stages differ from the text above:
 
-- A ticket links directly to its branch, pull request, worktree and vm (`runy ticket link`). There is no attempt record yet, so the `attempts` field is empty.
+- A ticket links directly to its branch, pull request, worktree and vm (`runy ticket link`). A claim's attempt records its start, end and outcome, not the branch, worktree or pull request it worked in.
 - `runy ticket done` takes `--comment <text>`, not `-m`, because `-m` is the global machine flag.
 - A workspace is made only by `runy workspace create`, which writes the id to the config of the checkout. No ticket, file or other write makes one, and `runy workspace id --write` writes only an id that exists.
 - A ticket's body is called its description in the commands (`-d`), and `--priority 0` means none. `ticket add` accepts `--bottom` and `ticket archive` accepts `--restore`.
 - `runy workspace ls` and `show` list documents and checkouts. `export`, `import`, `revert`, `doctor` and `migrate` are not built.
-- `ticket ls` has no `--ready` or `--mine`, and the board has no column or label editing.
+- The board has no column or label editing.
 - Removing a workspace is a property of its document, not a tombstone. `runy workspace trash` and `restore` take an optional workspace (the cwd's checkout by default) and not `forget`. A removed workspace still reads and refuses every write for 30 days, a removal and a concurrent edit both stand, a restore made after seeing the removal wins, and after 30 days each daemon drops its own copy and keeps no snapshot. A checkout whose config names a dropped id is told to take the id out and does not start a new workspace under it. A computer offline for longer than 30 days that never saw the removal brings the workspace back.
 - `runy workspace sync off` reaches peers at once: they show the workspace as `not taken`. Copies they already hold stay with them and stay editable.
 - Peer states are `current`, `behind`, `offline`, `not taken` and `no documents`. `workspace ls` lists them per line and `workspace show` prints a `sync:` line. A peer without document sync is skipped, and its routes and tunnels are unaffected.

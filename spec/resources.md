@@ -12,7 +12,7 @@ A resource file is YAML. One file holds any number of documents separated by `--
 
 | field | type | meaning |
 |---|---|---|
-| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm.instance`, `vm.template`, `box`, `watcher`, `secret`, `task`, `agent.template`, `agent.instance`, `pipeline` (the last three Unreleased). Required |
+| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm.instance`, `vm.template`, `box`, `watcher`, `secret`, `task`, `agent.template`, `agent.instance`, `pipeline`. Required. Released in 0.7.0: `process`, `port`, `folder`, `worktree` and `watcher`; the others are (Unreleased) |
 | `name` | string | unique per kind within a namespace. Required |
 | `namespace` | string | optional. The document's namespace. Without it the default namespace of its source applies, else the top level |
 | `spec` | mapping | the kind's input. Any string in it may hold an [expression](expressions.md) |
@@ -22,7 +22,9 @@ A resource file is YAML. One file holds any number of documents separated by `--
 
 `status` is never written in a document. The kind publishes it at runtime, and other resources read it through expressions.
 
-The `kind: smolvm` of earlier releases is gone: it is an unknown kind. The kind is `vm.instance` with `driver: smolvm`.
+(Unreleased) A kind's name is one word, or two joined by a dot: a family and a member, such as `vm.instance` and `agent.template`. No kind is named like a family. A document whose kind starts with a family's word but names none of its members is an unknown kind whose message lists the family's kinds (``unknown kind `agent` (the kinds of the family `agent`: `agent.instance`, `agent.template`)``). In an [expression](expressions.md) the two words are read as one kind wherever a kind stands, and a family alone is an error that lists its kinds.
+
+The `kind: smolvm` of earlier nightly builds is gone: it is an unknown kind. The kind is `vm.instance` with `driver: smolvm`.
 
 ### Ids
 
