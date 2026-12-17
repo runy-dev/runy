@@ -8,7 +8,7 @@ Documentation: none yet.
 
 ## Workspace id
 
-A workspace has an id, `ws_` followed by 12 characters, such as `ws_4k7m2q9x1a8c`. The id names the workspace's document. Its [checkouts](resources.md#checkouts) are the folders on one computer that belong to it: the repository, its clones and its git worktrees, each with its own resources, namespaces and journals. A document belongs to the id, so every checkout on the daemon shares it.
+A workspace has an id, `ws_` followed by 12 characters, such as `ws_4k7m2q3xpabc`. The id names the workspace's document. Its [checkouts](resources.md#checkouts) are the folders on one computer that belong to it: the repository, its clones and its git worktrees, each with its own resources, namespaces and journals. A document belongs to the id, so every checkout on the daemon shares it.
 
 Only `runy workspace create` makes a workspace. It is run in a checkout and
 

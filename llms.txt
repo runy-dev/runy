@@ -25,7 +25,7 @@ Full page: https://runy.dev/start/installation/
 **Checkout.** A folder this computer's daemon knows (repo, clone, git worktree) with its own resources, namespaces and journals. Root: nearest `.runy.json` (or `.yaml`, `.yml`, `.toml`) up from the cwd; `{}` is enough. Registered by the first command as `<folder>-<hash>`; `-w <name>` names one (unknown: error, nothing registered). Config keys: `sources`, `recipients`, `id`.
 
 ```json
-{ "id": "ws_4k7m2q9x1a8c", "sources": [".runy", { "path": "services/api/.runy", "namespace": "api" }], "recipients": { "alice": "age1..." } }
+{ "id": "ws_4k7m2q3xpabc", "sources": [".runy", { "path": "services/api/.runy", "namespace": "api" }], "recipients": { "alice": "age1..." } }
 ```
 
 - A git worktree (also `git worktree add`) is a child of its source checkout and has its workspace. A folder or config missing 30 s: resources go idle, nothing is removed.

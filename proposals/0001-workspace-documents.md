@@ -14,12 +14,12 @@ This matters most when agents do the work. An agent in a vm needs a list of work
 
 ### Model
 
-- A workspace is a shared identity with one id, such as `ws_4k7m2q9x1a8c` (`ws_` followed by 12 base32 characters), and a title (by default the folder name).
+- A workspace is a shared identity with one id, such as `ws_4k7m2q3xpabc` (`ws_` followed by 12 base32 characters), and a title (by default the folder name).
 - A checkout is a folder attached to a workspace on one daemon. It is what runy calls a workspace today: it has its name (`app-1a4ag14u`), namespaces, sources, journals and routed names. Nothing about checkouts changes. Routed names keep the folder label, `-w app` still resolves a checkout, and a worktree is still a child checkout. User-facing text starts saying "checkout" where it means the folder.
 - A checkout is bound to a workspace by an id in the workspace's config file, `.runy.json`:
 
   ```json
-  { "id": "ws_4k7m2q9x1a8c" }
+  { "id": "ws_4k7m2q3xpabc" }
   ```
 
   The file is committed, so every clone, worktree and vm checkout of the repository is the same workspace with no pairing step. For a root without a config, or a config without `id`, the daemon mints an id on the first board write and remembers it. `runy workspace id --write` puts it into the config.
