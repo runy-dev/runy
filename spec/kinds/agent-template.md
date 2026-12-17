@@ -4,7 +4,7 @@ Scope: what a group of coding agents has in common: the program that runs them, 
 
 Status: Unreleased (nightly). Proposal: [0004](../../proposals/0004-agents.md).
 
-Related: [agent-instance.md](agent-instance.md).
+Documentation: [agent.template](https://runy.dev/kinds/agent-template/). Related: [agent-instance.md](agent-instance.md).
 
 A template runs nothing. Its spec is put under the spec of every instance that names it.
 

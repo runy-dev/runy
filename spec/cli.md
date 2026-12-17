@@ -23,7 +23,7 @@ runy [OPTIONS] <COMMAND>
 | `-n`, `--no-daemon` | run the daemon inside this process instead of connecting to one |
 | `--daemonize <true\|false>` | whether a daemon this command starts detaches, default `true` |
 
-`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `agent`, `task`, `load`, `unload`, `sources`, `ps`, `board`, `ticket` and `workspace ls|show|id`. `checkout ls`, `checkout rm` and `gc` take `-m` and `--host`, not `-w`.
+`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `agent`, `task`, `load`, `unload`, `sources`, `ps`, `board`, `ticket`, `artifact`, `file` and `workspace`. `checkout ls`, `checkout rm` and `gc` take `-m` and `--host`, not `-w` (`gc` refuses it: `runy gc is daemon-wide: -w names no workspace for it`).
 
 Every command connects to the daemon and starts one when none runs. A daemon of another build is upgraded in place first, see [daemon.md](daemon.md#in-place-upgrades). `runy check`, `runy schema`, `runy ssh-config` and `runy self` run in the CLI alone. `runy self finish`, which `use` and `upgrade` run, contacts a daemon but never starts one.
 

@@ -92,7 +92,7 @@ machine sandbox has no default workspace; pass -w <name>
 
 ## Addressing a machine
 
-`-m <machine>` and `-w <workspace>` on `apply`, `delete`, `get`, `start`, `stop`, `signal`, `ns`, `load`, `unload`, `sources` and `ps` send the call to the machine's daemon.
+`-m <machine>` and `-w <checkout>` on `apply`, `delete`, `get`, `start`, `stop`, `signal`, `ns`, `load`, `unload`, `sources`, `ps`, `build`, `vm`, `task` and (Unreleased) `agent`, `board`, `ticket`, `artifact`, `file` and `workspace` send the call to the machine's daemon. `checkout` and `gc` take `-m` and no `-w`.
 
 ```sh
 runy apply -m acme-sandbox -n demo -f service.yaml --enabled
@@ -131,7 +131,7 @@ The hub's proxy can serve the ports a machine runs, through the link it already 
 | sshd | `ssh.<machine>.localhost` |
 | the machine's daemon API | `api.<machine>.localhost` |
 
-`<machine>` is the machine's name and `<workspace>` the folder name of the machine's workspace that runs the port (`app` for `app-2hx049km`): `web.notes.app.sandbox.localhost`. When two workspaces of the machine share a folder name, both are named by their full names and the declaring resource's journal says so. These are the names the status, the console and `runy mesh ls` show, on the hub and on its mesh peers. Each name also has a host-qualified form with the hub's host label after the machine's name (`ssh.sandbox.desk.localhost`). The hub answers it without listing it. It is the only form mesh peers route when two daemons of the mesh hold a machine of the same name. A local route wins a name.
+`<machine>` is the machine's name and `<workspace>` the folder name of the machine's checkout that runs the port (`app` for `app-2hx049km`): `web.api.app.sandbox.localhost`. When two checkouts of the machine share a folder name, both are named by their full names and the declaring resource's journal says so. These are the names the status, the console and `runy mesh ls` show, on the hub and on its mesh peers. Each name also has a host-qualified form with the hub's host label after the machine's name (`ssh.sandbox.desk.localhost`). The hub answers it without listing it. It is the only form mesh peers route when two daemons of the mesh hold a machine of the same name. A local route wins a name.
 
 - The `routes` key of the vm or box selects the ports: absent or `true` routes all, `false` routes none, and a list of `<namespace>/<port>` globs routes the matching ones (`_` is the top level). A vm without `daemon: true` routes nothing. Changing `routes` keeps the machine and the link.
 - sshd is routed for a vm with `ssh` and `daemon: true`, whatever `routes` says.

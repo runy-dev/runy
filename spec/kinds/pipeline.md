@@ -4,7 +4,7 @@ Scope: the vms of a checkout made for tickets. A pipeline puts the idle ones to 
 
 Status: Unreleased (nightly).
 
-Documentation: none yet. Related: [vm-instance.md](vm-instance.md#sleep), [cli.md](../cli.md#runy-vm), [workspaces.md](../workspaces.md#a-tickets-vm).
+Documentation: [pipeline](https://runy.dev/kinds/pipeline/). Related: [vm-instance.md](vm-instance.md#sleep), [cli.md](../cli.md#runy-vm), [workspaces.md](../workspaces.md#a-tickets-vm).
 
 ```yaml
 kind: pipeline
@@ -38,7 +38,7 @@ spec:
 | `sleep.how` | `pause` | `pause` or `stop`. A pause falls back to a stop when the driver cannot pause or the pause fails |
 | `sleep.wake` | `[tickets, routes, ssh]` | what wakes its sleeping vms: `tickets` (a change of one of its tickets that its agent is to be told, see [Its agent](#its-agent)), `routes` (a page opened on one of its names) and `ssh` (a `CONNECT` to one of its names). `runy -m`, `runy vm wake`, `runy vm keep` and the console's Wake always wake |
 | `sleep.hold` | `20s` | how long a page opened on a sleeping vm's name is held for the wake before it gets the page that reloads |
-| `agent` | none | the name of the `agent.instance` in each of its vms (at the top level of the vm's first workspace) that is told about the vm's tickets (Unreleased). Without it nothing is told |
+| `agent` | none | the name of the `agent.instance` in each of its vms (at the top level of the vm's first workspace) that is told about the vm's tickets (Unreleased): 1 to 63 ASCII letters, digits, `-` and `_`. Without it nothing is told |
 
 A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
 
@@ -146,6 +146,8 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].delivered` | unix ms of the last message the agent took (Unreleased) |
 | `vms[].feed_error` | why the last reading or sending failed (Unreleased) |
 | `vms[].stuck` | why its agent no longer works on its tickets and on which tickets that was said: `the agent orchestrator is failed: <reason>; said on DSK-57`, else `null` (Unreleased) |
+
+`${ pipeline.<name> }` has no default value. A pipeline ignores signals.
 
 The journal has one line per decision: `<vm> asleep after 30m idle (pause, 3s)`, `<vm> woken: a page on <name>`, `<vm> put to sleep for <waker> (idle 12m)`, `<waker> waits: 2 of 2 awake and active`, and `putting <vm> to sleep failed: <reason>`.
 

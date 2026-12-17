@@ -30,7 +30,7 @@ Each machine name also has a host-qualified form with the host label after the m
 ### Components
 
 - `<host>` is the daemon's host label, one DNS label (lowercase letters, digits and `-`).
-- `<workspace>` is the workspace's folder name (`app`). When another workspace registered with the daemon has the same folder name, or is named exactly like it, the full name (`app-2hx049km`) is used instead, and it is then the only name.
+- `<workspace>` is the checkout's folder name (`app`). When another checkout registered with the daemon has the same folder name, or is named exactly like it, the full name (`app-2hx049km`) is used instead, and it is then the only name.
 - `<machine>` is a machine's name: for a vm its `machine` key, by default the resource's name, or `<namespace>-<name>` inside a namespace (`acme-sandbox`). For a box its `name`.
 - `<name>` of a vm mapping: see [Machine mappings](#machine-mappings).
 
@@ -87,7 +87,7 @@ Each entry of a port's `domains` is one of two forms.
 
 A vm's tcp port mappings are routed without a `port` domain: `<name>.<machine>.<base>` is an HTTP route to the mapping's host port, with `:<proxy port>` appended unless the proxy listens on 80. A mapping to guest port 22 is `ssh.<machine>.<base>`, a tcp route that answers only `CONNECT`. `<name>` comes from the mapping:
 
-- A mapping whose host port comes from a `port` resource of the same workspace and namespace is named after that port. A child port is named by its own name, so `port/sandbox.notes` gives `notes.sandbox.localhost`.
+- A mapping whose host port comes from a `port` resource of the same workspace and namespace is named after that port. A child port is named by its own name, so `port/sandbox.web` gives `web.sandbox.localhost`.
 - A mapping with a literal host port is named by its guest port: `8080:8080` gives `8080.sandbox.localhost`.
 - A name that is not one DNS label, is all digits, is `ssh` or `api`, or was already taken by an earlier mapping of the machine falls back to the guest port.
 

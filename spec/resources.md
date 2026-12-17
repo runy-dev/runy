@@ -69,14 +69,14 @@ name: sandbox
 autorun: false
 children:
   - { kind: port, name: ssh }
-  - { kind: port, name: notes, spec: { preferred: 3030 } }
+  - { kind: port, name: web, spec: { preferred: 3030 } }
 spec:
   driver: smolvm
   image: debian:bookworm-slim
   net: true
   ports:
     - ${ child.port.ssh }:22
-    - ${ child.port.notes }:3030
+    - ${ child.port.web }:3030
 ```
 
 - A child is an ordinary resource of the parent's namespace. Its name is scoped by the parent's name: `ssh` under `vm.instance/sandbox` is `port/sandbox.ssh`. The scope is the parent's name, not its kind, so `vm.instance/sandbox` and `process/sandbox` share it. Children nest (`sandbox.db.data`). Journals, `runy get`, URLs and the API use the scoped id.
@@ -147,7 +147,7 @@ The config keys are `sources`, `recipients` (see [secrets.md](secrets.md#recipie
 
 ```json
 {
-  "sources": [".runy", { "path": "products/notes/.runy", "namespace": "notes" }]
+  "sources": [".runy", { "path": "services/api/.runy", "namespace": "api" }]
 }
 ```
 
@@ -191,9 +191,9 @@ State that cannot be regenerated is in the daemon's state folder: the workspace 
 (Unreleased) A workspace reads its resources from its sources: folders whose YAML files hold them.
 
 ```sh
-runy load products/notes/.runy                 # load a folder and watch it
-runy load --ns notes products/notes/.runy      # its documents without a namespace: go to notes
-runy unload products/notes/.runy
+runy load services/api/.runy                   # load a folder and watch it
+runy load --ns api services/api/.runy          # its documents without a namespace: go to api
+runy unload services/api/.runy
 runy sources                                   # PATH, NAMESPACE, FILES, RESOURCES, ORIGIN, STATE
 ```
 

@@ -44,7 +44,7 @@ A reference that stops at the resource name reads the kind's default value. `${ 
 | `task` | `status.ref`, `runy-task:<namespace>/<name>`, what a vm's `tasks` entry names |
 | `secret` | `status.value`, the secret's placeholder, see [secrets.md](secrets.md); `status.url` is the gateway's URL |
 | `agent.instance` | `status.state` (Unreleased) |
-| `agent.template` | no default (Unreleased) |
+| `agent.template`, `pipeline` | no default (Unreleased) |
 | `process` | no default: the whole `{ kind, name, spec, status }` object |
 
 The rewrite is static, before evaluation, so a bare reference waits for the status like an explicit `status` read. `waiting_on` and error messages show the reference as it was written.
@@ -53,7 +53,7 @@ The rewrite is static, before evaluation, so a bare reference waits for the stat
 
 (Unreleased) A document that declares `children` reads them as `child.<kind>.<name>`, with the child's own name. `child.port.ssh` is the resource `port/<parent>.ssh`. A name that needs brackets is written `child.port["my-name"]`. In a child, `parent` is the resource that declares it.
 
-Both roots are rewritten before references are read: `child.port.ssh` becomes `port["sandbox.ssh"]` and `parent` becomes `vm["sandbox"]`. Everything else then applies as usual: a bare `${ child.port.ssh }` reads the port's `status.value`, a bare `${ parent }` reads the parent kind's default, references are schema-checked, `needs` accepts them, and a reference cycle through a parent and its child is the usual cycle `Error`.
+Both roots are rewritten before references are read: `child.port.ssh` becomes `port["sandbox.ssh"]` and `parent` becomes `vm.instance["sandbox"]`. Everything else then applies as usual: a bare `${ child.port.ssh }` reads the port's `status.value`, a bare `${ parent }` reads the parent kind's default, references are schema-checked, `needs` accepts them, and a reference cycle through a parent and its child is the usual cycle `Error`.
 
 A `child.<kind>.<name>` the document does not declare, and `parent` in a document that is not a child, are an `Error` that says so.
 

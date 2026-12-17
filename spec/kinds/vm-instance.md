@@ -86,7 +86,7 @@ The `smolcloud` block:
 | `bridge_port` | `7001` | the guest port the link's bridge listens on |
 
 - `image` defaults to `alpine:3.20`, and an empty `cmd` to `sleep 2147483647`: the machine runs until it is stopped. A workload that exits stops the machine.
-- `cpus`, `memory` (MiB) and `storage` (GiB) are the machine's resources. `cpus` changes on the running machine; `memory` and `storage` do when they grow, and a shrink is an `Error` (`memory cannot shrink (512 -> 256 MiB); smol cloud machines only grow`). (Unreleased) A size over what the account allows one machine is an `Error` before the machine is created or resized, naming the limit (``smolcloud: `cpus: 6` is over what the smol machines account allows one machine: 4 vCPUs (its plan's effective limit, `GET /v1/account`); lower `cpus` ``); the account's limits are read once per driver, and a key that may not read them leaves the check to the API. Every other key is part of the identity: a change recreates the machine. `net: true` gives the machine an open network, `net: false` blocks it. `workdir` and `env` are the machine's; the workload runs as the image's user, and `user` applies to the commands runy runs in the machine.
+- `cpus`, `memory` (MiB) and `storage` (GiB) are the machine's resources. `cpus` changes on the running machine; `memory` and `storage` do when they grow, and a shrink is an `Error` (`memory cannot shrink (512 → 256 MiB); smol cloud machines only grow`). (Unreleased) A size over what the account allows one machine is an `Error` before the machine is created or resized, naming the limit (``smolcloud: `cpus: 6` is over what the smol machines account allows one machine: 4 vCPUs (its plan's effective limit, `GET /v1/account`); lower `cpus` ``); the account's limits are read once per driver, and a key that may not read them leaves the check to the API. Every other key is part of the identity: a change recreates the machine. `net: true` gives the machine an open network, `net: false` blocks it. `workdir` and `env` are the machine's; the workload runs as the image's user, and `user` applies to the commands runy runs in the machine.
 - The machine has no host ports and no host folders: `ports` and `volumes` are an `Error` naming the driver, and `daemon: true` is required (``driver `smolcloud` needs `daemon: true`: its machines have no host ports, so ssh and the services in them are reached through the daemon's link``). ssh and the services in the machine get their names from the link.
 - `branch`, `branchable` and an `egress` policy are not supported: each is an `Error` naming the driver.
 - (Unreleased) A `credential` entry of `secrets` is a credential stored in the account for this machine alone, named `runy-<machine>-` and 8 hex digits of the binding's name, with the secret's `inject.hosts`. With an `inject.header`, the API sets that header (lowercase) to the formatted value on HTTPS requests to those hosts; without one, the guest's variable holds a placeholder that the API replaces with the value on those requests. Every start and every wake stores the current value, so a rotated secret reaches the machine on its next start (or at once while it runs, when the API can hand it over); the machine binds its credentials when it first boots, and a changed binding recreates it. Deleting the machine deletes its stored credentials. A value is never logged, shown or part of an error: a refusal that echoes it is shown with `•••` in its place.
@@ -167,13 +167,13 @@ A changed spec does not recreate the machine unless its identity changed. The ki
 | identity | `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout`, `machine`, `egress.deny`, `egress.block_private` (the value in effect, the default included) | the machine is recreated, or the resource is `Error` with `persistent: true` |
 | live | `cpus`, `memory`, `storage`, `smolvm.overlay` | when the value only grows, a resize on the running machine, no reboot |
 | stopped | `ports`, `volumes`, `env`, `workdir`, `net`, `egress.allow`, `branchable`, and `cpus` or `memory` when they shrink | stop, one update, start. The guest reboots once, the disk and the work of the create hooks survive, and the create hooks do not run again |
-| prepare | `persistent`, `hooks`, `runy`, `ssh`, `daemon`, `routes`, `workspaces`, `metrics`, `journal`, `pack`, `secrets`, `tasks` | the machine is not touched, except by a `credential` entry of `secrets`: another binding recreates the machine, and a new value of its secret restarts it |
+| prepare | `persistent`, `hooks`, `runy`, `ssh`, `daemon`, `routes`, `workspaces`, `metrics`, `journal`, `pack`, `secrets`, `tasks`, `pipeline` | the machine is not touched, except by a `credential` entry of `secrets`: another binding recreates the machine, and a new value of its secret restarts it |
 | create | `from`, `template`, `branch` | used when the machine is created, never again. A change moves only the record |
 
 - The journal lists the change ("updating the machine in place: ports +3031:3030 -3030:3030, env +FOO", "resizing the machine: cpus 4 -> 8") and `state` is `updating` meanwhile.
 - Ports are compared by mapping (`3000` and `3000:3000` are one), volumes and the allow list as sets, env by key. A reorder is no change.
 - A failed resize or update makes the resource `Error` with the driver's message and leaves the machine as that step left it (stopped after a failed update). The next apply or `restart` retries. runy never recreates the machine instead.
-- A disk never shrinks. Lowering `storage` or `smolvm.overlay` is an `Error` and nothing runs: `storage cannot shrink (60 -> 40 GiB); smolvm disks only grow`.
+- A disk never shrinks. Lowering `storage` or `smolvm.overlay` is an `Error` and nothing runs: `storage cannot shrink (60 → 40 GiB); smolvm disks only grow`.
 - Three changes cannot be made with the driver's update and count as identity changes: removing `workdir`, removing a volume that is a bare guest path, and removing a port while the same host and guest pair stays mapped for the other protocol.
 - A `cpus`, `memory`, `storage` or `smolvm.overlay` removed from the spec keeps the machine's value, with a note in the journal.
 
@@ -342,7 +342,7 @@ A machine gets no secret unless its spec lists it. `secrets` is a list of entrie
 secrets:
   - secret: ${ secret.github }
     credential: GITHUB_TOKEN
-  - secret: ${ ns.notes.secret.db }
+  - secret: ${ ns.api.secret.db }
     resource: true
   - secret: ${ secret.anthropic }
     proxy: true
@@ -368,8 +368,9 @@ Only `credential` entries touch the machine: a changed binding recreates it (an 
 | `setup` | runs the create hooks again, then the start hooks. Needs a running machine |
 | `sync` | runs the start hooks on a running machine, without a restart, without the create hooks and without touching the daemon link. It also copies the runy binary if it differs. Needs a running machine |
 | `pack` | writes a pack of the machine, see [From a pack](#a-machine-from-a-pack) |
+| `{"sleep":{"how":"pause"\|"stop"}}`, `{"wake":{"force":true}}`, `{"keep":{"until":<unix ms>\|null\|"released"}}` | (Unreleased) put the vm to sleep, wake it, keep it awake, see [Sleep](#sleep); what `runy vm sleep\|wake\|keep` send |
 
-`setup` and `sync` on a machine that is not running fail with "machine `x` is not running". Like `restart` and `stop`, they wait for a running ensure. Other signals are ignored.
+`setup` and `sync` on a machine that is not running fail with "machine `x` is not running". (Unreleased) While the vm sleeps, `restart`, `stop`, `setup`, `sync` and `pack` are refused. Like `restart` and `stop`, they wait for a running ensure. Other signals are ignored.
 
 ## A machine from a pack
 
@@ -403,8 +404,8 @@ spec:
   memory: 4096
 ```
 
-- An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, `routes`, `metrics`, `journal` and `secrets`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
-- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `egress`, `branchable` and (Unreleased) `pipeline`. `env` is merged over the template's key by key, `secrets` entry by entry (an instance's entry for a secret replaces the template's), and the others replace. Any other key is ignored with a diagnostic naming it.
+- An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, `routes`, `metrics`, `journal`, `secrets`, `tasks`, `egress` and `branchable`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
+- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable` and (Unreleased) `pipeline`. `env` is merged over the template's key by key, `secrets` and `tasks` entry by entry (an instance's entry for a secret replaces the template's), and the others replace. Any other key is ignored with a diagnostic naming it.
 - The instance is `Pending` until the template has a build.
 - A new build never touches an instance that exists: the machine keeps its disk, and only vms created afterwards use the new build. Edits to the template that apply to a running vm, such as `ports` or `hooks.start`, are applied to its instances in place.
 - `runy vm run` applies such a document and `runy vm rm` deletes it, see [cli.md](../cli.md#runy-vm). Instances made this way are applied documents.
@@ -427,7 +428,7 @@ spec:
 ```
 
 - It is exclusive with `image`, `from`, `template`, `cmd` and `smolvm.smolfile`. A source without `branchable: true` is an `Error` ("vm `ns/sandbox` is not a branch source: set `branchable: true` on it").
-- The branch takes the source's spec the way an instance takes its template's, without `image`, `cmd`, `user`, `stop_timeout`, `machine`, `persistent`, `pack`, `branchable` and `hooks.create`, and sets the keys an instance sets. Its own `branchable: true` makes it a branch source in turn. The source's children are cloned under the branch.
+- The branch takes the source's spec the way an instance takes its template's, without `image`, `cmd`, `user`, `stop_timeout`, `machine`, `persistent`, `pack`, `branchable`, (Unreleased) `pipeline` and `hooks.create`, and sets the keys an instance sets. Its own `branchable: true` makes it a branch source in turn. The source's children are cloned under the branch.
 - The branch is `Pending` ("waiting for vm.instance/sandbox to run as a branch source") until the source runs as a branch source. Its create hooks do not run. Its start hooks do. `cpus`, `memory`, `storage` or `smolvm.overlay` larger than the source's are applied after the branch. Any other setting that differs from the source's machine (a smaller size, `volumes`, `net`, `egress`) is an `Error` on the branch before anything runs, naming the key.
 - The source's guest daemon keeps running in the branch. Before the runy binary, the hooks and the daemon link, runy removes the guest daemon's mesh identity and the copied hub socket and writes the branch's machine name. The guest daemon's processes, workspaces and logs stay. When the branch's `secrets` differ from the source's, runy also stops the guest daemon, which asks the hub anew, so its processes start again.
 - A branch's identity does not include its source: a later change to the source never branches it again. A branch is branched again when its own identity changes or its machine is gone, from the source as it is at that moment, and what the old branch had is lost.

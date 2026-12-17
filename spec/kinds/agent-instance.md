@@ -4,7 +4,7 @@ Scope: one conversation with a coding agent, made from a template. It goes on ov
 
 Status: Unreleased (nightly). Proposal: [0004](../../proposals/0004-agents.md).
 
-Related: [agent-template.md](agent-template.md), [the command line](../cli.md#runy-agent).
+Documentation: [agent.instance](https://runy.dev/kinds/agent-instance/). Related: [agent-template.md](agent-template.md), [the command line](../cli.md#runy-agent).
 
 ## Spec
 

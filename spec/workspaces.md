@@ -76,11 +76,13 @@ A ticket has:
 
 A ticket's column and position are fields of the ticket, so a ticket is always in exactly one place.
 
+Limits: a title is one line of at most 200 characters, a description at most 64 KiB and a comment at most 16 KiB, a ticket has at most 32 labels, each of lowercase letters, digits, `.`, `_` and `-`, at most 32, starting with a letter or digit, and a link is one line of at most 512 bytes. A batch holds at most 100 changes. A value over a limit refuses the whole batch, naming the limit.
+
 ### A ticket's vm
 
 (Unreleased) A ticket's `vm` link names the vm its work runs in, as `<vm>@<computer>`: the vm's machine name and the host label of the computer that runs it, for example `dsk-57@desk`. A ticket has at most one vm, and one vm may serve several tickets. The link is the only place this is kept: a vm does not know its tickets, and the tickets of a vm are the tickets whose link names it.
 
-- A new value must have that form. A vm name has no spaces, `@`, `/` or backticks, and the computer is a host label (see [names.md](names.md#the-host-label)). Anything else is refused, from the command line, a console page and a vm alike, with ``` `<value>` is not a vm link: write `<vm>@<computer>`, the vm's name and the host label of the computer that runs it ```; a daemon gives an example on its own computer instead, ``` `<value>` is not a vm link: write `<vm>@<computer>`, such as `umk-57@<host>` ```.
+- A new value must have that form. A vm name has no spaces, `@`, `/` or backticks, and the computer is a host label (see [names.md](names.md#the-host-label)). Anything else is refused, from the command line, a console page and a vm alike, with ``` `<value>` is not a vm link: write `<vm>@<computer>`, the vm's name and the host label of the computer that runs it ```; a daemon's own refusal ends instead with an example vm name at its own host label.
 - A link written before this rule, a bare name, is still read and shown as a vm whose computer is not known.
 - `runy ticket link --vm <name>` with a bare name completes it with this computer's host label when this computer runs a vm of that name, and otherwise refuses with ``this computer (<host>) has no vm `<name>`: write `<name>@<computer>` for a vm of another computer``.
 - A vm of this computer is `running`, `stopped` (its document is idle or its machine is kept), `failed`, or on its way (`waiting` on its template's build, `starting`). A link to a vm this computer does not have is `gone`. A link to another computer's vm says only where it is.
@@ -318,7 +320,7 @@ An artifact belongs to the workspace and has an id (a UUID, version 7), a name, 
 
 ### Comments on a passage
 
-A comment can be about a passage of its version. It then keeps a quote (the words, and up to 64 characters before and after them), and the first and last line of the passage in the version's source. The words take at most 2,000 bytes: a longer passage is cut off at the end of a character, and its lines stay those of all of it.
+A comment can be about a passage of its version. It then keeps a quote (the words, and the text before and after them: up to 64 characters each from the command line, at most 200 bytes each in the document), and the first and last line of the passage in the version's source. The words take at most 2,000 bytes: a longer passage is cut off at the end of a character, and its lines stay those of all of it.
 
 The console quotes a Markdown text as it is read. `runy artifact comment --quote` quotes it as it is written. Both are placed in a formatted text by one rule, in which any run of whitespace counts as one space:
 
@@ -345,7 +347,7 @@ A workspace holds at most 5,000 artifacts that are not removed. An artifact has 
 
 (Unreleased) A claim says who works on a ticket. It is a record on the ticket, not a lock.
 
-A claim has a token (`c-` and 8 digits), who made it (a principal, see [Who made a change](#who-made-a-change)), its custodian (the host label of the daemon that wrote it), the time, an optional note of one line (at most 200 characters) and the claims it superseded. Each claim has an attempt: its start, its end and an outcome. An outcome is `finished`, `failed`, `released`, `done`, `yielded`, `stolen`, `abandoned`, or the text given to `runy ticket release --outcome`. An attempt carries no branch, worktree or pull request: those are the ticket's links.
+A claim has a token (`c-` and 8 lowercase letters and digits), who made it (a principal, see [Who made a change](#who-made-a-change)), its custodian (the host label of the daemon that wrote it), the time, an optional note of one line (at most 200 characters) and the claims it superseded. Each claim has an attempt: its start, its end and an outcome. An outcome is `finished`, `failed`, `released`, `done`, `yielded`, `stolen`, `abandoned`, or the text given to `runy ticket release --outcome`. An attempt carries no branch, worktree or pull request: those are the ticket's links.
 
 ### Holder and ready
 
@@ -538,7 +540,7 @@ Undo writes the inverse change. Undoing a move leaves both moves in the ticket's
 
 - Unspecified: whether a reference in a ticket's activity or title keeps a file: only descriptions and comments count.
 - Unspecified: the exact text output of `runy board`, `runy ticket ls` and `runy ticket show`.
-- Unspecified: the limits on the size of a title, body, comment, or the number of tickets.
+- Unspecified: a limit on the number of tickets.
 - Unspecified: how the document's history grows. Nothing compacts it.
 - Unspecified: how `-w` resolves a title equal to another workspace's checkout name (the proposal suggests the checkout name wins and the id always works).
 - Unspecified: whether times a page writes are checked against the daemon's clock. They are not.

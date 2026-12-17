@@ -10,7 +10,7 @@ A mesh is peer to peer and routes domains and the daemons' APIs among the peers.
 
 ## Purpose
 
-Two daemons, `laptop` and `desk`, run on two computers. `desk` runs a vm that publishes `notes.sandbox.localhost` and `ssh.sandbox.localhost` in its proxy. On `desk` those names work. On `laptop` they do not, because its proxy has never heard of them. Once the two daemons are paired, `laptop`'s proxy knows `desk`'s domains and forwards requests for them to `desk` over an encrypted connection, where `desk`'s daemon connects the backend as it always did. `*.localhost` resolves to the loopback on every machine, so nothing changes in DNS, and the proxy still serves loopback clients only.
+Two daemons, `laptop` and `desk`, run on two computers. `desk` runs a vm that publishes `web.sandbox.localhost` and `ssh.sandbox.localhost` in its proxy. On `desk` those names work. On `laptop` they do not, because its proxy has never heard of them. Once the two daemons are paired, `laptop`'s proxy knows `desk`'s domains and forwards requests for them to `desk` over an encrypted connection, where `desk`'s daemon connects the backend as it always did. `*.localhost` resolves to the loopback on every machine, so nothing changes in DNS, and the proxy still serves loopback clients only.
 
 ## Pairing
 
