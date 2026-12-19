@@ -1,0 +1,53 @@
+# The integrator: one long-lived vm whose agent lands pull requests. It is
+# made from the worker template, but its daemon loads the context integrator
+# instead of worker, so it runs the integrator agent
+# (../integrator/agent.yaml) and no worker.
+kind: vm.instance
+name: integrator
+spec:
+  template: worker
+  pipeline: integrator
+  contexts: [integrator]
+  # The one way to move main: the hub runs `land` for it, see below.
+  tasks:
+    - task: ${ task.land }
+---
+# Its own pipeline: the vm sleeps after 15 idle minutes, and a message to
+# its agent wakes it. No `agent`: it has no tickets to be told.
+kind: pipeline
+name: integrator
+spec:
+  template: worker
+  awake: 1
+  sleep: { after: 15m }
+---
+# Run on the hub when the integrator vm asks (`runy task run land -p ...`
+# in the vm). It moves main on the forge to a commit the integrator pushed
+# to a branch `integrate/<n>`, by fast-forward only, through the hub's
+# gateway. The caller chooses only the two values, and each must match
+# its pattern.
+kind: task
+name: land
+spec:
+  description: Fast-forward main on the forge to a commit of a branch integrate/<n> (-p sha=<40 hex> -p branch=integrate/<n>)
+  cmd: sh
+  args:
+    - -c
+    - |
+      set -eu
+      sha=$1 branch=$2
+      remote=http://forge.secret.localhost/acme/app.git
+      git fetch -q --no-tags "$remote" "refs/heads/$branch"
+      [ "$(git rev-parse FETCH_HEAD)" = "$sha" ] || { echo "land: $branch is not at $sha" >&2; exit 2; }
+      git fetch -q --no-tags "$remote" main
+      git merge-base --is-ancestor FETCH_HEAD "$sha" || { echo "land: $sha is not a fast-forward of main" >&2; exit 2; }
+      git push -q "$remote" "$sha:refs/heads/main"
+      echo "main is now $sha"
+    - land
+    - { param: sha }
+    - { param: branch }
+  params:
+    sha: { pattern: "[0-9a-f]{40}", required: true }
+    branch: { pattern: "integrate/[0-9]+", required: true }
+  output: full
+  timeout: 300

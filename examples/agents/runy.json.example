@@ -1,0 +1,9 @@
+{
+	"sources": [".runy/workspace"],
+	"contexts": {
+		"hub": [".runy/agents/hub"],
+		"worker": [".runy/agents/worker"],
+		"integrator": [{ "path": ".runy/agents/integrator", "namespace": "integrator" }]
+	},
+	"recipients": {}
+}

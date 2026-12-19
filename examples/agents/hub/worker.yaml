@@ -1,0 +1,59 @@
+# The context hub: only the computer that runs the vms loads it
+# (`runy load --context hub`). A vm's daemon runs a clone of the same
+# repository and does not, so it never declares vms of its own.
+#
+# The template the worker vms and the integrator vm are made from. A build
+# makes a disk with git, the clone and Claude Code on it; each vm starts
+# from that disk in about a second. `runy build worker --wait` builds it.
+kind: vm.template
+name: worker
+spec:
+  driver: smolvm
+  image: debian:bookworm-slim
+  net: true
+  cpus: 4
+  memory: 8192
+  workspaces: [/work/app]
+  ssh: true
+  # The hub links to the runy daemon inside each vm. That daemon registers
+  # /work/app and loads the context worker of its `.runy.json`: the worker
+  # agent (../worker/agent.yaml). The integrator vm replaces the list.
+  daemon: true
+  contexts: [worker]
+  # Neither token enters a vm. Both go through the hub's gateway, which
+  # adds the header on the way: http://claude.secret.localhost for the
+  # model, http://forge.secret.localhost for the forge (git and its API).
+  # The builder gets the `proxy` entries too, so the build clones through
+  # the gateway.
+  secrets:
+    - secret: ${ secret.claude }
+      proxy: true
+    - secret: ${ secret.forge }
+      proxy: true
+  build:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl >/dev/null
+    - git clone -q http://forge.secret.localhost/acme/app.git /work/app
+    # Claude Code, pointed at the gateway in every shell. The token variable
+    # is a stand-in: the gateway sets the real header.
+    - curl -fsSL https://claude.ai/install.sh | bash >/tmp/claude-install.log 2>&1 || { tail -20 /tmp/claude-install.log; exit 1; }
+    - ln -sf /root/.local/bin/claude /usr/local/bin/claude && claude --version
+  refresh:
+    - git -C /work/app fetch -q origin && git -C /work/app checkout -q --detach origin/main
+  stamp: git -C /work/app rev-parse --short HEAD
+  hooks:
+    # Every start: a vm made for a ticket works on the ticket's branch
+    # (RUNY_TICKET_BRANCH), taken from the forge when it exists there.
+    start:
+      - git -C /work/app fetch -q origin
+      - '[ -z "$RUNY_TICKET_BRANCH" ] || git -C /work/app switch -q "$RUNY_TICKET_BRANCH" 2>/dev/null || git -C /work/app switch -q -c "$RUNY_TICKET_BRANCH" origin/main'
+---
+# The vms made for tickets: `runy vm run --ticket ACME-12 --pipeline tickets`
+# or New VM on a ticket in the console. Idle ones sleep, at most two are
+# awake, and each vm's tickets are told to its agent `worker`.
+kind: pipeline
+name: tickets
+spec:
+  template: worker
+  awake: 2
+  sleep: { after: 30m }
+  agent: worker

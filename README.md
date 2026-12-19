@@ -16,6 +16,7 @@ The documentation at [runy.dev](https://runy.dev) is the user-facing manual. The
 |---|---|
 | [`spec/`](spec/README.md) | the specs, one file per subject, one file per resource kind under `spec/kinds/` |
 | [`proposals/`](proposals/README.md) | proposals for changes and additions, numbered |
+| [`examples/`](examples/README.md) | resource files for whole setups, each in a folder with a README |
 | [`llms.txt`](llms.txt) | condensed documentation for LLM agents |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to report problems, correct a spec and propose a change |
 | [`LICENSE`](LICENSE) | CC BY 4.0 |
