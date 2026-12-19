@@ -1,0 +1,13 @@
+{
+	"name": "agents",
+	"description": "Coding agents in vms for a board's tickets, and an integrator that lands their pull requests",
+	"namespace": "_",
+	"secrets": [
+		{ "name": "claude", "description": "The token Claude Code uses", "inject": { "hosts": ["api.anthropic.com"] } },
+		{
+			"name": "forge",
+			"description": "A forge token that can read the repository, push branches and main, and comment on pull requests",
+			"inject": { "hosts": ["git.example.com"], "header": "Authorization", "value": "token {value}" }
+		}
+	]
+}

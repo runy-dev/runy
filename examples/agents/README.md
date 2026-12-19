@@ -31,6 +31,7 @@ The pieces are standard kinds: a [`vm.template`](https://runy.dev/kinds/vm-templ
 | [`worker/agent.yaml`](worker/agent.yaml) | `worker` | `agent.template/worker`, `agent.instance/worker` |
 | [`integrator/agent.yaml`](integrator/agent.yaml) | `integrator` | `integrator/agent.template/integrator`, `integrator/agent.instance/integrator` |
 | [`runy.json.example`](runy.json.example) | | the workspace config's `contexts` |
+| [`recipe.json`](recipe.json) | | the recipe manifest of [proposal 0008](../../proposals/0008-recipes.md), a draft |
 
 The config is named `runy.json.example` because a `.runy.json` would make this folder a checkout root of its own. Its contexts:
 
@@ -122,3 +123,7 @@ The worker reaches the board on the hub through its vm's link (`runy ticket ... 
 - The prompts in `worker/agent.yaml` and `integrator/agent.yaml` say to use "the forge's API". Name the calls for opening, commenting on and closing a pull request, or a command-line client the build installs.
 - The image and `build` steps: install what the project's tests need, so an agent can run them.
 - `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL`: an address the forge accepts.
+
+## As a recipe
+
+The folder is shaped to become a recipe of [proposal 0008](../../proposals/0008-recipes.md): `recipe.json` names it and lists the two secrets with their `inject`. Two things differ from what the proposal allows today. A recipe has no `secret` document, since `runy recipe add` writes the stubs itself, so the two `.secret.yaml` files would go. And a recipe is added as one source or into one context, while this one spans three contexts, one of them with a namespace; the proposal would need a way for a recipe to name its contexts.
