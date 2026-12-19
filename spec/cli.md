@@ -47,19 +47,23 @@ runy ns delete <NAME>       # remove a namespace and its applied documents
 
 ```sh
 runy load [--ns <NAME>] <DIR>...
+runy load --context <NAME>...
 runy unload <DIR>...
+runy unload --context <NAME>...
 runy sources
 ```
 
 `--ns` (long form only) is the default namespace of documents that carry no `namespace:` key. A relative path is taken against the current directory (with `-m`, as given). `load` prints the file count and, for a disabled namespace, the `runy ns enable` to run. `sources` prints PATH, NAMESPACE, FILES, RESOURCES, ORIGIN (`.runy.json` or `loaded`) and STATE (`watching`, `one-shot` or `missing: <why>`). The resources of a missing source keep running on their last documents, and the workspace reports `source <dir> is missing; its N resources keep running on their last documents`. See [resources.md](resources.md#sources).
 
+(Unreleased) `--context` (repeatable, not with folders or `--ns`) loads or unloads a context of the workspace config, see [resources.md](resources.md#contexts). `load --context` prints `loaded context <name> (<n> folders)` (`already loaded context ...` when it was) and a line per folder with its namespace, file count and state. `unload --context` prints `unloaded context <name> (<n> resources)`. ORIGIN names every origin of a folder, joined with ` + `: `.runy.json`, `context <name>, ...` and `loaded`. Under the table, `sources` prints a line per loaded context: `context <name>: loaded by hand`, `by the hub` or `by hand and by the hub`, with `; the workspace config does not define it, so it loads nothing` for one the config lacks.
+
 ## `runy check`
 
 ```sh
-runy check [<DIR>...] [--source <DIR>]... [--ns <NAME>] [--format text|json] [--strict]
+runy check [<DIR>...] [--source <DIR>]... [--ns <NAME>] [--context <NAME>]... [--format text|json] [--strict]
 ```
 
-Checks a workspace's config and resource files without a daemon. No daemon is contacted or started, no state or cache folder is created, and no smolvm, key or network is needed. Without `<DIR>` it checks the workspace enclosing the current directory. Each `<DIR>` is checked as its own workspace root. The sources are the ones the config declares. Sources added with `runy load` are kept by the daemon, so `runy check` does not know them: `--source` adds a folder (repeatable), and `--ns` is the default namespace of the documents of every `--source` folder without a `namespace:` key.
+Checks a workspace's config and resource files without a daemon. No daemon is contacted or started, no state or cache folder is created, and no smolvm, key or network is needed. Without `<DIR>` it checks the workspace enclosing the current directory. Each `<DIR>` is checked as its own workspace root. The sources are the ones the config declares. Sources added with `runy load` are kept by the daemon, so `runy check` does not know them: `--source` adds a folder (repeatable), and `--ns` is the default namespace of the documents of every `--source` folder without a `namespace:` key. (Unreleased) `--context` (repeatable) adds the folders of a context of the config. A name the config does not define is a usage error (exit 2). A reference to a resource that only a context left out declares is an error.
 
 It reports what the daemon reports once it reads the files (parse errors, unknown kinds, duplicate ids, unknown keys, values of the wrong type, `kind: namespace`, a template instance or branch that cannot be expanded), every expression that does not parse, every reference to a resource, field, child or namespace that does not exist, and, for a spec that renders without any status, what the kind refuses before it starts (a port's range and domains, a file's mode, a secret's source and gateway name, a vm's driver, keys, egress and `secrets` entries). It does not report what depends on running state: a `needs` that is false, a resource waiting for a status, secret values, ports in use, whether a namespace is enabled. It has two warnings of its own: `<kind>.<a>-<b>` in an expression where `<a>-<b>` is a resource and `<a>` is not, and an unknown key of the config.
 

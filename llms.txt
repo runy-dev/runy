@@ -22,7 +22,7 @@ Full page: https://runy.dev/start/installation/
 
 ## Checkouts, workspaces and namespaces
 
-**Checkout.** A folder this computer's daemon knows (repo, clone, git worktree) with its own resources, namespaces and journals. Root: nearest `.runy.json` (or `.yaml`, `.yml`, `.toml`) up from the cwd; `{}` is enough. Registered by the first command as `<folder>-<hash>`; `-w <name>` names one (unknown: error, nothing registered). Config keys: `sources`, `recipients`, `id`.
+**Checkout.** A folder this computer's daemon knows (repo, clone, git worktree) with its own resources, namespaces and journals. Root: nearest `.runy.json` (or `.yaml`, `.yml`, `.toml`) up from the cwd; `{}` is enough. Registered by the first command as `<folder>-<hash>`; `-w <name>` names one (unknown: error, nothing registered). Config keys: `sources`, `contexts`, `recipients`, `id`.
 
 ```json
 { "id": "ws_4k7m2q3xpabc", "sources": [".runy", { "path": "services/api/.runy", "namespace": "api" }], "recipients": { "alice": "age1..." } }
@@ -44,7 +44,7 @@ runy workspace trash|restore [<workspace>] # trashed: read-only; dropped by each
 - A write in a checkout without one exits 1: ``<checkout> has no workspace yet: run `runy workspace create` in it first``. The config `id` wins over the daemon's record.
 - Peer states: `current`, `behind`, `offline` (20 s), `not taken`, `no documents`. `-w` on `board`, `ticket`, `file`, `artifact`, `workspace` also takes an id, a unique prefix or a title.
 
-**Sources.** Folders whose `*.yaml`/`*.yml` (any depth, no symlinks) hold resources. `runy load [--ns api] services/api/.runy` (watched, remembered), `runy unload <dir>`, `runy sources`. Config sources cannot be unloaded; sources may not overlap.
+**Sources.** Folders whose `*.yaml`/`*.yml` (any depth, no symlinks) hold resources. `runy load [--ns api] services/api/.runy` (watched, remembered), `runy unload <dir>`, `runy sources`. Config sources cannot be unloaded; sources may not overlap. Config `contexts` (named source lists) load only by `runy load --context <n>` or a vm's `contexts`.
 
 **Namespaces.** A document's namespace is its `namespace:` key, else its source's default, else the top level `_`.
 - Ids are `<namespace>/<kind>/<name>`; top level `_/<kind>/<name>`, typed `<kind>/<name>`. `port/web` and `process/web` may coexist.
@@ -192,7 +192,7 @@ spec:
   hooks: { create: [apt-get update && apt-get install -y openssh-server] }
 ```
 
-Required: `driver` and one of `image`, `smolvm.smolfile`, `from`, `template`, `branch`. Keys (defaults): `from` (pack file); `template`; `branch` (running vm); `branchable` (`false`); `pack` (path the `pack` signal writes); `cmd`; `machine` (`<namespace>-<name>`, `<name>` at top level); `cpus`, `memory` (MiB), `net`, `workdir`, `user`, `storage` (GiB), `stop_timeout`; `egress` (`{ allow, deny, block_private }`); `ports` (`HOST:GUEST[/udp]`); `volumes` (`HOST:GUEST[:ro]`); `env`; `runy` (copy a Linux runy in); `hooks.create|start|remove`; `ssh` (`true` or `{ user, keys }`); `daemon` (`false`; link to the daemon inside); `routes`; `workspaces` (`[workdir]`); `metrics` (60 s samples); `journal.max_lines` (5000); `persistent` (`false`); `secrets`; `tasks`; `pipeline`; `smolvm` (`{ smolfile, overlay }`); `smolcloud` (`{ api_key: ${ secret.x } (required), url, arch: amd64|arm64 (amd64), bridge_port (7001) }`).
+Required: `driver` and one of `image`, `smolvm.smolfile`, `from`, `template`, `branch`. Keys (defaults): `from` (pack file); `template`; `branch` (running vm); `branchable` (`false`); `pack` (path the `pack` signal writes); `cmd`; `machine` (`<namespace>-<name>`, `<name>` at top level); `cpus`, `memory` (MiB), `net`, `workdir`, `user`, `storage` (GiB), `stop_timeout`; `egress` (`{ allow, deny, block_private }`); `ports` (`HOST:GUEST[/udp]`); `volumes` (`HOST:GUEST[:ro]`); `env`; `runy` (copy a Linux runy in); `hooks.create|start|remove`; `ssh` (`true` or `{ user, keys }`); `daemon` (`false`; link to the daemon inside); `routes`; `workspaces` (`[workdir]`); `contexts`; `metrics` (60 s samples); `journal.max_lines` (5000); `persistent` (`false`); `secrets`; `tasks`; `pipeline`; `smolvm` (`{ smolfile, overlay }`); `smolcloud` (`{ api_key: ${ secret.x } (required), url, arch: amd64|arm64 (amd64), bridge_port (7001) }`).
 
 - Status: `state` (`created`, `running`, `stopped`, `starting`, `updating`, `packing`, `asleep`, `failed`), `ports[]`, `ssh`, `ready` (hooks passed), `daemon`, `pack`, `template`, `branch`, `egress`, `private` (`blocked`, `open`), `asleep { since, how, by }`, `wanted { since, by, waits }`, `kept`, `pipeline`.
 - Changes: recreate (an `Error` with `persistent: true`): `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout`, `machine`, `egress.deny`, `egress.block_private`, a `credential` binding. Grow live: `cpus`, `memory`, `storage`, `smolvm.overlay`. Stop and start (no create hooks): `ports`, `volumes`, `env`, `workdir`, `net`, `egress.allow`, `branchable`, shrinking `cpus`/`memory`. A disk never shrinks.
@@ -201,7 +201,7 @@ Required: `driver` and one of `image`, `smolvm.smolfile`, `from`, `template`, `b
 - ssh needs a mapping to guest 22 or `daemon: true`; runy starts but does not install sshd. `runy ssh-config --install` once, then `ssh <machine>.runy`.
 - Egress: `allow` lists hosts, `*.domain`, CIDRs; `deny` CIDRs first. `block_private` (default `true` with a network) refuses LAN, metadata, CGNAT, link-local and host addresses; the gateway, the link and mounts still work. A vm made before this default stays `open`.
 - smolcloud: needs `daemon: true`; no `ports`, `volumes`, branches or `egress`; `credential` entries are stored in the account at each start and wake; a pack is a registry artifact; sizes over the account's limit are an error; execs resume up to 6 h, a start or wake is followed up to 20 min, a saved pause is resumed.
-- Instances: `spec: { template: sandbox, env: { REF: x } }` or `runy vm run sandbox --name t42`: no create hooks, `Pending` until a build; sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable`, `pipeline`.
+- Instances: `spec: { template: sandbox, env: { REF: x } }` or `runy vm run sandbox --name t42`: no create hooks, `Pending` until a build; sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable`, `pipeline`, `contexts`.
 - Branches: `spec: { branch: sandbox }` or `runy vm branch sandbox --name try`: copies a running `branchable` vm (memory, processes, disks); sizes only grow.
 - `runy vm run [tpl] --ticket DSK-12` makes `dsk-12` with `RUNY_TICKET`, `RUNY_TICKET_ID`, `RUNY_TICKET_BRANCH` and links it (`dsk-12@desk`); `vm rm` needs `--purge` while it serves an open ticket.
 - Sleep (`runy vm sleep|wake|keep`): paused, names still served; a page waits, ssh and `-m` wake it, other requests get 503. `runy stop` wins.
@@ -305,7 +305,7 @@ Names: ASCII letters, digits, `.`, `_`, `-`; DNS labels with `inject`. Status `{
 
 `kind: task`: a fixed program run on request, never at start. Spec: `cmd` (required, no shell), `args` (strings, `{ param: p }`, `{ param: p, flag: --f }`), `params` (each `enum` or `pattern`, `required` (true), `default`), `cwd`, `env`, `timeout` (3600 s), `concurrency` (1; a run past it is refused as busy), `output` (`status`|`full`), `description`. A value over 256 bytes, with a control character or starting with `-` is refused. Status `{ ref, state, concurrency, runs }` (last 20; `running`, `exited`, `timed_out`, `cancelled`, `interrupted`). A vm grants host tasks with `tasks: [{ task: ${ task.deploy } }]` (needs `daemon: true`); in the machine `runy task run deploy` runs the hub's when the machine has none of that name, `--hub` always.
 
-Full pages: https://runy.dev/kinds/process/ https://runy.dev/kinds/port/ https://runy.dev/kinds/folder/ https://runy.dev/kinds/file/ https://runy.dev/kinds/worktree/ https://runy.dev/kinds/box/ https://runy.dev/kinds/watcher/ https://runy.dev/kinds/secret/ https://runy.dev/kinds/task/
+Full pages: https://runy.dev/kinds/<kind>/ for process, port, folder, file, worktree, box, watcher, secret, task
 
 ## Health checks
 
@@ -449,7 +449,7 @@ Full pages: https://runy.dev/guides/daemon/ https://runy.dev/guides/console/
 
 ## Checking files
 
-`runy check [<DIR>...] [--source <DIR>]... [--ns <NAME>] [--format json] [--strict]` validates files with no daemon: exit 0, 1 errors (warnings with `--strict`), 2 usage. `runy schema [--kind <KIND>|config] [-o <FILE>]` prints a JSON Schema for editors.
+`runy check [<DIR>...] [--source <DIR>]... [--ns <NAME>] [--context <NAME>]... [--format json] [--strict]` validates files with no daemon: exit 0, 1 errors (warnings with `--strict`), 2 usage. `runy schema [--kind <KIND>|config] [-o <FILE>]` prints a JSON Schema for editors.
 
 Full page: https://runy.dev/guides/checking/
 
@@ -459,7 +459,7 @@ Global: `--port` (4122), `-w`, `-m`, `--host <LABEL>`, `--json`, `--verbose`, `-
 
 ```sh
 runy ns [enable|disable <NAMES>... | create <NAME> | delete <NAME>]
-runy load [--ns <NAME>] <DIR>... | unload <DIR>... | sources
+runy load|unload [--ns <NAME>] <DIR>...|--context <NAME>... | sources
 runy start|stop <ID>...                          # <ns>/<kind>/<name> or <kind>/<name>
 runy ps
 runy apply -f <FILE|-> [-n <NS>] [--enabled] [--dry-run]

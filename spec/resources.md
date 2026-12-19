@@ -204,6 +204,33 @@ runy sources                                   # PATH, NAMESPACE, FILES, RESOURC
 - The `resources` key of older configs is ignored, with a warning in the workspace journal.
 - A source folder that goes away is shown with the state `missing: <why>`. Its resources keep running on their last documents.
 
+### Contexts
+
+(Unreleased) The config's `contexts` maps a name to a list of entries of the shape of `sources`. A daemon loads a context only when told to, by `runy load --context <name>` or by a vm's `contexts` (see [vm-instance.md](kinds/vm-instance.md#daemon)). Nothing loads one by itself, a reference included.
+
+```json
+{
+  "sources": [".runy/workspace"],
+  "contexts": {
+    "desk": [".runy/desk"],
+    "sandbox": [".runy/sandbox", { "path": "services/web/.runy", "namespace": "web" }]
+  }
+}
+```
+
+```sh
+runy load --context desk      # load a context and remember it
+runy unload --context desk    # stop loading it, removing its resources
+```
+
+- A context's name is a lowercase letter, then lowercase letters, digits and `-`, at most 63 characters. Another name makes the config invalid. An entry that is not a path or a `{ "path", "namespace" }` object makes it invalid too. A folder that does not exist is a warning, as for `sources`.
+- The daemon remembers a loaded context by name, per workspace, across restarts. It reads the context's entries from the config each time it reads the config: when the workspace starts, on the workspace's `restart` signal, and on every `runy load --context` and `runy unload --context`. An edit of a loaded context's entries applies then.
+- `runy load --context` refuses a name the config does not define: ``the workspace config defines no context `x` (contexts: desk, sandbox)``. Loading a loaded context again is not an error.
+- A loaded context that the config no longer defines loads nothing. The workspace carries the diagnostic ``context `x` is loaded but the workspace config does not define it; it loads nothing`` until the config defines it again or it is unloaded.
+- A folder named with the same namespace by `sources` and a context, by two contexts, or by a context and `runy load`, is one source, read once and kept while any of them wants it. The same folder with another namespace, or a folder inside or around another source, overlaps: it is dropped with a warning, as for `sources`.
+- `runy unload --context` stops a context, whoever loaded it, and removes the resources of the folders nothing else wants. A context that is not loaded is an error: `the context x is not loaded`. `runy unload <dir>` refuses a folder that comes from a context: ``the source <dir> comes from the context x; unload it with `runy unload --context x` ``.
+- `runy sources` names where each folder comes from and lists the loaded contexts, see [cli.md](cli.md#runy-load-runy-unload-and-runy-sources).
+
 ## Namespaces
 
 (Unreleased) A namespace is a name, not a folder. A document is in the namespace its `namespace:` key names. Without one it takes the default namespace of its source (`runy load --ns`, or the `namespace` of a `sources` entry). Without that it is at the top level.

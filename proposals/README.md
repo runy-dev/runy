@@ -63,3 +63,4 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | [0003](0003-artifacts.md) | Artifacts | Draft |
 | [0004](0004-agents.md) | Agents | Accepted, in the nightly channel |
 | [0005](0005-cloud-machines.md) | Machines on the smol machines cloud | Accepted, in the nightly channel |
+| [0006](0006-contexts.md) | Contexts | Accepted, in the nightly channel |
