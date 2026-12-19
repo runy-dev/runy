@@ -53,11 +53,11 @@ The config is named `runy.json.example` because a `.runy.json` would make this f
 3. **Secrets.** On the hub:
 
    ```sh
-   runy secret set claude < claude-token.txt
-   runy secret set forge < forge-token.txt
+   runy secret set claude --file .runy/agents/hub/claude.secret.yaml < claude-token.txt
+   runy secret set forge --file .runy/agents/hub/forge.secret.yaml < forge-token.txt
    ```
 
-   `set` writes the encrypted value into the stub. With several sources at the top level, add `--source .runy/agents/hub`. Until a value is set, the secret is in `Error` and the template and the integrator vm wait for it.
+   `set` writes the encrypted value into the stub, keeping its `inject` and comments; `--file` names it, since the hub loads the context `hub` only in step 6. A stub passes `runy check`. Until a value is set, the secret is in `Error` with `no value yet: runy secret set claude`, and the template and the integrator vm wait for it.
 4. **Check** without a daemon, each context and all together:
 
    ```sh
@@ -87,11 +87,11 @@ The config is named `runy.json.example` because a `.runy.json` would make this f
    runy ns enable integrator -m integrator
    ```
 
-8. **Work.** Make a vm for a ticket; with two pipelines in the checkout the command names one:
+8. **Work.** Make a vm for a ticket; it joins the pipeline `tickets`:
 
    ```sh
    runy ticket add "Search by tag"                    # ACME-12
-   runy vm run --ticket ACME-12 --pipeline tickets
+   runy vm run --ticket ACME-12
    runy agent log -m acme-12 worker                   # what the worker does
    ```
 

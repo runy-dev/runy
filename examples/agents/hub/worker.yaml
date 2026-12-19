@@ -47,8 +47,9 @@ spec:
       - git -C /work/app fetch -q origin
       - '[ -z "$RUNY_TICKET_BRANCH" ] || git -C /work/app switch -q "$RUNY_TICKET_BRANCH" 2>/dev/null || git -C /work/app switch -q -c "$RUNY_TICKET_BRANCH" origin/main'
 ---
-# The vms made for tickets: `runy vm run --ticket ACME-12 --pipeline tickets`
-# or New VM on a ticket in the console. Idle ones sleep, at most two are
+# The vms made for tickets: `runy vm run --ticket ACME-12` or New VM on a
+# ticket in the console. The pipeline integrator does not count: the
+# integrator vm names it, so it is that vm's home. Idle ones sleep, at most two are
 # awake, and each vm's tickets are told to its agent `worker`.
 kind: pipeline
 name: tickets

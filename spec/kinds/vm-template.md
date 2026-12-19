@@ -65,6 +65,8 @@ A build runs in the template's builder machine, `runy-build-<namespace>-<name>` 
 
 After the steps runy runs `stamp`, records its output, packs the builder and leaves it stopped. A failing `stamp` fails the build. The steps are journaled in the template's Output.
 
+(Unreleased) The journal numbers the steps of each list from 1, `running build step N: <step>` and `running refresh step N: <step>`, and tags their output lines with `{ "step": "build", "index": N }` (`index` from 0). A failing step stops the build, which fails with `build step N failed: <the driver's message or the exit status>` (`refresh step N failed: ...` for a refresh step); the template's error is `build <n> failed: build step N failed: ...`. The `hooks.start` a refresh runs are hooks and are named so: `start hook N failed: ...`. Before, a step was named a hook: `build hook N failed: ...`.
+
 A build is clean, whatever was asked for, when:
 
 - `--clean` asks for it;

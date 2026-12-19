@@ -8,7 +8,7 @@ Documentation: [secret](https://runy.dev/kinds/secret/).
 
 ## Spec
 
-Give exactly one source:
+Give at most one source. (Unreleased) A secret with none is a [stub](#stubs):
 
 | field | meaning |
 |---|---|
@@ -37,6 +37,20 @@ spec:
 ```
 
 A value is UTF-8 text and MUST NOT be empty. A trailing `\n` or `\r\n` is dropped once from a command's output and from a file. A change of `inject` is a new revision, like a new value.
+
+## Stubs
+
+(Unreleased) A secret whose spec has no source, or an empty `encrypted` (`""`), is a stub: a document committed before its value is set, with its `inject` and comments. `runy check` accepts it with no error and no warning. The daemon resolves no value and the secret is `Error` with the message `no value yet: runy secret set <name>` (with `-n <namespace>` outside the top level); its readers wait, as for any secret without a value. `runy secret set <name>` writes the `encrypted` value into the stub, keeping the rest of the document, and has the daemon read the files again: the secret resolves and its readers start, without a restart of the daemon. `runy secret ls` shows a stub's source as `none`, `runy secret get` says it has no value yet, and `runy secret rekey` skips it.
+
+```yaml
+# A stub: `runy secret set forge` writes its value here.
+kind: secret
+name: forge
+spec:
+  inject:
+    hosts: [git.example.com]
+    value: "token {value}"
+```
 
 ## Naming
 
@@ -68,7 +82,8 @@ The value is resolved when the resource starts, when its spec changes and on the
 
 | message | cause |
 |---|---|
-| ``set exactly one of `encrypted`, `command`, `file` and `env` `` | none or more than one source |
+| ``set at most one of `encrypted`, `command`, `file` and `env` `` | more than one source (Unreleased; before: ``set exactly one of ...``, also for none) |
+| `no value yet: runy secret set <name>` | a [stub](#stubs) (Unreleased) |
 | ``a secret's name and namespace are ASCII letters, digits, `.`, `_` and `-` `` | a name outside the naming rule |
 | `` `x` is not a host name (no scheme, port or path) `` | an `inject.hosts` entry that is not a bare host |
 | `` `x` is not a header name `` | an invalid `inject.header` |

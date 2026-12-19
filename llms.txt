@@ -67,19 +67,19 @@ Full pages: https://runy.dev/concepts/workspaces/ https://runy.dev/concepts/reso
 One file holds documents separated by `---`.
 
 ```yaml
-kind: port                       # see Kinds; `vm`, `agent` alone are errors listing their kinds
-name: web                        # unique per kind within a namespace
+kind: port      # see Kinds; `vm`, `agent` alone are errors listing their kinds
+name: web       # unique per kind within a namespace
 spec: { preferred: 3010 }
 ---
 kind: process
 name: web
-namespace: api                   # optional
-autorun: true                    # optional, default true
-needs:                           # optional: all truthy before the resource is applied
+namespace: api  # optional
+autorun: true   # optional, default true
+needs:          # optional: all truthy before the resource is applied
   - ${ process.build.status.exit_code === 0 }
-children:                        # optional owned resources
+children:       # optional owned resources
   - { kind: port, name: debug }
-spec:                            # any string may hold ${ ... }
+spec:           # any string may hold ${ ... }
   cmd: pnpm
   args: [dev, --port, "${ port.web }"]
 ```
@@ -113,12 +113,12 @@ Unknown spec keys are rejected.
 kind: process
 name: web
 spec:
-  cmd: pnpm                          # required; daemon PATH or relative to cwd
-  args: [dev, --port, "${ port.web }"]   # default []
-  env: { NODE_ENV: development }     # added to the daemon's environment
-  cwd: web                           # relative to the checkout root
-  restart: never                     # default
-  watch: { include: ["src/**"], exclude: ["**/*.snap"] }   # changes restart it; needs watchman
+  cmd: pnpm           # required; daemon PATH or relative to cwd
+  args: [dev, --port, "${ port.web }"]  # default []
+  env: { NODE_ENV: development }  # added to the daemon's environment
+  cwd: web            # relative to the checkout root
+  restart: never      # default
+  watch: { include: ["src/**"], exclude: ["**/*.snap"] }  # changes restart it; needs watchman
   health: { web: { http: { port: "${ port.web }", path: / }, failures: 60 } }
   journal: { max_lines: 1000 }
 ```
@@ -131,8 +131,8 @@ spec:
 kind: port
 name: web
 spec:
-  preferred: 3010                    # default none
-  range: [3000, 3999]                # default; searched when preferred is taken
+  preferred: 3010      # default none
+  range: [3000, 3999]  # default; searched when preferred is taken
   domains: [web.localhost, https://web.example.dev]   # default []
 ```
 
@@ -232,14 +232,14 @@ Full pages: https://runy.dev/kinds/vm-instance/ https://runy.dev/kinds/vm-templa
 kind: pipeline
 name: tickets
 spec:
-  template: devbox            # required: the template of new ticket vms
-  vm: { memory: 8192 }        # instance keys a new ticket vm gets
-  awake: 2                    # default 2: vms awake at once
+  template: devbox      # required: the template of new ticket vms
+  vm: { memory: 8192 }  # instance keys a new ticket vm gets
+  awake: 2              # default 2: vms awake at once
   sleep: { after: 30m, how: pause, wake: [tickets, routes, ssh], hold: 20s }   # after: duration|never; how: pause|stop
-  agent: worker               # the agent.instance in each vm told about its tickets
+  agent: worker         # the agent.instance in each vm told about its tickets
 ```
 
-- Its vms say `pipeline: <name>`; `runy vm run --ticket` joins the checkout's (`--pipeline`, `--no-pipeline`). A vm is idle with no ssh, `runy -m`, page, busy cpu (over 5 % of capacity) or working agent for `sleep.after`; at the limit the idlest sleeps for the waker or it waits (`waits for a slot: ...`).
+- Its vms say `pipeline: <name>`; `runy vm run --ticket` joins the checkout's one that no declared vm names (`--pipeline`, `--no-pipeline`). A vm is idle with no ssh, `runy -m`, page, busy cpu (over 5 % of capacity) or working agent for `sleep.after`; at the limit the idlest sleeps for the waker or it waits (`waits for a slot: ...`).
 - With `agent`, each vm's agent gets one message `[tickets of <vm>@<host>]`: assigned tickets (description, comments, artifacts), comments, moves, removals and artifact changes by others; once each. When the agent is `failed` or `done`, each open ticket gets a comment by `agent:runy@<host>`, and a person's comment restarts a failed one.
 - Status `summary` (`2 of 2 awake, 1 asleep`), `vms[]` with `state` (`awake`, `sleeping`, `asleep`, `waiting`, `waking`), tickets, agent, `stuck`. A stopped pipeline sleeps nothing more.
 
@@ -289,7 +289,7 @@ Other keys: `name` (machine name; resource name), `ssh_args` (`[]`), `transport`
 
 ### secret
 
-Exactly one source: `encrypted` (armored age file; `runy secret set`), `command` (`sh -c` in the root, stdout minus one trailing newline, 30 s), `file` (minus one trailing newline; `~` allowed), `env`. Optional `inject`: `hosts` (required; the gateway uses the first), `header` (`Authorization`), `value` (`Bearer {value}`).
+At most one source: `encrypted` (armored age file; `runy secret set`), `command` (`sh -c` in the root, stdout minus one trailing newline, 30 s), `file` (minus one trailing newline; `~` allowed), `env`. Optional `inject`: `hosts` (required; the gateway uses the first), `header` (`Authorization`), `value` (`Bearer {value}`).
 
 ```yaml
 kind: secret
@@ -299,7 +299,7 @@ spec:
   inject: { hosts: [api.anthropic.com], header: x-api-key, value: "{value}" }
 ```
 
-Names: ASCII letters, digits, `.`, `_`, `-`; DNS labels with `inject`. Status `{ value (placeholder), source, revision, url }`. Readers are `Pending` until resolved. Common error: ``not a recipient: add `age1...` to the workspace's recipients and run `runy secret rekey` where the value can be read``.
+Names: ASCII letters, digits, `.`, `_`, `-`; DNS labels with `inject`. Status `{ value (placeholder), source, revision, url }`. Readers are `Pending` until resolved. No source or `encrypted: ""`: a stub, valid, `Error` `no value yet: runy secret set <name>` until `set` fills it. Common error: ``not a recipient: add `age1...` to the workspace's recipients and run `runy secret rekey` where the value can be read``.
 
 ### task
 
