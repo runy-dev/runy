@@ -44,7 +44,7 @@ runy workspace trash|restore [<workspace>] # trashed: read-only; dropped by each
 - A write in a checkout without one exits 1: ``<checkout> has no workspace yet: run `runy workspace create` in it first``. The config `id` wins over the daemon's record.
 - Peer states: `current`, `behind`, `offline` (20 s), `not taken`, `no documents`. `-w` on `board`, `ticket`, `file`, `artifact`, `workspace` also takes an id, a unique prefix or a title.
 
-**Sources.** Folders whose `*.yaml`/`*.yml` (any depth, no symlinks) hold resources. `runy load [--ns api] services/api/.runy` (watched, remembered), `runy unload <dir>`, `runy sources`. Config sources cannot be unloaded; sources may not overlap. Config `contexts` (named source lists) load only by `runy load --context <n>` or a vm's `contexts`.
+**Sources.** Folders whose `*.yaml`/`*.yml` (any depth, no symlinks) hold resources. `runy load [--ns api] services/api/.runy` (watched, remembered), `runy unload <dir>`, `runy sources`. Config sources cannot be unloaded; sources may not overlap. Config `contexts` (named source lists) load only by `runy load --context <n>` or a vm's `contexts`. The config is watched too: an edit applies ~1 s later.
 
 **Namespaces.** A document's namespace is its `namespace:` key, else its source's default, else the top level `_`.
 - Ids are `<namespace>/<kind>/<name>`; top level `_/<kind>/<name>`, typed `<kind>/<name>`. `port/web` and `process/web` may coexist.
@@ -58,7 +58,7 @@ runy workspace trash|restore [<workspace>] # trashed: read-only; dropped by each
 
 **Children.** `children: [{ kind, name, spec?, needs?, children? }]`: `ssh` under `vm.instance/sandbox` is `port/sandbox.ssh` (read as `port["sandbox.ssh"]`), runs exactly when its parent does; `start`, `stop`, `apply`, `delete` on it are refused.
 
-**Signals.** `runy signal <id> <signal>`, `runy signal workspace restart` (re-reads files and `env`). `process`: `restart`, `stop`; `vm.instance`: also `setup`, `sync`, `pack`; `vm.template`: `build`, `adopt`, `remove`, `prune`; `task`: `run`, `{"cancel":"<run id>"}`; `worktree`: `setup`; `box`: `setup`, `restart`; `port`, `file`, `secret`: `restart`; `agent.instance`: `{"send":{"text":"..."}}`, `interrupt`, `restart`. `folder`, `watcher`, `pipeline` ignore signals. A stop sends SIGTERM to the process group, SIGKILL after 5 s.
+**Signals.** `runy signal <id> <signal>`, `runy signal workspace restart` (re-reads config, files and `env`). `process`: `restart`, `stop`; `vm.instance`: also `setup`, `sync`, `pack`; `vm.template`: `build`, `adopt`, `remove`, `prune`; `task`: `run`, `{"cancel":"<run id>"}`; `worktree`: `setup`; `box`: `setup`, `restart`; `port`, `file`, `secret`: `restart`; `agent.instance`: `{"send":{"text":"..."}}`, `interrupt`, `restart`. `folder`, `watcher`, `pipeline` ignore signals. A stop sends SIGTERM to the process group, SIGKILL after 5 s.
 
 Full pages: https://runy.dev/concepts/workspaces/ https://runy.dev/concepts/resources/
 

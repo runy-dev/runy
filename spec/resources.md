@@ -133,7 +133,7 @@ A signal is a word, or a JSON object for a signal with arguments. The signals ea
 | `agent.instance` (Unreleased) | `send`, `interrupt`, `restart` |
 | `port`, `file`, `secret` | `restart` |
 
-`workspace restart` re-reads every resource file and re-snapshots the environment that `${ env }` reads. A signal a kind does not take is ignored, except for a template and the agent kinds, which answer it with an error.
+`workspace restart` re-reads the config and every resource file and re-snapshots the environment that `${ env }` reads. A signal a kind does not take is ignored, except for a template and the agent kinds, which answer it with an error.
 
 Stopping a process sends `SIGTERM` to its process group, waits five seconds and sends `SIGKILL`. Ports release their value and their domains.
 
@@ -203,6 +203,8 @@ runy sources                                   # PATH, NAMESPACE, FILES, RESOURC
 - Two sources may not overlap: loading a folder inside or around an existing source is refused. Loading an already loaded folder is not an error. Loading it with another namespace is refused.
 - The `resources` key of older configs is ignored, with a warning in the workspace journal.
 - A source folder that goes away is shown with the state `missing: <why>`. Its resources keep running on their last documents.
+- (Unreleased) The daemon watches the config file as it watches the sources. When it changes (edited, created, replaced or deleted), the daemon reads it again about a second after the last change, as the `restart` signal does: `sources` and `contexts` take effect, and resources whose documents did not change keep running. A change of the source files that comes with it, as in a `git checkout` or `git pull`, is read after the config, so a file is not loaded through a source the new config no longer lists. Without a file watcher the config is read again only when the workspace starts, on `restart`, and on `runy load --context` and `runy unload --context`.
+- (Unreleased) A config that does not parse changes nothing: the sources and contexts last read stay, and the workspace carries the diagnostic `the workspace config <path> is invalid: <error>; its sources and contexts are those last read` until it parses again. A config that is deleted changes nothing either: the sources stay as they were (see [Checkouts](#checkouts) for a checkout whose config stays missing).
 
 ### Contexts
 
@@ -224,7 +226,7 @@ runy unload --context desk    # stop loading it, removing its resources
 ```
 
 - A context's name is a lowercase letter, then lowercase letters, digits and `-`, at most 63 characters. Another name makes the config invalid. An entry that is not a path or a `{ "path", "namespace" }` object makes it invalid too. A folder that does not exist is a warning, as for `sources`.
-- The daemon remembers a loaded context by name, per workspace, across restarts. It reads the context's entries from the config each time it reads the config: when the workspace starts, on the workspace's `restart` signal, and on every `runy load --context` and `runy unload --context`. An edit of a loaded context's entries applies then.
+- The daemon remembers a loaded context by name, per workspace, across restarts. It reads the context's entries from the config each time it reads the config: when the workspace starts, when the config file changes, on the workspace's `restart` signal, and on every `runy load --context` and `runy unload --context`. An edit of a loaded context's entries applies then.
 - `runy load --context` refuses a name the config does not define: ``the workspace config defines no context `x` (contexts: desk, sandbox)``. Loading a loaded context again is not an error.
 - A loaded context that the config no longer defines loads nothing. The workspace carries the diagnostic ``context `x` is loaded but the workspace config does not define it; it loads nothing`` until the config defines it again or it is unloaded.
 - A folder named with the same namespace by `sources` and a context, by two contexts, or by a context and `runy load`, is one source, read once and kept while any of them wants it. The same folder with another namespace, or a folder inside or around another source, overlaps: it is dropped with a warning, as for `sources`.
