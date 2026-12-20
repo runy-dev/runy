@@ -119,7 +119,7 @@ Each line of standard output is one JSON object; an empty line is skipped.
 
 ### What is told
 
-A task feed tells one vm. A pipeline with a task feed and more than one vm tells none of them: `runy check` refuses a pipeline that more than one declared vm names (``pipeline integrator: a task feed tells one vm, and 2 vms name this pipeline``), and while the pipeline has more than one vm at run time, its status's `feed.error` says the same and nothing is sent. Items addressed to a vm are left for later.
+Without routing ([0011](0011-pipeline-routing.md)), a task feed tells one vm. A pipeline with a task feed and more than one vm, and without routing, tells none of them: `runy check` refuses a pipeline without routing that more than one declared vm names (``pipeline integrator: a task feed tells one vm, and 2 vms name this pipeline``), and while such a pipeline has more than one vm at run time, its status's `feed.error` says the same and nothing is sent. 0011's routing is how items are given to several vms.
 
 `runy vm run --ticket` never joins a pipeline with a task feed: its vm's ticket would never be told. Without `--pipeline` such a pipeline is not chosen, and `--pipeline integrator` is refused: ``pipeline integrator is fed by a task, so it tells its vm no tickets; name another pipeline, or none with --no-pipeline``.
 
@@ -208,18 +208,18 @@ The pipeline's status gains `feed`:
 |---|---|
 | `feed.input` | `board` or `task` |
 | `feed.task` | the task's id |
-| `feed.state` | `ok`, `running`, `failing` (the last run failed), `waiting` (no good run since the start) or `blocked` (the task cannot run, or the pipeline has more than one vm) |
+| `feed.state` | `ok`, `running`, `failing` (the last run failed), `waiting` (no good run since the start) or `blocked` (the task cannot run, or, without routing (0011), the pipeline has more than one vm) |
 | `feed.items` | the last good list without `text`: `{ id, version, title }`, `version` being `null` when derived. `runy feed` prints the texts |
 | `feed.last_run` | `{ id, at, took, result, items }`; `result` is `ok`, `exit <n>`, `timed out`, `cancelled`, `interrupted`, `busy`, `invalid` or `not started` |
 | `feed.last_good`, `feed.next` | unix ms of the last good run and of the next run |
-| `feed.failures`, `feed.error` | failed runs in a row and the last one's error, or why the feed is blocked |
+| `feed.failures`, `feed.error` | failed runs in a row and the last one's error, or why the feed is blocked, such as several vms without routing (0011) |
 | `vms[].told` | `<n> of <m> items` the vm's agent was told at their current version |
 
 With the board `feed` is `{ "input": "board" }`. `runy ps` adds the feed to the summary: `1 of 1 awake · feed 2 items, 3m ago`, or `feed failing: exit status 1 (3 runs)`. The console's pipeline page shows the items with their versions, the last runs (linked to the task's) and what the agent was told.
 
 ### Checks
 
-`runy check` and the daemon refuse, on the pipeline: a `feed` that is not a mapping, a key the table does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and a task feed that more than one declared vm names.
+`runy check` and the daemon refuse, on the pipeline: a `feed` that is not a mapping, a key the table does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and, without routing (0011), a task feed that more than one declared vm names.
 
 ## Compatibility
 
@@ -238,8 +238,8 @@ The integrator's poller migrates by being replaced. Its listing becomes a task w
 - **The agent polls by itself.** It spends turns and money on every poll, it cannot poll while its vm sleeps, and what it was told is in a conversation that a new agent does not have.
 - **Keeping the external poller.** What it duplicates is what this proposal moves into the pipeline, and its record of what was told cannot follow the agent.
 - **A program that prints only changes, keeping its own state.** That is the poller's state file again. A stateless list lets runy own what was told, per agent.
-- **Telling every vm of the pipeline every item.** Several agents would each take up the same request. Until an item can name its vm, a task feed tells one.
-- **Assigning items to vms by runy,** one item per vm as tickets are. It needs a rule for which vm takes an item, when a vm is made for one and when it is deleted, which is what the board already is. A feed that needs it can make tickets instead.
+- **Telling every vm of the pipeline every item.** Several agents would each take up the same request. Without routing a task feed tells one vm; [0011](0011-pipeline-routing.md) gives items to several.
+- **Assigning items to vms in this proposal.** It needs a rule for which vm takes an item, when a vm is made for one and when it is deleted. [0011](0011-pipeline-routing.md) gives that rule, for tickets and task items alike.
 
 ## Open questions
 
@@ -254,7 +254,6 @@ Later, outside this proposal:
 
 - **Several inputs per pipeline**, for instance the board and a task, as more keys of `feed`.
 - **Push instead of poll:** an input that a call to the daemon or a long-running program updates, with the same items and the same record.
-- **Items addressed to a vm:** an optional `vm` key naming one of the pipeline's vms, so a task feed with several vms tells an item only to that vm, and the one-vm rule goes. Until then `vm` is an unknown key and makes a run invalid, so adding it later changes no list that works today.
 
 ## Status
 

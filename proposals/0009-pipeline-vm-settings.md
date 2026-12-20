@@ -234,7 +234,7 @@ A hook names the hub's resources through expressions, rendered on the hub, and h
 
 ### A long-lived vm of its own pipeline
 
-A single vm with a role of its own, such as the integrator, stays a `vm.instance` declared in a file that names its pipeline. Its pipeline is then its home, as today: `runy vm run --ticket` does not choose it unless asked. The vm's document carries its life (removing it deletes the machine), and the pipeline still creates and deletes nothing. What changes is that the vm takes the pipeline's template and settings, so its document holds only what is its own, such as `machine`.
+A single vm with a role of its own, such as the integrator, stays a `vm.instance` declared in a file that names its pipeline. Its pipeline is then its home, as today: `runy vm run --ticket` does not choose it unless asked. The vm's document carries its life (removing it deletes the machine), and the pipeline, without the routing of [0011](0011-pipeline-routing.md), still creates and deletes nothing. What changes is that the vm takes the pipeline's template and settings, so its document holds only what is its own, such as `machine`.
 
 ### Diagnostics
 
@@ -278,7 +278,7 @@ Migrating a template's role grants is moving their entries from the template's `
 
 - **Enabling namespaces with a flag on a context entry** (`{ "path": ..., "namespace": "integrator", "enabled": true }`). The config is shared by every daemon that loads the context, including one where a person loads it by hand, and every vm that loads the context would have the namespace on. The role, not the config, knows whether a namespace should run.
 - **Enabling every namespace that a context loaded by the hub brings.** It would turn the product stacks on in every ticket's vm, where they are meant to stay off until the agent enables the ones its ticket needs.
-- **A pipeline that makes its one vm** (`awake: 1` with a fixed name). A pipeline creates and deletes nothing, and a vm whose existence depends on another resource's keys would be deleted by an edit of them. A declared document keeps the vm's life where it is read.
+- **A pipeline that makes its one vm** (`awake: 1` with a fixed name). A pipeline without the routing of [0011](0011-pipeline-routing.md) creates and deletes nothing, and a vm whose existence depends on another resource's keys would be deleted by an edit of them. A declared document keeps the vm's life where it is read.
 - **Keeping the copy at creation, and fixing only `env`.** A change to the role would still not reach the vms that exist, and declared vms would still repeat the pipeline.
 - **Applying an inherited change at once.** One edit of a pipeline would restart every vm of it, or stop the agents of all of them in the middle of a turn.
 - **Recreating a machine for an inherited identity change by itself.** A machine's disk holds work that is not pushed, and one edit of a template or a pipeline would delete it on every vm.
