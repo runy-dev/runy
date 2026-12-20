@@ -87,6 +87,8 @@ spec:
 
 The integrator's document names its pipeline and its machine. Its template, size, contexts, grants, tasks and the hook that points its clone at the forge come from the pipeline, its daemon enables `integrator` when the hub registers its workspace, and the pipeline tells the agent `integrator/integrator` in it. A vm made for a ticket gets the stacks' grants from `tickets`, and the integrator does not.
 
+The pipeline `integrator` is in the hub's namespace `integrator`, which has to be enabled on the hub (`runy ns enable integrator`) for the vm to take its settings. While it is disabled the vm keeps the settings it last took, see [When the pipeline cannot give its settings](#when-the-pipeline-cannot-give-its-settings).
+
 ### What a pipeline's `vm` sets
 
 | key | from a pipeline |
@@ -108,13 +110,15 @@ The integrator's document names its pipeline and its machine. Its template, size
 
 ### The pipeline's agent
 
-`agent` names the `agent.instance` in each vm's first workspace that the pipeline tells about the vm's work: `<name>` for one at the top level, as today, or `<namespace>/<name>` for one in a namespace, the form `runy agent send` takes. Each part is 1 to 63 ASCII letters, digits, `-` and `_`. Anything else is an error of the pipeline: ``pipeline integrator: `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`, as for a name the guest does not have. The proposal for pipeline feeds uses the same `agent`.
+`agent` names the `agent.instance` in each vm's first workspace that the pipeline tells about the vm's work: `<name>` for one at the top level, as today, or `<namespace>/<name>` for one in a namespace, the form `runy agent send` takes. Each part is 1 to 63 ASCII letters, digits, `-` and `_`. Anything else is an error of the pipeline: ``pipeline integrator: `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket when the agent stops, it writes the form it was given: ``The agent integrator/integrator in the vm integrator stopped working on this ticket ...``. An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`, as for a name the guest does not have. The proposal for pipeline feeds uses the same `agent`.
 
 ### Which vms take them
 
-A `vm.instance` made from a template whose `pipeline` names a declared pipeline takes its settings, however it was made: declared in a resource file, applied by `runy apply`, or made for a ticket by `runy vm run --ticket` or New VM… on a ticket. A vm that names a pipeline and no `template`, `branch`, `from` or `image` is made from the pipeline's `template`, so a declared vm no longer repeats it. A branch that names a pipeline in its own document takes the pipeline's settings between its source's and its own; a branch still does not inherit its source's `pipeline`.
+A `vm.instance` made from a template whose `pipeline` names a declared pipeline takes its settings, however it was made: declared in a resource file, applied by `runy apply`, or made for a ticket by `runy vm run --ticket` or New VM… on a ticket. A vm that names a pipeline and no `template`, `branch`, `from`, `image` or `smolvm.smolfile` is made from the pipeline's `template`, so a declared vm no longer repeats it.
 
-A vm made from an image or a pack (`image`, `from`, `smolvm.smolfile`) that names a pipeline takes only its sleep from it, as today, and the vm shows ``pipeline tickets gives its vm settings only to vms of a template or branches; this vm takes only its sleep`` when the pipeline's `vm` is not empty.
+A branch takes its role through its source: the source's spec, which a branch inherits, already holds the source's template and pipeline layers. A branch's own `pipeline` gives it the pipeline's sleep and nothing else, whether it names the source's pipeline or another, so the pipeline's layer is never applied twice and its start hooks never run twice. A branch still does not inherit its source's `pipeline`.
+
+A vm made from an image or a pack (`image`, `from`, `smolvm.smolfile`) that names a pipeline takes only its sleep from it, as today, and the vm shows ``pipeline tickets gives its vm settings only to vms of a template; this vm takes only its sleep`` when the pipeline's `vm` is not empty. A branch whose own `pipeline` has a `vm` shows ``a branch takes its role from its source; pipeline tickets gives it only its sleep``.
 
 A vm made for a ticket no longer gets a copy of the pipeline's keys in its document. The document holds what the request set (`pipeline`, the ticket's `env`) and the `template` written when it was made, as today, and the rest is read from the pipeline each time the vm's spec is rendered.
 
@@ -137,7 +141,7 @@ Meanwhile a running vm goes on as it was applied, and it sleeps and wakes from a
 
 ### The layers
 
-A vm's spec is made of three layers, in order: the template (the image and its build), the pipeline (the role), the instance (one vm). For a branch they are the source, the pipeline and the branch. Each later layer goes over the earlier ones by the rules that already hold between a template and an instance:
+A vm's spec is made of three layers, in order: the template (the image and its build), the pipeline (the role), the instance (one vm). A branch has two: its source's spec, with the source's layers in it, and its own. Each later layer goes over the earlier ones by the rules that already hold between a template and an instance:
 
 | key | rule |
 |---|---|
@@ -177,7 +181,7 @@ A template follows another rule. Its expressions are read in the namespace of th
 - **An edit does not run again.** A vm that passed an earlier list does not run the new one by itself. Its status says ``create hooks: ran an earlier list of pipeline integrator/integrator; `setup` runs the current one``. New vms, and vms that never passed any, get the current list.
 - **A failure.** A failing create hook stops the list; the start hooks wait, `ready` is `false`, and the vm is `Error` with ``create hook 1 (pipeline integrator/integrator) failed: ...``. Its next start or `setup` runs the list again. A vm that is not ready is told nothing by its pipeline: the changes for its agent add up and are told once it is ready.
 - **Leaving.** A vm that leaves the pipeline runs nothing: what the hooks did stays on its disk.
-- **Branches.** A branch starts from its source's disk and record: a branch that names the pipeline runs the list when its source has not passed the same text.
+- **Branches.** A branch starts from its source's disk and record, and runs no create hooks: its role, and what set it up, are its source's.
 
 The hook that points a clone at the forge is a create hook: it has to run once per vm, before the agent uses the clone.
 
@@ -188,9 +192,9 @@ A change to an inherited layer, the pipeline's `vm` or the template's spec, is a
 - adding or taking away a `proxy` or `resource` entry of `secrets`, or a task, is applied at once. The guest asks again for what it was refused, and its next request for what was taken away is refused;
 - a change that the machine can only take by being made again is never applied by itself, see below.
 
-A change to the vm's own document applies as it does today.
+A change to the vm's own document applies at once, as it does today. While an inherited change is held, such an edit applies the whole current render at once, the held change included, as `restart` does; only what waits for `recreate` stays held.
 
-**Idle.** A vm is idle for this when it is not running (stopped or asleep: the held change applies when it next starts or wakes, before its link), or when for two minutes none of the vm's activity happened: an ssh session through the proxy, a `runy -m` connection, a page opened on one of its names, a metrics sample over the busy threshold (see [vm-instance.md](../spec/kinds/vm-instance.md#sleep)). When the vm's pipeline runs and has an `agent`, an agent at work (running a turn or with queued messages) counts as activity too. The vm tracks this itself, so a vm whose pipeline is stopped is still judged.
+**Idle.** A vm is idle for this when it is not running (stopped, or asleep by a stop: the held change applies when it next starts, before its link), or when for two minutes none of the vm's activity happened: an ssh session through the proxy, a `runy -m` connection, a page opened on one of its names, a metrics sample over the busy threshold (see [vm-instance.md](../spec/kinds/vm-instance.md#sleep)). When the vm's pipeline runs and has an `agent`, an agent at work (running a turn or with queued messages) counts as activity too. The vm tracks this itself, so a vm whose pipeline is stopped is still judged. A vm asleep by a pause is not idle for this: it wakes where it was, its processes running, and a held change that needs a restart, such as `env`, stays held until it has run and been quiet for two minutes. The two minutes are fixed.
 
 When the held change applies, each key follows the classes of [in-place updates](../spec/kinds/vm-instance.md#in-place-updates):
 
@@ -205,7 +209,7 @@ When the held change applies, each key follows the classes of [in-place updates]
 
 **No recreate by itself.** A change from an inherited layer that makes the machine again (a `credential` entry added, changed or taken away, `egress.deny`, `egress.block_private`, a template's `driver` or other identity key) is held with `waits: recreate` until a person sends the new `recreate` signal (`runy signal vm.instance/<name> recreate`), which makes the machine again as an identity change does today, or is refused on a `persistent` vm as today. Until then the machine keeps what it has: a credential taken away stays usable in it until it is made again. Vms made afterwards get the change. The rest of a held change does not wait for the recreate: it applies once the vm is idle.
 
-**The status.** While a change is held, the vm's status has `held: { keys, since, waits }`, `waits` being `idle` (with what keeps it busy, `agent running`) or `recreate`. The journal says ``pipeline tickets changed env, contexts: held until dsk-57 is idle`` and ``held changes applied: env, contexts``. (`held` is the vm's own; the pipeline's status keeps its `vms[].pending`, the changes not told to an agent yet.)
+**The status.** While a change is held, the vm's status has `held: { keys, since, waits }`, `waits` being `idle` (with what keeps it busy, `agent running`) or `recreate`. The journal says ``pipeline tickets changed env, contexts: held until dsk-57 is idle`` and ``held changes applied: env, contexts``. (`held` is the vm's own; the pipeline's status keeps its `vms[].pending`, the changes not told to an agent yet.) `runy ps` shows it after the vm's status: `running · held: env, contexts (until idle)` or `held: credential (recreate)`. `runy vm recreate <name>` sends the `recreate` signal and prints `<id>: made again`, or the refusal for a `persistent` vm.
 
 ### Namespaces the hub enables
 
@@ -224,7 +228,7 @@ The rule that a namespace loaded through a context starts disabled is unchanged.
 
 A hook names the hub's resources through expressions, rendered on the hub, and holds no values.
 
-- **The gateway inside a machine.** A secret's `status.url` is the gateway's address on the hub, with `:<proxy port>` when the hub's proxy does not listen on 80, and that port is the hub's, not the machine's. A secret's status gains `host`, the gateway's host name without a scheme or a port (`forge.secret.localhost`), published with `url`, which does not wait for the value either. In a machine the gateway is served by the machine's own proxy, which listens on port 80 unless the vm's `env` sets `RUNY_PROXY_ADDR`. A hook writes `http://${ secret.forge.status.host }/...`, and `runy check` warns about a hook that uses `status.url`: ``pipeline integrator: vm.hooks.create[0] uses the gateway's url on the hub, whose port need not be the machine's; use `http://${ ns._.secret.forge.status.host }` ``.
+- **The gateway inside a machine.** A secret's `status.url` is the gateway's address on the hub, with `:<proxy port>` when the hub's proxy does not listen on 80, and that port is the hub's, not the machine's. A secret's status gains `host`, the gateway's host name without a scheme or a port, ending in the hub's base domain (`forge.secret.localhost` with the default base domain `localhost`), published with `url`, which does not wait for the value either. In a machine the gateway is served by the machine's own proxy, which listens on port 80 unless the vm's `env` sets `RUNY_PROXY_ADDR`. A hook writes `http://${ secret.forge.status.host }/...`, and `runy check` warns about a hook that uses `status.url`: ``pipeline integrator: vm.hooks.create[0] uses the gateway's url on the hub, whose port need not be the machine's; use `http://${ ns._.secret.forge.status.host }` ``.
 - **Plain values.** A value that is not secret, such as the repository's path on the forge, is an `env` key of the pipeline, which the hooks get.
 - **Secret values.** A secret's value is never put into a hook. A placeholder in a hook stays a placeholder in the machine, as in a vm's `env`, and `runy check` warns: ``pipeline integrator: vm.hooks.create[0] holds the placeholder of secret forge, which stays a placeholder in the machine; grant it under `secrets` with `proxy: true` and use its gateway``.
 
@@ -244,7 +248,7 @@ A single vm with a role of its own, such as the integrator, stays a `vm.instance
 | pipeline | warnings of hooks that use the hub's `status.url` or hold a placeholder |
 | vm | `Pending` or `Error` while its pipeline is missing, invalid or in a disabled namespace, see [When the pipeline cannot give its settings](#when-the-pipeline-cannot-give-its-settings) |
 | vm | ``made from template devbox, and pipeline ... now names devbox-large: ...`` (an error) |
-| vm | ``pipeline tickets gives its vm settings only to vms of a template or branches; this vm takes only its sleep`` |
+| vm | ``pipeline tickets gives its vm settings only to vms of a template; this vm takes only its sleep``, and for a branch ``a branch takes its role from its source; pipeline tickets gives it only its sleep`` |
 | vm | ``create hook 1 (pipeline integrator/integrator) failed: ...``, ``start hook 3 (pipeline integrator/integrator) failed: ...`` |
 | vm | ``create hooks: ran an earlier list of pipeline integrator/integrator; `setup` runs the current one`` |
 | vm status | `held: { keys, since, waits }` while a change waits for the vm to be idle or for `recreate` |
@@ -262,9 +266,11 @@ A pipeline's `vm.hooks.create` was copied into a ticket's vm and ignored there. 
 
 A vm declared in a file that names a pipeline gains the pipeline's settings on the first render after the upgrade, held until it is idle like any inherited change. For a pipeline whose `vm` is empty nothing changes.
 
+Template edits that applied at once before, such as `ports`, `hooks.start` or `env`, now wait for the vm to be quiet for two minutes. A vm with an ssh session open for good takes them only on `restart`, or with the next edit of its own document. `runy ps` shows what a vm holds from the start.
+
 An inherited change that recreates a machine is now held for the `recreate` signal. Before, an identity change that an instance inherits from its template, such as a changed `credential` entry or `egress.deny`, recreated its machine; it now waits.
 
-`agent` with a bare name means what it meant. `namespaces`, the `recreate` signal and a secret's `status.host` are new. An older hub reports `namespaces` as an unknown key of the vm's spec and refuses `agent` with a `/`. A guest daemon follows the hub's build, so the guest understands the list the hub sends.
+`agent` with a bare name means what it meant. `namespaces`, the `recreate` signal, `runy vm recreate` and a secret's `status.host` are new. An older hub reports `namespaces` as an unknown key of the vm's spec and refuses `agent` with a `/`. A guest daemon follows the hub's build, so the guest understands the list the hub sends.
 
 Migrating a template's role grants is moving their entries from the template's `secrets` to the pipeline's `vm.secrets`. Entries with `resource` or `proxy` are applied at once and do not restart a vm. A `credential` entry moved this way is the same binding for the pipeline's vms, which keep their machines; the vms of the template that lose it wait for `recreate`.
 
@@ -286,17 +292,20 @@ Migrating a template's role grants is moving their entries from the template's `
 
 ## Open questions
 
-1. Whether an edit of a vm's own document should follow the same rule as an inherited change (held until idle, no recreate by itself), so that the two do not differ.
-2. Whether the two minutes of quiet that make a vm idle for a held change should be a setting of the pipeline.
-3. Whether `runy vm` and the console should offer `recreate` and show held changes beside the vm, beyond the signal and the status.
-4. Whether a pipeline in a disabled namespace should give the settings that do not read into that namespace, instead of none.
+None. Decided in review:
+
+- An edit of a vm's own document stays immediate, and flushes a held change with it.
+- The two minutes of quiet are fixed, not a setting.
+- Held changes show in `runy ps`, and `runy vm recreate` is the command for the signal.
+- A pipeline in a disabled namespace gives all its settings or none; there is no partial render.
 
 Later, outside this proposal:
 
 - **Taking an inherited grant away.** A later layer cannot remove a grant of an earlier one; moving grants from the template to the role covers the case known. An entry that takes a grant away may come later.
 - **Shared settings between pipelines.** Two pipelines of the same role on different drivers (local and cloud) repeat the same `vm` block. The repetition is accepted for now; a way for a pipeline to take another's settings may come later.
+- **The console.** Showing held changes beside a vm and offering `recreate` there.
 - **Pacing.** A held change goes to each vm when that vm is idle, so idle vms take it at the same time. Sending it to one vm at a time may come later.
 
 ## Status
 
-Draft (2026-12-19).
+Draft (2026-12-20).
