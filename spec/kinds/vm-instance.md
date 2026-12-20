@@ -123,9 +123,9 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | field | meaning |
 |---|---|
 | `driver`, `machine`, `image`, `cpus`, `memory` | as configured or reported by the driver |
-| `state` | the driver's (`created`, `running`, `stopped`), `starting` between create and the first `running` seen, `updating` while an in-place update runs, `packing` while a pack is written, `failed` when the resource is `Error`, (Unreleased) `asleep` while the vm sleeps |
+| `state` | the driver's (`created`, `running`, `stopped`, (Unreleased) `unreachable`), `starting` between create and the first `running` seen, `updating` while an in-place update runs, `packing` while a pack is written, `failed` when the resource is `Error`, (Unreleased) `asleep` while the vm sleeps |
 | `pid`, `restarts`, `reason` | the driver's pid, restart count and state reason |
-| `ready` | `true` once the runy binary is in place and the create and start hooks have passed (at once when there are none) |
+| `ready` | `true` once the runy binary is in place and the create and start hooks have passed (at once when there are none). (Unreleased) Each start of the machine, a `restart` signal's included, makes it `false` until they have passed again |
 | `ports` | parsed from the spec's entries. The protocol is `tcp` unless the entry says `/udp`. A bare `PORT` is the same on both sides. `name`, `domain` and `url` are the entry's [proxy name](../names.md#machine-mappings): `name` is `null` for a mapping named by its guest port, `domain` and `url` are `null` for udp |
 | `runy` | `{ version, sha256 }` of the binary copied in, `null` with `runy: false` |
 | `ssh` | `{ domain, port, user, command }` with `ssh`, `null` without |
@@ -148,7 +148,11 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 
 `${ vm.instance.<name> }` reads `status.ready`.
 
-The daemon polls the machine every 5 seconds and publishes again when `state`, `pid`, `reason` or `branchable` changed. A machine found `stopped` on its own, because the workload exited or someone stopped it by hand, is published as `stopped` and not restarted. The `restart` signal or a new apply starts it. The workload's output is streamed to the resource's journal from each start on: a restart does not replay the lines of the previous run.
+The daemon polls the machine every 5 seconds and publishes again when `state`, `pid`, `reason` or `branchable` changed. A machine found `stopped` on its own, because the workload exited or someone stopped it by hand, is published as `stopped` and not restarted. The `restart` signal or a new apply starts it.
+
+(Unreleased) A machine whose process runs but that does not answer the driver (smolvm reports one that does not answer within a few seconds as `unreachable`) is busy, not stopped. `state` is `unreachable`, and the daemon's link is left as it is and connects again once the machine answers. runy never starts, stops, updates or recreates such a machine by itself, since a start would end it and lose the work in it. An ensure that finds it (a new apply, a daemon upgrade) waits, reading the machine again every 5 seconds, and goes on with what it reads once the machine answers. A status the driver fails to read makes the resource `Error` and starts nothing either. The `stop` and `restart` signals stop such a machine, as asked.
+
+The workload's output is streamed to the resource's journal from each start on: a restart does not replay the lines of the previous run.
 
 ## Ensure
 

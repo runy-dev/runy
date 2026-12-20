@@ -188,7 +188,7 @@ runy workspace restore [<workspace>] [--as <name>]
 
 ### Trust
 
-Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the same line: any paired computer reads and writes every workspace document, and can trash or restore a workspace for the whole mesh. Updates from paired computers are checked as described in [Sync](#sync), which does not make them right: a peer can still write content that is valid and wrong.  (Unreleased) Changes made on a console page are checked by the daemon, see [the console board](#the-console-board). (Unreleased) A vm run with `daemon: true` reads every workspace its host holds, adds tickets and comments in any of them with `-w` and works on the tickets it claims: there is no per-vm grant yet, see [From a vm](#from-a-vm). Every paired computer stores every workspace's board and comments unencrypted. Secrets MUST NOT be written into a ticket. The only narrowing is `sync off`, which stops this daemon sending and taking one document.
+Pairing grants control, see [mesh.md](mesh.md#security). Documents follow the same line: any paired computer reads and writes every workspace document, and can trash or restore a workspace for the whole mesh. Updates from paired computers are checked as described in [Sync](#sync), which does not make them right: a peer can still write content that is valid and wrong.  (Unreleased) Changes made on a console page are checked by the daemon, see [the console board](#the-console-board). (Unreleased) A vm run with `daemon: true` reads every workspace its host holds, adds tickets and comments in any of them with `-w` and works on the tickets it claims, from the command line and from the console it serves: there is no per-vm grant yet, see [From a vm](#from-a-vm). Every paired computer stores every workspace's board and comments unencrypted. Secrets MUST NOT be written into a ticket. The only narrowing is `sync off`, which stops this daemon sending and taking one document.
 
 ## Files
 
@@ -414,6 +414,17 @@ A vm claims, releases and works as itself, with its host as custodian. It may ad
 A vm adds, changes and removes the artifacts of the tickets it holds, attaches to such a ticket only an artifact a principal of that vm created, and comments on any artifact. It restores only an artifact that a principal of that vm removed (`plan.md was removed by human:sam@desk: a machine restores only what it removed itself`). It is refused an artifact on no ticket (`a machine adds an artifact to a ticket it holds: name the ticket with --ticket`) and any verdict (`a machine cannot give a verdict on an artifact: do it on the host`). What it adds counts towards its allowance for files, see [Files from a vm](#files-from-a-vm), also when it is a text. `runy artifact wait` in a vm follows the host's board. Each refusal is journaled on the vm.
 
 A daemon inside a vm refuses to start a document of its own. `runy -m <vm> ticket add` run on the host answers that the vm keeps no workspace documents, and to run the command in the vm without `-m` or on the host. `runy workspace show` in a vm says the host.
+
+### The console in a vm
+
+(Unreleased) The console served by the daemon inside a vm run with `daemon: true` shows the host's boards, through the vm's link, so the board looks as it does on the host.
+
+- Its board page lists the workspaces the host holds and follows the host's document of the one it shows, updates included. The checkouts are named without their folders.
+- The page writes as the vm itself, `agent:vm@<machine>.<host>`, whatever user runs the browser. Every write is checked by the host as a write of the vm from the command line is: the refusals and messages above apply unchanged, the page shows the host's message, and each refusal is journaled on the vm. A page in a vm cannot take over a claim, archive, restore or delete a ticket, or change the workspace's title, key or file host.
+- A change shows on the page once the host has stored it. There is no undo or redo on such a page.
+- Moving a workspace to the trash or restoring it is refused with `a machine cannot move a workspace to the trash or restore it: do it on the host`.
+- Files uploaded on the page go to the host, as `runy file add` in the vm does: added by the vm and counted towards its allowance, see [Files from a vm](#files-from-a-vm). The page reads files from the host, by the rules of [How the console reads files](#how-the-console-reads-files).
+- Only the page's requests go to the host. A caller of the vm daemon's API without a page, such as `runy -m <vm>` on the host, is answered as before.
 
 There is no per-vm grant yet: every vm with `daemon: true` reads every workspace its host holds, adds tickets and comments in any of them, and claims tickets in any of them.
 

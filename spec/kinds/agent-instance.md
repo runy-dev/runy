@@ -46,6 +46,8 @@ Claude runs through an adapter, `claude-agent-acp`, whose release holds the `cla
 
 The agent's program runs while there is something to do and stays for the next message. It is signed in as the user is on that computer.
 
+(Unreleased) In a vm the program runs at a lower CPU priority than the vm's daemon, ten steps nicer, and so does every tool it runs. A build or a test suite the agent starts can then take every CPU of the vm while the vm's daemon, its link to the host and the driver's agent in the guest still answer. On a host the program runs at the daemon's priority.
+
 Its environment is the daemon's, with the spec's `env` over it. Variables that begin with `CLAUDE` are left out, since a daemon can have been started from a Claude session and they would be that session's. `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN` and `CLAUDE_CODE_USE_BEDROCK`, `_FOUNDRY` and `_VERTEX` are kept. Others can be set in `env`.
 
 ## Status
