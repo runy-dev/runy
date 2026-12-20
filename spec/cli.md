@@ -134,7 +134,7 @@ runy apply -f <FILE|-> [-n <NAMESPACE>] [--enabled] [--dry-run]
 | `--enabled` | enable the namespaces the batch touched. Prints `namespace <name>: enabled` for each one that changed. Without it nothing is enabled |
 | `--dry-run` | validate and report the outcomes without storing or enabling anything |
 
-Each id is printed as `<id> created`, `configured` or `unchanged`. See [resources.md](resources.md#applying-documents-through-the-api).
+Each id is printed as `<id> created`, `configured` or `unchanged`. See [resources.md](resources.md#applying-documents-through-the-api). (Unreleased) In a vm, an id its hub delivers is refused and nothing of the batch is applied: ``agent.instance/orchestrator is delivered by the hub (the `agent` of pipeline tickets on desk); change it there``.
 
 ## `runy delete`
 
@@ -143,7 +143,7 @@ runy delete <ID>...
 runy delete -f <FILE>
 ```
 
-Removes applied documents, by id or by the ids in a file, and prints `<id> deleted`. An id declared by a resource file is an error naming the file. A child cannot be deleted on its own ("`port/sandbox.ssh` is a child of `vm.instance/sandbox`; delete or edit its parent"). Deleting the parent deletes its children.
+Removes applied documents, by id or by the ids in a file, and prints `<id> deleted`. An id declared by a resource file is an error naming the file. A child cannot be deleted on its own ("`port/sandbox.ssh` is a child of `vm.instance/sandbox`; delete or edit its parent"). Deleting the parent deletes its children. (Unreleased) In a vm, an id its hub delivers is refused with the message of `runy apply`, and nothing is deleted.
 
 ## `runy get`
 

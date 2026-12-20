@@ -108,6 +108,7 @@ EOF
 - Applied documents survive `workspace restart`, daemon restarts and daemon upgrades, and persist until `runy delete`. `runy get <id>` prints one with its source (`applied`).
 - Files win. An id that a file declares cannot be applied. If a file later declares an id that was applied, the file's document is the one that runs and the namespace shows a diagnostic naming the applied document.
 - A top-level resource is always enabled.
+- (Unreleased) In a vm, the documents its hub delivers (the agent of the vm's pipeline, see [kinds/pipeline.md](kinds/pipeline.md#an-agent-the-hub-delivers)) are applied documents with a mark. `runy apply` and `runy delete` refuse their ids, naming what delivers them, `runy get` prints `Source: delivered by the hub (<what delivers it>)`, and `runy ps` shows `(delivered by the hub)`. A file that declares the id still wins.
 
 ## Following the files
 

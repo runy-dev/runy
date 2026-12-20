@@ -38,13 +38,13 @@ spec:
 | `sleep.how` | `pause` | `pause` or `stop`. A pause falls back to a stop when the driver cannot pause or the pause fails |
 | `sleep.wake` | `[feed, routes, ssh]` | what wakes its sleeping vms: `feed` (a change its agent is to be told, of one of its tickets or of an item of a task feed, see [Its agent](#its-agent) and [Its feed](#its-feed)), `routes` (a page opened on one of its names) and `ssh` (a `CONNECT` to one of its names). `runy -m`, `runy vm wake`, `runy vm keep` and the console's Wake always wake. (Unreleased) `feed` is new; `tickets`, the name it had and the default's first entry before, stays as another name for it |
 | `sleep.hold` | `20s` | how long a page opened on a sleeping vm's name is held for the wake before it gets the page that reloads |
-| `agent` | none | the `agent.instance` in each of its vms, in the vm's first workspace, that is told about the vm's tickets (Unreleased): `<name>` for one at the top level, or (Unreleased) `<namespace>/<name>` for one in a namespace, the form `runy agent send` takes. Each part is 1 to 63 ASCII letters, digits, `-` and `_`. Without it nothing is told |
+| `agent` | none | the `agent.instance` in each of its vms, in the vm's first workspace, that is told about the vm's tickets (Unreleased): `<name>` for one at the top level, or (Unreleased) `<namespace>/<name>` for one in a namespace, the form `runy agent send` takes. Each part is 1 to 63 ASCII letters, digits, `-` and `_`. (Unreleased) Or a mapping, `{ template, model, limits, env }`: the hub delivers the agent into each vm, see [An agent the hub delivers](#an-agent-the-hub-delivers). Without it nothing is told |
 | `feed` | `{ board: true }` | (Unreleased) the pipeline's input: the board, or a task whose runs list the items, see [Its feed](#its-feed). With `group`, `board` may be a filter, see [Selecting tickets](#selecting-tickets) |
 | `group` | none | (Unreleased) a constant group, or `{ by: <expression> }`: the pipeline routes, see [Routing](#routing). It needs `agent` |
 | `max_vms` | required with `group` | (Unreleased) the most vms a routing pipeline keeps. A whole number, 1 or more |
 | `retire` | `1d` | (Unreleased) with `group`, how long a vm the pipeline made may have no item before it is deleted: a number with `s`, `m`, `h` or `d`, or `never` |
 
-A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. (Unreleased) So are a `feed` that is not a mapping, a key of it the [feed table](#its-feed) does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and, without `group`, a task feed that more than one declared vm names. (Unreleased) For routing: a `group` that is neither a string nor `{ by }`, an expression that does not parse, holds `${` or throws a `ReferenceError` on sample items (a ticket with a parent, one without, and a task item when the feed is a task), `feed.board` keys not in the [filter table](#selecting-tickets), a `columns` entry that names a column of a kind other than `ready`, `group` without `max_vms` (``pipeline tickets: `group` needs `max_vms`, the most vms it keeps (for instance `max_vms: 4`, twice `awake: 2`)``), `max_vms` or `retire` without `group`, a `max_vms` that is not a whole number of 1 or more, a `retire` that does not parse, and a template or `vm` that gives `persistent: true` (``pipeline tickets: a vm it makes would be persistent and could never be retired; drop `persistent` from the template devbox or the pipeline's vm``). Another exception of the expression is a warning, as is reading a field the item does not have (``group: `item.id` is not a field of a ticket; route by `item.key` ``) and a workspace or column the board does not have. So is an `agent` of another form: `` `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket, it writes the form it was given (`integrator/integrator`). An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`. The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
+A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. (Unreleased) So are a `feed` that is not a mapping, a key of it the [feed table](#its-feed) does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and, without `group`, a task feed that more than one declared vm names. (Unreleased) For routing: a `group` that is neither a string nor `{ by }`, an expression that does not parse, holds `${` or throws a `ReferenceError` on sample items (a ticket with a parent, one without, and a task item when the feed is a task), `feed.board` keys not in the [filter table](#selecting-tickets), a `columns` entry that names a column of a kind other than `ready`, `group` without `max_vms` (``pipeline tickets: `group` needs `max_vms`, the most vms it keeps (for instance `max_vms: 4`, twice `awake: 2`)``), `max_vms` or `retire` without `group`, a `max_vms` that is not a whole number of 1 or more, a `retire` that does not parse, and a template or `vm` that gives `persistent: true` (``pipeline tickets: a vm it makes would be persistent and could never be retired; drop `persistent` from the template devbox or the pipeline's vm``). Another exception of the expression is a warning, as is reading a field the item does not have (``group: `item.id` is not a field of a ticket; route by `item.key` ``) and a workspace or column the board does not have. So is an `agent` of another form: `` `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket, it writes the form it was given (`integrator/integrator`). An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`. (Unreleased) For `agent` as a mapping the errors are those of [its checks](#checks-of-a-delivered-agent). The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
 
 ## Its vm settings
 
@@ -191,6 +191,89 @@ A verdict given with a comment (`runy artifact review --comment`) is told as bot
 - **Deadlines.** Reading a vm's tickets, reaching its daemon, reading its agent and sending to it each have 10 seconds. The pipeline reads its vms apart, at most 8 at once: a vm that is slow to answer holds up only itself.
 - **Asleep.** A sleeping vm with a change to tell is asked for, as a page would ask, when `sleep.wake` has `feed` (or its other name `tickets`); the pipeline wakes it within its limit, and the message is sent once it is awake. The journal says `<vm> wanted: comment on DSK-57`.
 - A vm whose daemon has no agent of that name gets nothing, and its status says `no agent`.
+
+### An agent the hub delivers
+
+Unreleased (nightly). Proposal: [0012](../../proposals/0012-pipeline-agent.md). With `agent` as a mapping the pipeline names an [agent.template](agent-template.md) of the hub, and the hub gives each vm of the role its agent. The agent is declared where the pipeline is, and no file of the vm's clone has to declare it.
+
+```yaml
+kind: agent.template
+name: orchestrator
+spec:
+  harness: claude
+  model: opus
+  prompt: |
+    You work on the tickets of the workspace ${ workspace.name } that this vm is told about.
+    Push through http://${ secret.forge.status.host }/acme/app.git and open a pull request.
+  permissions: { mode: all }
+---
+kind: pipeline
+name: tickets
+spec:
+  template: devbox
+  agent:
+    template: orchestrator
+    model: sonnet
+    limits: { budget_usd: 40 }
+    env:
+      FORGE_REPO: acme/app
+```
+
+| key | default | meaning |
+|---|---|---|
+| `template` | required | the name of an `agent.template` of the hub, in the pipeline's namespace |
+| `model` | the template's | another model, as an instance's `model` |
+| `limits` | the template's | over the template's `limits`, key by key, as an instance's |
+| `env` | `{}` | over the template's `env`, key by key, as an instance's |
+
+An instance's `task`, `cwd` and `labels` are not set: the agent has no first message, since the pipeline tells it its work, and it works in the root of the vm's first workspace.
+
+**The pipeline's agent id.** Where the pipeline reads, tells and restarts its agent, and where it names it (its status, its journal, the note on a ticket), it uses one id: for the string form the name as written, for the mapping the template's name at the top level of the vm's first workspace, `orchestrator` above. Everything this page says about the agent holds for both forms.
+
+**What is delivered.** For each vm that takes the pipeline's settings (see [Which vms take them](#which-vms-take-them)) the hub delivers two documents into the vm's first workspace, at the top level: the `agent.template` named after the template, with the template's spec, and the `agent.instance` of the same name, with `template` and the mapping's `model`, `limits` and `env`.
+
+- They are applied documents of the guest's workspace, marked as delivered by the hub. `runy ps` in the vm shows them with `(delivered by the hub)` where an applied document has `(applied)`, and `runy get` says `Source: delivered by the hub` with what delivers it.
+- They are sent with every registration of the vm's workspaces, after the contexts and the namespaces, so the agent starts after the create and start hooks have passed. A change of what is delivered is sent when it happens, without closing the link.
+- The documents the hub delivers to a workspace become exactly these two. A vm whose pipeline has no `agent` mapping is delivered none. An applied document of the same id is replaced.
+- The vm needs `daemon: true`; without it the vm has the warning ``the agent of pipeline tickets needs `daemon: true` ``.
+- The instance runs in the guest's daemon as any [agent.instance](agent-instance.md): its program, its conversation, its limits and its signals are the same.
+- A delivered document cannot be changed or deleted in the guest, by `runy apply`, `runy delete`, an agent, or from the hub with `-m`: ``agent.instance/orchestrator is delivered by the hub (the `agent` of pipeline tickets on desk); change it there``. Its signals (`send`, `interrupt`, `restart`) and `runy stop` work as for any instance.
+- A vm's document cannot set what is delivered: `agent` is not a key of `vm.instance`.
+
+**Rendered on the hub.** The template's spec and the mapping are rendered on the hub, in the namespace of the pipeline, when they are delivered. The guest gets literal values and evaluates nothing in them again: a `${` that is left in a rendered text is text.
+
+- An expression may read what the hub knows: a secret's `status.host` or `status.url`, `workspace`, another resource's status. `self` is the vm the agent is delivered to, so `${ self.name }` is that vm's name.
+- A secret's value is refused, in the prompt, in `env` and anywhere else, see [the checks](#checks-of-a-delivered-agent). A template whose `env` reads a secret's value can still be used by agents on the hub; only its delivery is refused.
+- While an expression waits for a status the vm is `Pending` and says what it waits for, as with any expression of its role. Nothing new is delivered, and what was delivered stays.
+
+**Changes.** A change of the delivered agent follows the rules of [agent.template](agent-template.md#changes), not the hold of the pipeline's `vm`: it is delivered at once, an instance with a running turn takes it when the turn is over, `limits` count at once, and a changed `prompt` is for new conversations, so an instance whose conversation began with another prompt says `template.stale`. The rendered text is what is compared: a value an expression reads that changes, such as a host name, is a changed prompt. One prompt serves every vm of the pipeline: a changed prompt cannot be tried in one vm or on one branch of the repository first. To try one, a second pipeline with another template takes the tickets it is given.
+
+**When it is taken away.** The conversation of a delivered agent lives as long as its vm has it.
+
+- A vm that leaves the pipeline, a pipeline that drops `agent` or changes it to the string form, and a mapping that names another template take the delivered documents away. The hub does so only when the vm is idle in the sense of [held changes](vm-instance.md#held-changes). Until then the change is held: the vm's `status.held` lists `agent`, and `restart` takes it at once.
+- Taking the instance's document away deletes its conversation and the messages that wait, as removing any `agent.instance` does. Another template is a new instance with a new conversation, and the pipeline tells it the whole list or its tickets as assigned.
+- A pipeline that is stopped still gives its role, and its agent with it. A pipeline that is removed, or whose namespace is disabled, leaves its vms on their last applied settings, the agent among them.
+- Deleting the vm deletes the conversation with the machine.
+
+**An agent the vm declares in its files.** A workspace's files win over applied documents: when a source of the guest's workspace declares an `agent.instance` or an `agent.template` with the id of a delivered one, the file's document is the resource and the delivered one is not used. The pipeline tells that agent, since it has the pipeline's agent id, the vm's status has `agent.note`, ``agent declared in the vm's files``, and the pipeline's has `agent_from: files` for the vm. A pipeline that changes from the string `orchestrator` to a mapping whose template is named `orchestrator` so keeps its agent in the vms whose clones still declare it, until the clone drops the file; then the vm runs the delivered one, with a new conversation.
+
+**Branches.** A branch starts from its source's disk, which holds the source's delivered documents and its agent's conversation. It keeps them as a copy, still marked as delivered by the hub, and the hub delivers nothing to it. The copy does not follow later changes of the pipeline's agent.
+
+#### Checks of a delivered agent
+
+`runy check` and the daemon refuse, on the pipeline:
+
+| what | message |
+|---|---|
+| a key the table does not have | ``pipeline tickets: `agent.task` is not a key of a pipeline's agent (keys: template, model, limits, env)`` |
+| no `template` | ``pipeline tickets: `agent.template` is required: the name of an agent.template in the pipeline's namespace`` |
+| a `template` with a namespace | ``pipeline tickets: `agent.template: other/orchestrator` names an agent.template in the pipeline's namespace, by its name alone`` |
+| a `template` that names no `agent.template` there | ``pipeline tickets: no agent.template `_/orchestrator` `` |
+| a `model` that is not a string, `limits` or `env` that is not a mapping | ``pipeline tickets: `agent.model` is a string``, ``pipeline tickets: `agent.env` is a mapping`` |
+| a secret's value in the mapping | ``pipeline tickets: agent.env.FORGE_TOKEN reads the value of secret forge, which a vm never holds; grant the secret to the vm under `secrets` and use its gateway`` |
+| a secret's value in the template | ``pipeline tickets: `env.FORGE_TOKEN` of agent.template orchestrator reads the value of secret forge, which a vm never holds; grant the secret to the vm under `secrets` and use its gateway`` |
+
+and on a vm whose document sets `agent`: `` `agent` is written by runy and cannot be set: a vm gets its agent from its pipeline's `agent` ``.
 
 ### When its agent stops
 
@@ -510,7 +593,7 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 
 | field | meaning |
 |---|---|
-| `summary` | what `runy ps` shows: `<n> of <limit> awake`, then how many are asleep and waiting, and `sleep off` with `sleep.after: never`. (Unreleased) With a task feed it adds the feed, `1 of 1 awake · feed 2 items, 3m ago` (`just now` under a minute), `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, or `feed running` and `feed waiting` before a first good run, and a stopped agent, `· integrator: agent failed`. With `group` it adds `4 of 6 vms, 1 queued, 1 retained`, the retained one first when it has been retained for more than a week (`1 retained for 9d`) |
+| `summary` | what `runy ps` shows: `<n> of <limit> awake`, then how many are asleep and waiting, and `sleep off` with `sleep.after: never`. (Unreleased) With a task feed it adds the feed, `1 of 1 awake · feed 2 items, 3m ago` (`just now` under a minute), `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, or `feed running` and `feed waiting` before a first good run, and a stopped agent, `· integrator: agent failed`. With `agent` as a mapping it adds `· 1 stale agent` when a vm's conversation began with an earlier prompt. With `group` it adds `4 of 6 vms, 1 queued, 1 retained`, the retained one first when it has been retained for more than a week (`1 retained for 9d`) |
 | `feed` | (Unreleased) `{ "input": "board" }`, or the task feed's state, see below |
 | `awake` | `{ limit, now }` |
 | `vms[].state` | `awake`, `sleeping` (being put to sleep), `asleep`, `waiting` (asked for, no slot yet) or `waking` |
@@ -532,6 +615,9 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].told` | with a task feed or `group`, `<n> of <m> items` the vm's agent was told at their current version (Unreleased) |
 | `vms[].tickets` | the ids of its tickets, comma-separated (Unreleased) |
 | `vms[].agent` | its agent's state as last read, `no agent`, or `null` while it sleeps or without `agent` (Unreleased) |
+| `agent` | (Unreleased) the pipeline's agent id, `null` without `agent` |
+| `agent_template` | (Unreleased) the hub's template as `<namespace>/<name>` when `agent` is a mapping, else `null` |
+| `vms[].agent_from` | (Unreleased) for a mapping, where the vm's agent comes from: `delivered` (the vm runs the agent the hub delivered), `stale` (it does, and its conversation began with an earlier prompt), `files` (the vm's files declare an agent of that id, and it is the one told), `waiting` (not read yet: the vm sleeps, is not registered, or an expression waits). `null` for the string form and without `agent` |
 | `vms[].pending` | the changes not told yet (Unreleased) |
 | `vms[].delivered` | unix ms of the last message the agent took (Unreleased) |
 | `vms[].feed_error` | why the last reading or sending failed (Unreleased) |

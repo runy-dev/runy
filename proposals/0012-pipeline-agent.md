@@ -167,4 +167,4 @@ None. Later, outside this proposal:
 
 ## Status
 
-Accepted (2026-12-20).
+Accepted (2026-12-20). In the nightly channel.

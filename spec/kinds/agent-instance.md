@@ -6,6 +6,8 @@ Status: Unreleased (nightly). Proposal: [0004](../../proposals/0004-agents.md).
 
 Documentation: [agent.instance](https://runy.dev/kinds/agent-instance/). Related: [agent-template.md](agent-template.md), [the command line](../cli.md#runy-agent).
 
+(Unreleased) An instance a hub delivers into a vm for its pipeline (see [pipeline.md](pipeline.md#an-agent-the-hub-delivers)) is an instance like any other. Its document is the hub's: `runy apply` and `runy delete` refuse its id in the vm, and `runy agent rm` with them. Its signals and `runy stop` work.
+
 ## Spec
 
 `template` is required. Unknown keys are rejected, and so is a key that only a template has (`harness`, `prompt`, `permissions`, `claude`), so that a template can be reviewed once for all its instances.
