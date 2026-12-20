@@ -124,6 +124,8 @@ Archiving takes a ticket off the board and keeps it. An archived ticket is liste
 
 Every write is recorded, in the ticket's activity and comments, as a principal: `human:<user>@<host>` for the person who ran the command, or `agent:<name>@<host>` when the command is given `--as <name>`. `<host>` is the daemon's host label (see [names.md](names.md#the-host-label)).
 
+(Unreleased) A write from a vm is by one of that vm's principals, whose part after `@` is `<machine>.<host>`: `agent:<name>@<machine>.<host>` with `--as <name>`, and the vm itself, `agent:vm@<machine>.<host>`, without it. A vm never writes as a person: the host records a `human:` author sent by a vm as the vm itself, see [From a vm](#from-a-vm). Any principal whose part after `@` names a vm of a host is that vm's, also one written by an earlier runy as `human:<user>@<machine>.<host>`.
+
 ### Commands
 
 The commands are in [cli.md](cli.md#runy-board-and-runy-ticket). `--format json` prints the ticket as an object with the fields above. A column's tickets are in board order.
@@ -245,7 +247,7 @@ The console uploads a file with a request to `/files/<workspace>`, with the file
 
 (Unreleased) Inside a vm run with `daemon: true`, `runy file add`, `get` and `ls` go to the host's daemon over the vm's link and act on the workspace of the checkout that declares the vm, or with `-w` on any workspace the host holds. The vm keeps no file and no copy. The host stores the file, or sends it to the workspace's file host, as for its own callers.
 
-- A file a vm adds is recorded as added by `human:<user>@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@` from the link.
+- A file a vm adds is recorded as added by the vm, `agent:vm@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@` from the link.
 - A vm may add files of at most 25 MiB each, and 500 MiB in a rolling day. The host counts this per vm, also when it passes the file on to another computer, including bytes it already held, and the count starts afresh when the host's daemon restarts. A refusal names the vm and the allowance. Reads have no allowance.
 - `runy file add --ticket` from a vm appends to the description only of a ticket the vm holds. On another ticket it is refused before any byte is stored: `the ticket <ticket> is not claimed: claim it first`. With `--comment` it works on any ticket, and there is no fallback from the first form to the second.
 - `runy file rm` from a vm is refused: `a machine cannot delete a file: do it on the host`.
@@ -401,7 +403,7 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 
 - `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link|claim|release|next|work` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
 - `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "config": null, "written": false }`.
-- A write is recorded as `human:<user>@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`.
+- A write is recorded as the vm, `agent:vm@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`, and records a `human:` author that a vm sends as the vm: a vm cannot write as a person. `runy ticket ls --mine` in a vm lists the tickets that principal holds at this vm.
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
 - The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, (Unreleased) setting, changing or clearing a ticket's `vm` link, its own included, or its `pipeline` link, changing a workspace's title or key, making a workspace for a checkout of the host that has none, and starting the document of one that has none yet. The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change the vm of a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` ``a machine cannot create a workspace (`runy workspace create`): do it on the host`` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
 - The CLI in a vm refuses `runy workspace create`, `trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
