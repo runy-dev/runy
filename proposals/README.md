@@ -66,5 +66,6 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | [0006](0006-contexts.md) | Contexts | Accepted, in the nightly channel |
 | [0009](0009-pipeline-vm-settings.md) | A pipeline's vm settings give its vms their role | Draft |
 | [0010](0010-pipeline-feeds.md) | Pipeline feeds | Draft |
+| [0011](0011-pipeline-routing.md) | Pipeline routing | Draft |
 
 The numbers 0007 and 0008 are taken: one by a draft that is not published yet, one by a draft that was withdrawn before it was published.
