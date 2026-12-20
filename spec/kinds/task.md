@@ -76,7 +76,7 @@ Each entry of `params` declares one parameter, named with ASCII letters, digits,
 | `concurrency` | the rendered `concurrency` |
 | `runs` | the last 20 runs, newest first. A running run is never dropped |
 
-A run has an `id` (twelve hex digits), its `caller` (`host`, or `machine:<name>` for a machine that asked through its vm's `tasks`), the parameter values it took in `args`, its `state`, the start and end times, and when the program ended by itself, its `exit_code` or the `signal` that ended it. `reason` says why a run was interrupted. The states of a run are `running`, `exited`, `timed_out`, `cancelled` and `interrupted`.
+A run has an `id` (twelve hex digits), its `caller` (`host`, `machine:<name>` for a machine that asked through its vm's `tasks`, or (Unreleased) `pipeline:<namespace>/<name>` for a run of a pipeline's feed), the parameter values it took in `args`, its `state`, the start and end times, and when the program ended by itself, its `exit_code` or the `signal` that ended it. `reason` says why a run was interrupted. The states of a run are `running`, `exited`, `timed_out`, `cancelled` and `interrupted`.
 
 ## Starting and ending a run
 
@@ -96,11 +96,20 @@ The commands are in [cli.md](../cli.md#runy-task). The same runs start from the 
 | `{ "cancel": "<run id>" }` | ends that run |
 | `restart` | accepted, and does nothing |
 
-- A run starts the program directly, with no shell, in its own process group, with stdin on `/dev/null`. Its environment is the daemon's, the spec's `env` with the secret placeholders swapped for their values, then `RUNY_TASK_RUN` (the run's id) and `RUNY_TASK_CALLER` (`host` or `machine:<name>`).
+- A run starts the program directly, with no shell, in its own process group, with stdin on `/dev/null`. Its environment is the daemon's, the spec's `env` with the secret placeholders swapped for their values, then `RUNY_TASK_RUN` (the run's id) and `RUNY_TASK_CALLER` (`host`, `machine:<name>` or (Unreleased) `pipeline:<namespace>/<name>`).
 - The program's output lines go to the task's journal, tagged with the run id, with `stream: tasks` lines for each start and end.
 - A run that would go beyond `concurrency` is refused as busy. It is never queued.
 - A run that is still going when its `timeout` passes, or that is cancelled, gets `SIGTERM` to its process group and `SIGKILL` 10 seconds later if the group has not ended. Its state is `timed_out` or `cancelled`.
 - A changed spec applies to the runs that start afterwards. A run that is going keeps the spec it started with.
+
+## A pipeline's feed
+
+(Unreleased) A [pipeline](pipeline.md#its-feed) whose `feed` names a task runs it on the hub every `every`, with the `args` of the feed as the run's parameter values, and reads what the program prints as its list of items.
+
+- The run is a run of the task like any other: it counts against `concurrency`, is in `runs` with the caller `pipeline:<namespace>/<name>`, obeys `timeout`, and `runy task cancel` ends it.
+- The pipeline reads the program's standard output, whatever `output` says. Those lines are not written to the task's journal: a feed's run journals its standard error and one summary line, `feed run 4f1c2a9b03de: 2 items, 1840 ms`.
+- A run by hand, or by a machine the task is granted to, is not the feed's and changes nothing of it.
+- A task that is idle or in a disabled namespace is not run, and the pipeline's status says so.
 
 ## Output
 

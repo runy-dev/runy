@@ -109,7 +109,7 @@ One line per id: `started`, `already running`, `stopped`, `already idle`, or `st
 runy ps
 ```
 
-Every resource of the top level and of every enabled namespace: workspace, namespace, id, condition and a one-line status (`running healthy`, `stopped (exit 0)`, `3010 -> http://web.localhost`, a folder's path). (Unreleased) A vm that tickets name in their `vm` link has ` · for DSK-1, DSK-2` after its status, with the tickets that are not archived. (Unreleased) A vm that holds a change of an inherited layer shows it after its status: `running · held: env, contexts (until idle)`, or `held: credential (recreate)` for one that waits for `runy vm recreate`, see [kinds/vm-instance.md](kinds/vm-instance.md#held-changes). Applied resources are marked. A child is listed right under its parent, indented two spaces per level, with its own name in place of the id. An idle resource shows `idle` in the condition column and, when it left something behind, that as its status: `stopped` for a vm whose machine is kept, `kept` for a worktree (`-` otherwise). The workspace of an idle worktree is labelled `<name> (suspended)`.
+Every resource of the top level and of every enabled namespace: workspace, namespace, id, condition and a one-line status (`running healthy`, `stopped (exit 0)`, `3010 -> http://web.localhost`, a folder's path). (Unreleased) A vm that tickets name in their `vm` link has ` · for DSK-1, DSK-2` after its status, with the tickets that are not archived. (Unreleased) A vm that holds a change of an inherited layer shows it after its status: `running · held: env, contexts (until idle)`, or `held: credential (recreate)` for one that waits for `runy vm recreate`, see [kinds/vm-instance.md](kinds/vm-instance.md#held-changes). (Unreleased) A pipeline with a task feed shows it in its summary: `1 of 1 awake · feed 2 items, 3m ago`, `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, and `· integrator: agent failed` when its vm's agent stopped, see [kinds/pipeline.md](kinds/pipeline.md#its-feed). Applied resources are marked. A child is listed right under its parent, indented two spaces per level, with its own name in place of the id. An idle resource shows `idle` in the condition column and, when it left something behind, that as its status: `stopped` for a vm whose machine is kept, `kept` for a worktree (`-` otherwise). The workspace of an idle worktree is labelled `<name> (suspended)`.
 
 With machines, `ps` asks each connected machine's daemon for its resources and lists them with `<machine>:<workspace>` in the workspace column, and a second table follows:
 
@@ -208,6 +208,23 @@ runy agent rm <NAME>...
 - `send` returns once the message is stored.
 - `interrupt` ends the running turn and exits 1 when none runs.
 - `rm` deletes agents with their conversations, the same as `runy delete agent.instance/<name>`. A worktree made with `--worktree` is removed with its agent, as the [worktree](kinds/worktree.md) kind removes one. `runy stop agent.instance/<name>` keeps the conversation.
+
+## `runy feed`
+
+Unreleased (nightly).
+
+```sh
+runy feed [<PIPELINE>] [<ID>] [--json]
+```
+
+Prints the current items of a pipeline's [feed](kinds/pipeline.md#its-feed), its last good list.
+
+- On the hub, `PIPELINE` is `<name>` or `<namespace>/<name>` and is required: `runy feed integrator/integrator`. Without it the command says to name one and the exit code is 64. A pipeline the checkout does not declare is an error (`there is no pipeline <name>`), and so is a task feed that has no good run yet and does not run.
+- In a vm, `runy feed [<ID>]` takes no pipeline: it asks the hub over the vm's link for the feed of the vm's own pipeline. The hub answers only for the pipeline whose vm the link is; a vm in no pipeline is refused with the exit code 77, and a hub that cannot be reached is the exit code 69. A command with two arguments, or with `-m` or `--host`, names a pipeline of the daemon it addresses, as on the hub.
+- One line per item, in the task's order: the id, the version when the item gives one (none when it is derived), and the title in quotes when it has one: `pr-5 3f9c2a1 "Make the icons the same size"`, `pr-8 "Fix the login redirect"`.
+- With `ID` it prints that one item: its line, an empty line and its whole text as the task gave it, then an empty line and `Link: <url>` when it has one. An id the list does not have is an error, `the feed of pipeline <pipeline> has no item <id>`, and the exit code is 1.
+- `--json` prints the items as the task printed them, one JSON line each, and with `ID` that item's line.
+- For a pipeline fed by the board it prints nothing on standard output and says on standard error where the items are, naming the vm when the pipeline has one (in a vm, that vm): ``pipeline tickets is fed by the board: `runy ticket ls --vm <vm>` lists its tickets``. The exit code is 0.
 
 ## `runy task`
 
