@@ -4,7 +4,7 @@
 
 A pipeline's input becomes its `feed`. The board, which tells each vm's agent about the tickets assigned to the vm, stays the default, `feed: { board: true }`. A new input is a [task](../spec/kinds/task.md) that the pipeline runs on the hub every few minutes and whose program prints the current items, one JSON line each. runy compares each good run with the last, tells the pipeline's agent what is new, changed or gone, wakes its sleeping vm to tell it, and records what each agent was told, so a new agent gets the whole list and nothing is told twice. A poller that lists work somewhere else shrinks to a task that prints a list.
 
-This proposal is stacked on [0009](0009-pipeline-vm-settings.md): it uses the pipeline's `agent` as 0009 defines it, `<name>` or `<namespace>/<name>`.
+This proposal is stacked on [0009](0009-pipeline-vm-settings.md): it uses the pipeline's `agent` as 0009 defines it, `<name>` or `<namespace>/<name>`, and its integrator pipeline is 0009's with `feed` added.
 
 ## Motivation
 
@@ -45,6 +45,8 @@ spec:
     task: ${ task.ready_requests }
     every: 5m
 ```
+
+As in 0009, the pipeline is in the hub's namespace `integrator`, which has to be enabled on the hub (`runy ns enable integrator`); the task is there too.
 
 `forge-ready` lists the open requests with the label through the gateway and prints one line for each:
 
@@ -87,14 +89,14 @@ Read the list: runy feed
 
 Each run is a run of the task, started by the pipeline. Everything the task kind says about a run holds: the program runs on the hub, in the task's `cwd`, with its `env` and its secret placeholders swapped for their values, its `timeout`, its journal and its run history. A run's caller is `pipeline:<namespace>/<name>`, in `RUNY_TASK_CALLER` and in the task's `runs`.
 
-- The first run starts when the pipeline runs; each later one `every` after the previous one ended. A run the task refuses as busy (it is at its `concurrency`, a person runs it) is tried again at the next tick, with no backoff.
-- The pipeline reads the program's standard output as the list, whatever the task's `output` says. The lines go to the task's journal too, as for any run, masked for secret values.
+- The first run starts when the pipeline runs; each later one `every` after the previous one ended. A run the task refuses as busy (it is at its `concurrency`, a person runs it) is tried again after `every`, with no backoff.
+- The pipeline reads the program's standard output as the list, whatever the task's `output` says. The items are not written to the task's journal line by line: a feed's run journals its standard error and one summary line, `feed run 4f1c: 2 items, 1840 ms`.
 - `runy task run ready_requests` runs it by hand, to see what it prints; such a run is not the feed's and changes nothing. `runy task cancel` ends a feed's run, which counts as failed.
 - `{"feed":{"run":true}}` (`runy signal pipeline/integrator '{"feed":{"run":true}}'`) starts a feed run now, unless one is going.
 - A pipeline that is stopped or idle, or whose namespace is disabled, starts no run. A task that is idle or in a disabled namespace cannot run: the pipeline's status says ``feed: task integrator/ready_requests is idle`` and nothing is compared.
 - A run that is `interrupted` (a daemon stop or upgrade, the task stopped) is no failure: nothing is compared, the next run starts when the pipeline and the task run again, and the backoff does not grow.
 
-The feed's task runs on the hub unasked, every `every`, as a process does. Whoever writes the pipeline's and the task's files decides what runs there; nothing in a vm can start a feed's run. A task that a vm is granted (its `tasks`) may also be run by that vm, and such a run is not the feed's.
+The feed's task runs on the hub unasked, every `every`, as a process does. Whoever writes the pipeline's and the task's files decides what runs there; nothing in a vm can start a feed's run. A task that a vm is granted (its `tasks`) may also be run by that vm, and such a run is not the feed's. Granting the feed's task to a vm is not advised: the vm could keep it busy, and its runs print the list the feed reads.
 
 A feed's task lists; it does nothing else. The integrator's poller also fast-forwards the hub's checkout on each tick. That side effect belongs in a task or process of its own, not in the listing, which may run at any time, by hand too.
 
@@ -104,7 +106,7 @@ Each line of standard output is one JSON object; an empty line is skipped.
 
 | key | required | meaning |
 |---|---|---|
-| `id` | yes | what the item is, stable across runs: 1 to 128 characters, none of them whitespace or a control character |
+| `id` | yes | what the item is, stable across runs: 1 to 128 ASCII letters, digits and `.`, `_`, `:`, `/`, `#`, `-`, not starting with `-` |
 | `version` | no | a string that changes when the item changes (a head commit, an updated-at time), at most 128 characters, no whitespace or control character. Without it the version is derived from `title` and `text` |
 | `title` | no | one line, at most 200 characters, no control character (a newline included) |
 | `text` | no | what the agent is told about it, at most 16 KiB. Newlines and tabs are allowed, other control characters are not |
@@ -129,14 +131,14 @@ For its vm, runy compares the last good list with what the vm's agent was told:
 | changed | an id it was told with another version |
 | gone | an id it was told that the list no longer has. It does not wake a sleeping vm |
 
-An id that a good run no longer lists is taken out of the agent's record at that run, whether or not the gone was delivered yet. When it comes back, it is new, with its whole text, even at the version it had. Taking a label off a request and putting it back so tells it again.
+An id that a good run no longer lists is taken out of the agent's record at that run, and its gone is owed to the agent until a message tells it. When the id comes back before that, the gone is dropped and only `new` is told; when it comes back after, it is `new` as well. Either way it comes with its whole text, even at the version it had. Taking a label off a request and putting it back so tells it again.
 
 Delivery follows the board's rules (see [pipeline.md](../spec/kinds/pipeline.md#its-agent)):
 
 - **One message for the difference.** Each delivery is one message with every event since the last, through the `send` signal over the vm's link. An item that changed twice is told once with its latest version; an item that came and went between two deliveries is told as nothing.
 - **One message at a time.** Nothing is sent while the agent has a queued message or is `done`, `failed` or `limited`. A message the agent took is recorded as told.
 - **Awake.** A sleeping vm with a new or changed item is asked for when `sleep.wake` has `feed`; the pipeline wakes it within its limit and sends once it is awake. The journal says `integrator wanted: pr-5 new`. A vm whose agent is at work counts as active and does not sleep, as today.
-- **A stopped agent.** A new or changed item sends a `failed` agent `restart` once per delivery, as a person's comment on a ticket does, and is told to it in the next message. A `done` agent is not restarted: its limits are the template's. A task feed has no tickets to write a note on, so a stopped agent is in the pipeline's status (`stuck`), its journal once, and `runy ps`: the pipeline's summary ends with `· integrator: agent failed`.
+- **A stopped agent.** A new or changed item sends a `failed` agent `restart`, as a person's comment on a ticket does, and is told to it in the next message. Each item id at each version restarts it at most once: an item the agent keeps failing on does not restart it again until the item changes, so a feed cannot restart an agent in a loop. A `done` agent is not restarted: its limits are the template's. A task feed has no tickets to write a note on, so a stopped agent, named as `agent` names it (`integrator/integrator`), is in the pipeline's status (`stuck`), its journal once, and `runy ps`: the pipeline's summary ends with `· integrator: agent failed`.
 
 `sleep.wake` gains the value `feed`, a change its agent is to be told from either input. `tickets` stays as another name for it, and the default is `[feed, routes, ssh]`.
 
@@ -163,15 +165,15 @@ Read the list: runy feed
 - A message holds at most 64 KiB. When the events do not fit, texts are cut from the last event back, each cut one ending with `  > [cut: runy feed <id> prints the whole text]`, and the events that still do not fit are named in one line: `and 12 more: pr-31 new, pr-32 new, ...`. Every event is recorded as told all the same.
 - The first delivery to an agent that was told nothing is the whole list, said so: `[feed integrator of integrator@desk] the whole list, 2 items.`, each item `is in the list`.
 
-**Reading the list.** `runy feed` in a vm prints the current items of the vm's pipeline's feed, asked of the hub over the vm's link, one line per item (`pr-5 3f9c2a1 "Make the icons the same size"`), and `runy feed <id>` one item with its whole text; `--json` prints the items as the task printed them. The hub answers only for the pipeline whose vm the link is. On the hub, `runy feed <pipeline>` prints the same.
+**Reading the list.** `runy feed` in a vm prints the current items of the vm's pipeline's feed, asked of the hub over the vm's link, one line per item (`pr-5 3f9c2a1 "Make the icons the same size"`), and `runy feed <id>` one item with its whole text; `--json` prints the items as the task printed them. The hub answers only for the pipeline whose vm the link is. On the hub, `runy feed <pipeline>` prints the same. For a pipeline fed by the board it prints nothing and says where the items are: ``pipeline tickets is fed by the board: `runy ticket ls --vm <vm>` lists its tickets``.
 
-**Telling again.** `{"feed":{"retell":true}}` tells the agent the whole current list again in its next message, as a first delivery is told; `{"feed":{"retell":{"ids":["pr-5"]}}}` tells those items again as in the list. It works for the board too, where it tells the vm's tickets again as assigned. It does not wake a sleeping vm.
+**Telling again.** `{"feed":{"retell":true}}` tells the agent of each vm of the pipeline the whole current list again in its next message, as a first delivery is told. `{"feed":{"retell":{"vm":"integrator"}}}` tells only that vm's agent. It works for the board too, where it tells the vm's tickets again as assigned. With a task feed, `ids` tells only those items again, as in the list: `{"feed":{"retell":{"vm":"integrator","ids":["pr-5"]}}}`. The board's record is kept per workspace, not per ticket, so `ids` on a board pipeline is refused: ``retell: `ids` is for a task feed; the board tells a vm's tickets again as a whole``. A retell does not wake a sleeping vm.
 
 ### What is kept
 
-- **The last good list** of a pipeline is kept in the hub's state with the pipeline, with the run it came from. After a daemon restart or upgrade it is the list, shown by `runy feed` and the status, and nothing is compared or told before the first good run after the start.
+- **The last good list** of a pipeline is kept in the hub's state with the pipeline, with the run it came from. After a daemon restart or upgrade it is the list, shown by `runy feed` and the status, and it is compared with each agent's record at once, so what was owed before the restart is told without waiting for a run.
 - **What each agent was told** is kept on the hub with the vm, as for the board: the id and version of each item, and the agent's conversation they were told to. A restart or an upgrade of either daemon tells nothing twice and misses nothing.
-- A new or recreated agent, whose conversation is another one than the record's, is told the whole list. Deleting the vm deletes the record; a vm made again starts with none. A vm that leaves the pipeline, or a pipeline that switches inputs, forgets it. Removing the pipeline forgets its last list.
+- When the record has a conversation and the agent has another or none (the agent is new or was made again), the agent is told the whole list. Deleting the vm deletes the record; a vm made again starts with none. A vm that leaves the pipeline, or a pipeline that switches inputs, forgets it. Removing the pipeline forgets its last list.
 - The task's program keeps no state. A program that prints the current list every time is enough.
 
 ### Failures
@@ -223,7 +225,7 @@ With the board `feed` is `{ "input": "board" }`. `runy ps` adds the feed to the 
 
 A pipeline without `feed` is a board pipeline, as before. Nothing it records changes.
 
-`sleep.wake: [tickets]` means what it meant and is now another name for `feed`.
+`sleep.wake: [tickets]` means what it meant and is now another name for `feed`. `sleep.wake: [feed]` is an error on an older runy, which knows only `tickets`; a pipeline shared with older daemons keeps `tickets`.
 
 An older runy reports `feed` as an unknown key of the pipeline's spec, which makes the pipeline invalid there. A guest daemon of an older build does not know `runy feed`; a guest follows the hub's build, so this happens only while one is being upgraded.
 
@@ -241,10 +243,12 @@ The integrator's poller migrates by being replaced. Its listing becomes a task w
 
 ## Open questions
 
-1. Whether `every` should be allowed to vary with the vm's state (polling less while the vm sleeps).
-2. Whether a gone item should be told at all, or only shown in the status, as an option on the feed.
-3. Whether a new or changed item should restart a `failed` agent by itself, or only `retell` and a person should.
-4. Whether `runy feed` in a vm should also show what its agent was told, beside the list.
+None. Decided in review:
+
+- `every` is fixed; it does not vary with the vm's state.
+- Gone items are always told, without waking a sleeping vm. There is no option.
+- A failed agent is restarted by a new or changed item, at most once per item id and version.
+- `runy feed` prints the list, not what an agent was told; the pipeline's `vms[].told` says that.
 
 Later, outside this proposal:
 
@@ -254,4 +258,4 @@ Later, outside this proposal:
 
 ## Status
 
-Draft (2026-12-19).
+Draft (2026-12-20).
