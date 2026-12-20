@@ -71,6 +71,15 @@ A `child.<kind>.<name>` the document does not declare, and `parent` in a documen
 
 A template follows another rule: its expressions are read in the namespace of the instance that uses it, so a template that reads other resources may be used only by instances of its own namespace. A pipeline is one role written in one place, often in a namespace of its own that is switched on and off as a whole.
 
+## A pipeline's `group`
+
+(Unreleased) The `group` of a routing [pipeline](kinds/pipeline.md#groups) may be `{ by: <expression> }`. The expression is JavaScript like any other, but it is written without `${ }`, which would render it once when the document is read: it is evaluated for each item of the pipeline's feed, and a `${` in it is an error.
+
+- The scope is `item` alone: for a ticket `{ key, parent, labels, column, kind, priority, links }`, for an item of a task feed `{ id, title, url }`. It reads no resource, and it has no access to time, randomness, files or the network.
+- Its value is the item's group: a string of 1 to 128 characters, a number being turned into its string, or `null` for an item that is not routed. Any other value, an exception, or an evaluation over 10 milliseconds leaves the item unrouted with a diagnostic of the pipeline that names it.
+- It is evaluated again when the item changes.
+- `runy check` evaluates it against sample items and refuses one that does not parse or throws a `ReferenceError`. Another exception is a warning, as is reading a field the item does not have.
+
 ## References
 
 A reference is a static member chain rooted at a kind name or `ns`: `port.web.status.value`, `folder.cache.status.path`. References are extracted from the source before evaluation. This makes dependency tracking fine-grained: a resource is rendered again when exactly the statuses it reads change. Computed access such as `port[name]` is not supported.

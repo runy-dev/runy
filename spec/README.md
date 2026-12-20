@@ -15,7 +15,7 @@ The specs describe runy as observed by its users: commands, resource files, name
 | [kinds/worktree.md](kinds/worktree.md) | a git worktree with hooks and a child workspace |
 | [kinds/vm-instance.md](kinds/vm-instance.md) | a virtual machine kept running by a driver |
 | [kinds/vm-template.md](kinds/vm-template.md) | a vm spec built into a pack, the source of instances |
-| [kinds/pipeline.md](kinds/pipeline.md) | the vms of a role, such as those made for tickets: gives them their settings, tells their agent the items of its feed (the board or a task), puts idle ones to sleep, wakes them within a limit |
+| [kinds/pipeline.md](kinds/pipeline.md) | the vms of a role, such as those made for tickets: gives them their settings, tells their agent the items of its feed (the board or a task), puts idle ones to sleep, wakes them within a limit, and with `group` routes tickets and items to a vm per group that it makes and retires |
 | [kinds/box.md](kinds/box.md) | a machine reached over ssh |
 | [kinds/watcher.md](kinds/watcher.md) | a watched file set with a revision |
 | [kinds/secret.md](kinds/secret.md) | one value, published as a placeholder |

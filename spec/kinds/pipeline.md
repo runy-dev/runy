@@ -1,6 +1,6 @@
 # pipeline
 
-Scope: the vms of a checkout that share a role, such as the vms made for tickets. A pipeline puts the idle ones to sleep, wakes them on demand within a limit of how many are awake at once, and (Unreleased) gives each of its vms the settings of the role: its `vm` block. (Unreleased) Its input is a feed, the board or a task that lists items, which it tells to its vms' agent. It creates and deletes nothing.
+Scope: the vms of a checkout that share a role, such as the vms made for tickets. A pipeline puts the idle ones to sleep, wakes them on demand within a limit of how many are awake at once, and (Unreleased) gives each of its vms the settings of the role: its `vm` block. (Unreleased) Its input is a feed, the board or a task that lists items, which it tells to its vms' agent. Without `group` it creates and deletes nothing. (Unreleased) With `group` it routes: it takes the ready tickets or the feed's items group by group, makes a vm for each group and retires the ones it made, see [Routing](#routing).
 
 Status: Unreleased (nightly).
 
@@ -39,9 +39,12 @@ spec:
 | `sleep.wake` | `[feed, routes, ssh]` | what wakes its sleeping vms: `feed` (a change its agent is to be told, of one of its tickets or of an item of a task feed, see [Its agent](#its-agent) and [Its feed](#its-feed)), `routes` (a page opened on one of its names) and `ssh` (a `CONNECT` to one of its names). `runy -m`, `runy vm wake`, `runy vm keep` and the console's Wake always wake. (Unreleased) `feed` is new; `tickets`, the name it had and the default's first entry before, stays as another name for it |
 | `sleep.hold` | `20s` | how long a page opened on a sleeping vm's name is held for the wake before it gets the page that reloads |
 | `agent` | none | the `agent.instance` in each of its vms, in the vm's first workspace, that is told about the vm's tickets (Unreleased): `<name>` for one at the top level, or (Unreleased) `<namespace>/<name>` for one in a namespace, the form `runy agent send` takes. Each part is 1 to 63 ASCII letters, digits, `-` and `_`. Without it nothing is told |
-| `feed` | `{ board: true }` | (Unreleased) the pipeline's input: the board, or a task whose runs list the items, see [Its feed](#its-feed) |
+| `feed` | `{ board: true }` | (Unreleased) the pipeline's input: the board, or a task whose runs list the items, see [Its feed](#its-feed). With `group`, `board` may be a filter, see [Selecting tickets](#selecting-tickets) |
+| `group` | none | (Unreleased) a constant group, or `{ by: <expression> }`: the pipeline routes, see [Routing](#routing). It needs `agent` |
+| `max_vms` | required with `group` | (Unreleased) the most vms a routing pipeline keeps. A whole number, 1 or more |
+| `retire` | `1d` | (Unreleased) with `group`, how long a vm the pipeline made may have no item before it is deleted: a number with `s`, `m`, `h` or `d`, or `never` |
 
-A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. (Unreleased) So are a `feed` that is not a mapping, a key of it the [feed table](#its-feed) does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and a task feed that more than one declared vm names. So is an `agent` of another form: `` `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket, it writes the form it was given (`integrator/integrator`). An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`. The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
+A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. (Unreleased) So are a `feed` that is not a mapping, a key of it the [feed table](#its-feed) does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and, without `group`, a task feed that more than one declared vm names. (Unreleased) For routing: a `group` that is neither a string nor `{ by }`, an expression that does not parse, holds `${` or throws a `ReferenceError` on sample items (a ticket with a parent, one without, and a task item when the feed is a task), `feed.board` keys not in the [filter table](#selecting-tickets), a `columns` entry that names a column of a kind other than `ready`, `group` without `max_vms` (``pipeline tickets: `group` needs `max_vms`, the most vms it keeps (for instance `max_vms: 4`, twice `awake: 2`)``), `max_vms` or `retire` without `group`, a `max_vms` that is not a whole number of 1 or more, a `retire` that does not parse, and a template or `vm` that gives `persistent: true` (``pipeline tickets: a vm it makes would be persistent and could never be retired; drop `persistent` from the template devbox or the pipeline's vm``). Another exception of the expression is a warning, as is reading a field the item does not have (``group: `item.id` is not a field of a ticket; route by `item.key` ``) and a workspace or column the board does not have. So is an `agent` of another form: `` `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket, it writes the form it was given (`integrator/integrator`). An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`. The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
 
 ## Its vm settings
 
@@ -281,7 +284,7 @@ Each line of standard output is one JSON object; an empty line is skipped.
 
 ### What is told
 
-A task feed tells one vm. While the pipeline has more than one vm, its status's `feed.error` says ``a task feed tells one vm, and 2 vms name this pipeline``, `feed.state` is `blocked` and nothing is sent. `runy check` refuses a pipeline with a task feed that more than one declared vm names.
+Without `group`, a task feed tells one vm (with it, see [Routing](#what-a-routed-vm-is-told)). While such a pipeline has more than one vm, its status's `feed.error` says ``a task feed tells one vm, and 2 vms name this pipeline``, `feed.state` is `blocked` and nothing is sent. `runy check` refuses a pipeline with a task feed and no `group` that more than one declared vm names.
 
 For its vm, the pipeline compares the last good list with what the vm's agent was told:
 
@@ -353,6 +356,137 @@ A run fails when the program exits non-zero, is killed at its timeout, is cancel
 
 The pipeline stays running and goes on putting its vm to sleep and waking it. Its status's `feed.state` is `failing`, and `runy ps` shows it in the summary.
 
+## Routing
+
+Unreleased (nightly). A pipeline routes when its spec has `group`: each item of its feed falls into a group, each group has one vm, and the pipeline makes a group's vm when the group has its first item and deletes it when it has had no item for a while and holds nothing that would be lost. Without `group` the pipeline's vms are the ones that name it, a vm is told the tickets whose `vm` link names it, and the pipeline creates and deletes nothing.
+
+```yaml
+kind: pipeline
+name: tickets
+spec:
+  template: devbox
+  agent: orchestrator
+  feed:
+    board:
+      labels: [agent]
+  group:
+    by: item.parent ?? item.key
+  max_vms: 6
+  awake: 2
+  retire: 1d
+  vm:
+    memory: 8192
+    cpus: 4
+```
+
+Every ready ticket of the checkout's workspace labelled `agent` is routed to `tickets`. A ticket and the other parts of its feature share a group, the parent's stable key. For the first such ticket the pipeline makes a vm named after the ticket, `dsk-57`, claims the ticket for it and tells its agent.
+
+### Groups
+
+`group` is one of:
+
+- a plain string, a constant group: every item is in it, and the pipeline has one vm (`group: landing`);
+- `{ by: <expression> }`: a JavaScript expression evaluated for each item, with `item` in scope, whose value is the item's group, see [expressions.md](../expressions.md#a-pipelines-group). It is written without `${ }`; a `${` in it is an error.
+
+The value is a group: a string of 1 to 128 characters, a number being turned into its string. `null` puts the item in no group: it is not routed, not taken and in no conflict, so an expression may filter too. Any other value, an exception, or an evaluation that takes more than 10 milliseconds leaves the item unrouted, listed in the status's `unrouted` with why (``group: DSK-57: the value is an object, not a string``). The expression is evaluated again when the item changes. A group is not a ticket's stable key and not the workspace key in a ticket's identifier.
+
+`item` is, for a ticket:
+
+| field | value |
+|---|---|
+| `key` | the ticket's stable key |
+| `parent` | the parent's stable key, or `null` |
+| `labels` | its labels, a list |
+| `column`, `kind` | its column's id and kind |
+| `priority` | 0 to 3 |
+| `links` | its links, `{ branch, pr, worktree, vm, pipeline }`, each a string or `null` |
+
+and for an item of a task feed `{ id, title, url }`. A ticket's identifier and title and a task item's `version` are left out: they change while the item lives, and a group must not move for that.
+
+| `group` | vms |
+|---|---|
+| `{ by: item.key }` | one per ticket |
+| `{ by: item.parent ?? item.key }` | one per feature: a ticket shares its parent's vm |
+| `{ by: 'item.labels.includes("docs") ? "docs" : item.key' }` | one vm for the tickets labelled `docs`, one per ticket otherwise |
+| `landing` | one vm for every item |
+
+### Selecting tickets
+
+A board pipeline with `group` selects the tickets it routes. `feed.board` is `true` (the default) or a filter:
+
+| field | default | meaning |
+|---|---|---|
+| `workspace` | the workspace of the pipeline's checkout | the workspace whose board is read, by name or id, as `-w` takes it. Which hub takes a ticket is decided by claims, see [Taking a ticket](#taking-a-ticket) |
+| `labels` | `[]` | labels a ticket must all have |
+| `columns` | every column of kind `ready` | the columns a ticket must be in, by id or title. A column of another kind is refused |
+
+A ticket is selected when the board calls it ready (in a column of kind `ready`, not archived, no holder, no open blocker), it is in one of `columns`, it has every label, and its group is not `null`. A ticket that a vm's principal created is not selected until a principal that is not a vm's has moved it or changed its labels: a vm does not hand work to the pipelines.
+
+A ticket's `pipeline` link (see [workspaces.md](../workspaces.md#a-tickets-pipeline)) only selects: a ticket that names a pipeline is selected by that pipeline without its labels, and by no other, and it obeys the same column rule.
+
+### Taking a ticket
+
+The pipeline takes a selected ticket by claiming it for its group's vm. The claim is an ordinary [claim](../workspaces.md#claims): its principal is `agent:runy@<vm>.<host>`, its custodian is the hub, and its note is `routed by pipeline tickets`. The take is written when the group's vm exists; a group still waiting for its vm has taken nothing.
+
+- **First wins.** On one hub a ticket held already cannot be taken. Two hubs that take one ticket before they meet both succeed locally; after they sync the earlier claim holds, and the other hub removes its own as `yielded`. Two hubs never both keep a ticket.
+- **The vm works under it.** The vm may edit, move, link and finish the ticket, and any principal of the vm may release or finish the take (`runy ticket release`, `runy ticket done`).
+- **A person takes over.** A steal ends the take as `stolen`.
+- **A vm that is gone** loses its takes: they are released as `abandoned`.
+- **Done.** The pipeline releases a take of a ticket that is archived or moved to a column of kind `done` as `done`.
+
+**Routing follows the holder.** A ticket held by a principal of one of the pipeline's vms is that vm's item until the claim ends, whatever column it is in and whatever its group is now. A ticket held by anyone else is not routed and makes no vm; the status lists it under `held_elsewhere` with its holder. A ticket that comes back to ready with no holder is selected afresh.
+
+**Several pipelines.** A ticket that two or more routing pipelines of one hub select, and that names none of them, is taken by none: each pipeline's status lists it under `conflicts`, and `runy ticket show` says ``selected by the pipelines tickets and review on desk: name one with `runy ticket link DSK-57 --pipeline <name>` ``. A hub counts the routing pipelines of a workspace across all its checkouts: when two checkouts of one workspace declare a routing pipeline of the same name, the one in the checkout registered first routes, and the other shows ``pipeline tickets does not route: checkout <name> on this hub routes this workspace with a pipeline of the same name``.
+
+**When the pipeline stops.** A pipeline that is stopped, or whose namespace is disabled, keeps the takes it made: its vms go on working. It takes nothing new, makes no vm and retires none. A pipeline that is removed, or loses its `group`, releases its takes with the outcome `unrouted`. The vms it made stay, shown as ``made by pipeline tickets, which no longer routes``, until a person deletes them.
+
+**When `group` changes.** A held ticket stays with the vm that holds it. Only tickets not yet taken fall into their new groups.
+
+**A ticket's vm wins.** A ticket whose `vm` link is set is pinned: it is told to that vm as without routing and is not selected, whatever its `pipeline` link says. `runy vm run --ticket` and New VM… keep working; in a routing pipeline such a vm counts against `max_vms`, has no group and is never retired. Clearing the `vm` link lets the ticket be selected again.
+
+### The vm of a group
+
+A group's vm is a `vm.instance` that names the pipeline and states its group in its `group` key (see [vm-instance.md](vm-instance.md#a-vm-of-a-pipeline)). The pipeline finds a group's vm by that key, never by the vm's name. A declared vm that gives `group` itself is its group's vm, and the pipeline makes none for that group.
+
+When a group with an item has no vm, the pipeline makes one:
+
+- an applied document in the pipeline's namespace with `pipeline`, `group` and the pipeline's `template` written into it, as `runy vm run --ticket` makes one. The document records that the pipeline made it: `runy ps` shows ``made by pipeline tickets``, and only such a vm is ever retired;
+- named, once, after the identifier of the ticket it is made for (`DSK-57` makes `dsk-57`), the item's `id` for a task item, or the group for a constant group: in lower case, every run of characters that is not a letter or a digit made one `-`, leading and trailing `-` removed, at most 63 characters. A name that a `vm.instance` of the namespace or a machine of the driver already has becomes `<pipeline>-<name>`, cut to 63 characters, then `-2`, `-3` and so on;
+- with `RUNY_GROUP`, and with `RUNY_TICKET`, `RUNY_TICKET_ID` and `RUNY_TICKET_BRANCH` of the ticket it is made for. Another ticket of the same group comes later through the feed;
+- as a waker: making a vm takes an awake slot within `awake`, and waits for one as a wake does.
+
+### How many vms
+
+`max_vms` is required with `group`: a whole number, 1 or more, of the vms the pipeline keeps, made, declared and made by `runy vm run --ticket` alike. `awake` keeps its meaning.
+
+A group with an item and no vm is queued. The status's `queued` lists it with its items, since when, and why: `max_vms (6 of 6)`, `no awake slot`, `the name dsk-57 and tickets-dsk-57 are taken`, or `making the vm failed: <error> (next try in 4m)`, a failure being tried again after a minute, then twice as long each time up to an hour. On the hub that queues it, `runy ticket show` says ``queued for pipeline tickets on desk: max_vms (6 of 6)``. A queue is not written to the board. Queued groups are served in the order of `runy ticket next`, by each group's most urgent ticket: priority 1, 2, 3, then none, then column order, position and id.
+
+When a group is queued at `max_vms` and one of the vms the pipeline made has no item, is idle and would not be retained, the one whose last item left longest ago is retired at once: `retire` is a grace period only while slots are free.
+
+### Retiring
+
+`retire` is how long a vm the pipeline made may have no item before it is deleted.
+
+- A group has an item while a ticket held by a principal of its vm is not archived and not in a column of kind `done`, while a selected ticket falls into it and waits to be taken, or while a task feed's last good list has an item in it. The time counts from the moment the last item left, and an item that comes back stops it. After a daemon restart the time counts afresh.
+- Only a vm the pipeline made is retired. A declared vm, or one made by `runy vm run`, is never deleted by the pipeline.
+- A vm is retired only when it is idle in the sense of [held changes](vm-instance.md#held-changes), or asleep.
+- A vm is retained, and its status says why, while:
+  - a principal of it holds a claim on any ticket: ``retained: agent:orchestrator@dsk-57.desk holds DSK-57``;
+  - a ticket's `vm` link names it: ``retained: DSK-60 is linked to it``;
+  - a git repository at one of its `workspaces`, or a worktree linked to such a repository, has commits on a local branch or a detached head that no remote-tracking branch has (as its refs are, without a fetch), uncommitted changes to tracked files, files that are untracked and not ignored, or stashes: ``retained: 2 commits on dsk-57 are on no remote branch``;
+  - it could not be read: ``retained: could not be read: the link is down``.
+- Claims and links are read from the board, without waking the vm. The git state is read when the vm's group is left without an item and the vm is idle, and again only when the vm has been awake since the last reading; a vm about to be put to sleep is read before it sleeps. A sleeping vm is never woken to be read.
+- To retire, the pipeline stops delivering to the vm, reads its git state if it is stale, checks its group and the claims once more, and deletes it if all still allow. Retiring is a `runy vm rm` of the vm: its remove hooks run and its disk is deleted. The journal says `retired dsk-57: no item for 1d`.
+- A vm retained for more than a week is listed first in the status and in `runy ps`: `1 retained for 9d`.
+
+`runy vm rm --purge` of a vm whose group still has items deletes it all the same: its takes are released as `abandoned`, the tickets are selected again, and the group gets a new vm when a slot is free. Without `--purge` it is refused while it holds a ticket that is not done.
+
+### What a routed vm is told
+
+A routing board pipeline tells each of its vms the tickets that are its items: those a principal of the vm holds, and those whose `vm` link names it. A routed ticket is told as `DSK-57 "..." (Ready, branch dsk-57) was routed to this vm.` A ticket that stops being the vm's item (released, stolen, archived, done) is told as unassigned.
+
+With `group`, a task feed may have several vms: each is told the items of its group. A task item whose group changes is gone to the old vm and new, with its whole text, to the new one. `runy feed` in a vm of a routing pipeline prints that vm's items, see [cli.md](../cli.md#runy-feed). `vms[].told` counts the vm's items its agent was told at their current state.
+
 ## The limit
 
 `awake` counts its vms that are awake or waking. A request for a sleeping vm (a page, ssh, `runy -m`, `runy vm wake`, Keep awake) is granted at once below the limit. At the limit the vm idle longest that is ready, not kept awake and not active (an open session, its agent at work, a busy cpu) is put to sleep for it, even within `sleep.after`; the journal says `<vm> put to sleep for <waker> (idle 12m)`. When every awake vm is active or kept, the waker waits: its status's `wanted.waits` says `waits for a slot: <vm> and <vm> are working`, a page that waits says the same, and the journal has `<waker> waits: 2 of 2 awake and active` once. It is granted as soon as a slot frees. `runy vm wake --force` goes over the limit.
@@ -376,7 +510,7 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 
 | field | meaning |
 |---|---|
-| `summary` | what `runy ps` shows: `<n> of <limit> awake`, then how many are asleep and waiting, and `sleep off` with `sleep.after: never`. (Unreleased) With a task feed it adds the feed, `1 of 1 awake · feed 2 items, 3m ago` (`just now` under a minute), `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, or `feed running` and `feed waiting` before a first good run, and a stopped agent, `· integrator: agent failed` |
+| `summary` | what `runy ps` shows: `<n> of <limit> awake`, then how many are asleep and waiting, and `sleep off` with `sleep.after: never`. (Unreleased) With a task feed it adds the feed, `1 of 1 awake · feed 2 items, 3m ago` (`just now` under a minute), `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, or `feed running` and `feed waiting` before a first good run, and a stopped agent, `· integrator: agent failed`. With `group` it adds `4 of 6 vms, 1 queued, 1 retained`, the retained one first when it has been retained for more than a week (`1 retained for 9d`) |
 | `feed` | (Unreleased) `{ "input": "board" }`, or the task feed's state, see below |
 | `awake` | `{ limit, now }` |
 | `vms[].state` | `awake`, `sleeping` (being put to sleep), `asleep`, `waiting` (asked for, no slot yet) or `waking` |
@@ -385,7 +519,17 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].kept` | `{ until }` while a person keeps it awake |
 | `vms[].since`, `how`, `by` | of a sleeping vm |
 | `vms[].wanted_by`, `waits` | who asked for a sleeping vm and why it waits |
-| `vms[].told` | with a task feed, `<n> of <m> items` the vm's agent was told at their current version (Unreleased) |
+| `group` | (Unreleased) the constant group or the expression, or `null` |
+| `vms[].group` | (Unreleased) the vm's group, `null` for a vm without one |
+| `vms[].made` | (Unreleased) `true` for a vm the pipeline made |
+| `vms[].items` | (Unreleased) with `group`, the ids of its items |
+| `vms[].retires_at` | (Unreleased) unix ms of when it is retired, while its group has no item |
+| `vms[].retained` | (Unreleased) why it is retained past `retire`, and since when, else `null` |
+| `queued` | (Unreleased) `[{ group, items, since, reason }]`, the groups waiting for a vm |
+| `held_elsewhere` | (Unreleased) the selected tickets held by someone else, with the holder |
+| `conflicts` | (Unreleased) the tickets another routing pipeline of this hub selects too |
+| `unrouted` | (Unreleased) the items whose group could not be read, with why |
+| `vms[].told` | with a task feed or `group`, `<n> of <m> items` the vm's agent was told at their current version (Unreleased) |
 | `vms[].tickets` | the ids of its tickets, comma-separated (Unreleased) |
 | `vms[].agent` | its agent's state as last read, `no agent`, or `null` while it sleeps or without `agent` (Unreleased) |
 | `vms[].pending` | the changes not told yet (Unreleased) |
@@ -427,8 +571,9 @@ The journal has one line per decision: `<vm> asleep after 30m idle (pause, 3s)`,
 
 | the pipeline | its vms |
 |---|---|
-| is stopped (`runy stop`) or its namespace is disabled | stay as they are, and no vm is put to sleep. (Unreleased) No feed run starts. A sleeper that is asked for wakes without a limit, and its journal says why. Each vm's `pipeline` status says `stopped` with the note `pipeline <name> is stopped: never sleeps` |
-| is removed, or was never declared | the same, with the state `missing` and the note `pipeline <name> is not declared: never sleeps` |
+| is stopped (`runy stop`) or its namespace is disabled | stay as they are, and no vm is put to sleep. (Unreleased) No feed run starts. A routing pipeline keeps its takes, takes nothing new, makes no vm and retires none. A sleeper that is asked for wakes without a limit, and its journal says why. Each vm's `pipeline` status says `stopped` with the note `pipeline <name> is stopped: never sleeps` |
+| is removed, or was never declared | the same, with the state `missing` and the note `pipeline <name> is not declared: never sleeps`. (Unreleased) A routing pipeline that is removed releases its takes as `unrouted`; the vms it made stay |
+| `group` is removed or changes | (Unreleased) removed: its takes are released as `unrouted` and the vms it made stay. Changed: a held ticket stays with its vm, the others fall into their new groups |
 | `awake` is lowered | idle vms are put to sleep down to the limit, see [The limit](#the-limit) |
 | `sleep` changes | from the next decision. A sleeper stays as it sleeps |
 | `feed` changes | (Unreleased) from the next run. A switch between the board and a task forgets what each agent was told |

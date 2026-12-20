@@ -188,7 +188,7 @@ A vm with `persistent: true` cannot be retired, so a routing pipeline whose temp
 
 `max_vms` is required with `group`: a whole number, 1 or more, of the vms the pipeline keeps, made, declared and made by `runy vm run --ticket` alike. Without it: ``pipeline tickets: `group` needs `max_vms`, the most vms it keeps (for instance `max_vms: 4`, twice `awake: 2`)``. The name keeps clear of the `vm` block and of the status's `vms`.
 
-A group with an item and no vm is queued. Its status's `queued` lists it with its items, since when, and why: `max_vms (6 of 6)`, `no awake slot`, `the name dsk-57 and tickets-dsk-57 are taken`, or `making the vm failed: <error> (next try in 4m)`, a failure being tried again after a minute, then twice as long each time up to an hour. On the hub that queues it, `runy ticket show` says ``queued for pipeline tickets on desk: max_vms (6 of 6)``. A queue is not written to the board, so it makes no activity on the ticket. The queued group whose most urgent ticket has the highest priority goes first, then the one queued longest.
+A group with an item and no vm is queued. Its status's `queued` lists it with its items, since when, and why: `max_vms (6 of 6)`, `no awake slot`, `the name dsk-57 and tickets-dsk-57 are taken`, or `making the vm failed: <error> (next try in 4m)`, a failure being tried again after a minute, then twice as long each time up to an hour. On the hub that queues it, `runy ticket show` says ``queued for pipeline tickets on desk: max_vms (6 of 6)``. A queue is not written to the board, so it makes no activity on the ticket. Queued groups are served in the order of `runy ticket next`, by each group's most urgent ticket: priority 1, 2, 3, then none, then column order, position and id.
 
 When a group is queued at `max_vms` and one of the vms the pipeline made has no item, is idle and would not be retained, the one whose last item left longest ago is retired at once: `retire` is a grace period only while slots are free.
 
@@ -269,11 +269,13 @@ Takes are claims, so a daemon that knows claims shows and syncs them. The `pipel
 
 ## Open questions
 
-1. Whether a pipeline that is stopped should release its takes, as a removed one does, rather than keep them for its vms.
-2. Whether the order of queued groups should follow the board's order of `runy ticket next` (priority, then column order and position) rather than priority, then time queued.
+None. Decided by the maintainers:
+
+- A pipeline that is stopped, or whose namespace is disabled, keeps its takes for its vms. Only a pipeline that is removed or loses its `group` releases them.
+- Queued groups are served in the order of `runy ticket next` (priority 1, 2, 3, then none, then column order, position and id of the group's most urgent ticket), not by the time they were queued.
 
 Decided in review: uncommitted work, untracked files, stashes and linked worktrees keep a vm; a column of kind `backlog` is refused for now; `max_vms` is required with `group`; a vm's name is not an expression of its own.
 
 ## Status
 
-Draft (2026-12-20).
+Accepted (2026-12-20). In the nightly channel.

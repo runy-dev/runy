@@ -48,6 +48,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `secrets` | none | the secrets the machine may use and how, see [Secrets](#secrets) |
 | `tasks` | none | the host's tasks the machine may ask the hub to run: a list of `{ task: ${ task.<name> } }`. Needs `daemon: true`. A change touches neither the machine nor its link |
 | `pipeline` | none | (Unreleased) the [pipeline](pipeline.md) that puts the vm to sleep when it is idle: `<name>` in the vm's namespace or `<namespace>/<name>`. A change touches neither the machine nor its link. A vm without it never sleeps by itself, see [Sleep](#sleep). (Unreleased) A vm made from a template also takes the pipeline's `vm` settings, and a vm that names nothing else its machine is made from is made from the pipeline's `template`, see [A vm of a pipeline](#a-vm-of-a-pipeline) |
+| `group` | none | (Unreleased) the group of a [routing pipeline](pipeline.md#the-vm-of-a-group) this vm serves; it also reaches the guest as `RUNY_GROUP` in `env`. It needs `pipeline`, and the pipeline must route. A change touches neither the machine nor its link |
 | `smolvm` | none | options only the smolvm driver understands |
 | `smolcloud` | none | (Unreleased) options only the smolcloud driver understands, see [The smolcloud driver](#the-smolcloud-driver) |
 
@@ -471,6 +472,23 @@ spec:
   pipeline: integrator/integrator
   machine: integrator
 ```
+
+#### The vm of a group
+
+(Unreleased) A vm of a routing pipeline states its group in `group`. The pipeline finds a group's vm by that key, never by its name, and makes no vm for a group a declared vm states:
+
+```yaml
+kind: vm.instance
+name: integrator
+spec:
+  pipeline: integrator/integrator
+  group: landing
+  machine: integrator
+```
+
+- `group` without `pipeline` is an error, as is one that names a pipeline without `group`: ``group: pipeline tickets has no `group`, so its vms have none``. Two vms with the same group of one pipeline are an error of both.
+- A vm the pipeline makes is an applied document with `pipeline`, `group` and `template` written into it, `RUNY_GROUP` and, when it is made for a ticket, `RUNY_TICKET`, `RUNY_TICKET_ID` and `RUNY_TICKET_BRANCH` in `env`. It records that the pipeline made it, `runy ps` shows ``made by pipeline tickets``, and only such a vm is ever retired, see [pipeline.md](pipeline.md#retiring). When its pipeline is removed or no longer routes it stays, shown as ``made by pipeline tickets, which no longer routes``.
+- A vm made for a ticket by `runy vm run --ticket` in a routing pipeline has no group, counts against the pipeline's `max_vms` and is never retired.
 
 #### The template is pinned
 
