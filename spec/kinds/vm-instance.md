@@ -8,7 +8,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 
 ## Spec
 
-`driver` is required. Without it the resource is `Error` ("`driver` is required (known drivers: smolcloud, smolvm)"). A name the daemon does not know is "unknown driver `x` (known drivers: smolcloud, smolvm)". One of `image`, `smolvm.smolfile`, `from`, `template` or `branch` must be given (`smolcloud` has a default image). Unknown keys are rejected.
+`driver` is required. Without it the resource is `Error` ("`driver` is required (known drivers: smolcloud, smolvm)"). A name the daemon does not know is "unknown driver `x` (known drivers: smolcloud, smolvm)". One of `image`, `smolvm.smolfile`, `from`, `template` or `branch` must be given (`smolcloud` has a default image), or (Unreleased) a `pipeline` whose `template` the vm is then made from. Unknown keys are rejected.
 
 | field | default | meaning |
 |---|---|---|
@@ -39,6 +39,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `routes` | all with `daemon: true`, none without | the guest's `port` resources the proxy routes. An explicit selection needs `daemon: true` |
 | `workspaces` | `[workdir]` | remote paths registered as workspaces on that daemon |
 | `contexts` | `[]` | (Unreleased) the contexts of their configs that daemon loads in those workspaces. Needs `daemon: true` |
+| `namespaces` | `[]` | (Unreleased) the namespaces that daemon enables in those workspaces, see [daemon](#daemon). Needs `daemon: true` |
 | `metrics` | `true`, every 60 s | `true`, `false`, or `{ interval }` in seconds (5 to 3600) |
 | `journal.max_lines` | `5000` | lines the resource's journal keeps, metrics samples included |
 | `storage` | smolvm's | disk size in GiB |
@@ -46,7 +47,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `persistent` | `false` | keep the machine when the resource is removed, and report an `Error` instead of recreating it |
 | `secrets` | none | the secrets the machine may use and how, see [Secrets](#secrets) |
 | `tasks` | none | the host's tasks the machine may ask the hub to run: a list of `{ task: ${ task.<name> } }`. Needs `daemon: true`. A change touches neither the machine nor its link |
-| `pipeline` | none | (Unreleased) the [pipeline](pipeline.md) that puts the vm to sleep when it is idle: `<name>` in the vm's namespace or `<namespace>/<name>`. A change touches neither the machine nor its link. A vm without it never sleeps by itself, see [Sleep](#sleep) |
+| `pipeline` | none | (Unreleased) the [pipeline](pipeline.md) that puts the vm to sleep when it is idle: `<name>` in the vm's namespace or `<namespace>/<name>`. A change touches neither the machine nor its link. A vm without it never sleeps by itself, see [Sleep](#sleep). (Unreleased) A vm made from a template also takes the pipeline's `vm` settings, and a vm that names nothing else its machine is made from is made from the pipeline's `template`, see [A vm of a pipeline](#a-vm-of-a-pipeline) |
 | `smolvm` | none | options only the smolvm driver understands |
 | `smolcloud` | none | (Unreleased) options only the smolcloud driver understands, see [The smolcloud driver](#the-smolcloud-driver) |
 
@@ -140,6 +141,8 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | `wanted` | (Unreleased) `{ since, by, waits }` while a sleeping vm is asked for: since when, by what (`a page on <name>`, `ssh to <name>`, `runy -m`, `runy vm wake`), and why it does not wake yet (`waits for a slot: dsk-57 is working`), else `null` |
 | `kept` | (Unreleased) `{ until }` while a person keeps the vm awake (`until` unix ms, `null` until released), else `null` |
 | `pipeline` | (Unreleased) `{ id, state, note }` of the pipeline the spec names: `running`, `stopped` or `missing`, with `note` saying what that means for the vm (`pipeline tickets is not declared: never sleeps`), else `null` |
+| `note` | (Unreleased) a remark that is no error, such as that the vm ran an earlier list of its pipeline's create hooks, else `null` |
+| `held` | (Unreleased) `{ keys, since, waits }` while a change of an inherited layer waits: the keys that changed, since when (unix ms), and `waits`, which is `idle`, `idle (<what keeps the vm busy>)` such as `idle (agent running)`, or `recreate` (with both kinds held, `idle` until the idle ones are taken), see [Held changes](#held-changes). Else `null` |
 
 `${ vm.instance.<name> }` reads `status.ready`.
 
@@ -168,7 +171,7 @@ A changed spec does not recreate the machine unless its identity changed. The ki
 | identity | `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout`, `machine`, `egress.deny`, `egress.block_private` (the value in effect, the default included) | the machine is recreated, or the resource is `Error` with `persistent: true` |
 | live | `cpus`, `memory`, `storage`, `smolvm.overlay` | when the value only grows, a resize on the running machine, no reboot |
 | stopped | `ports`, `volumes`, `env`, `workdir`, `net`, `egress.allow`, `branchable`, and `cpus` or `memory` when they shrink | stop, one update, start. The guest reboots once, the disk and the work of the create hooks survive, and the create hooks do not run again |
-| prepare | `persistent`, `hooks`, `runy`, `ssh`, `daemon`, `routes`, `workspaces`, `contexts`, `metrics`, `journal`, `pack`, `secrets`, `tasks`, `pipeline` | the machine is not touched, except by a `credential` entry of `secrets`: another binding recreates the machine, and a new value of its secret restarts it |
+| prepare | `persistent`, `hooks`, `runy`, `ssh`, `daemon`, `routes`, `workspaces`, `contexts`, (Unreleased) `namespaces`, `metrics`, `journal`, `pack`, `secrets`, `tasks`, `pipeline` | the machine is not touched, except by a `credential` entry of `secrets`: another binding recreates the machine, and a new value of its secret restarts it |
 | create | `from`, `template`, `branch` | used when the machine is created, never again. A change moves only the record |
 
 - The journal lists the change ("updating the machine in place: ports +3031:3030 -3030:3030, env +FOO", "resizing the machine: cpus 4 -> 8") and `state` is `updating` meanwhile.
@@ -179,6 +182,34 @@ A changed spec does not recreate the machine unless its identity changed. The ki
 - A `cpus`, `memory`, `storage` or `smolvm.overlay` removed from the spec keeps the machine's value, with a note in the journal.
 
 The daemon records what it last applied to each machine, because the driver cannot report labels, ports and mounts. For an existing machine it decides in this order: a record that describes the machine (same name, `runy.spec` label and creation time) compares its identity with the spec's and diffs its settings against the spec. Without one, a label equal to the hash of the whole current spec (a machine made by an earlier runy) is adopted and nothing runs. A label equal to the identity hash is adopted with a journal warning that the settings could not be verified. Any other label is an identity change. The record is removed when the machine is deleted.
+
+## Held changes
+
+(Unreleased) A vm made from a template has inherited layers: the template's spec and, for a vm of a pipeline, the pipeline's `vm`. A change to an inherited layer is a new render of each vm that takes it. The vm stays on its last applied render, and the whole difference is held and applied in one go once the vm is idle, or at once on `runy signal vm.instance/<name> restart`. Two kinds of change are not held:
+
+- adding or taking away a `proxy` or `resource` entry of `secrets`, or a task, is applied at once. The guest asks again for what it was refused, and its next request for what was taken away is refused;
+- a change that the machine can only take by being made again is never applied by itself, see below.
+
+A change to the vm's own document applies at once. While an inherited change is held, such an edit applies the whole current render at once, the held change included, as `restart` does; only what waits for `recreate` stays held. A render that differs only by a value an expression reads, such as a port's, applies at once too.
+
+**Idle.** A vm is idle for this when it is not running (stopped, or asleep by a stop: the held change applies when it next starts, before its link), or when for two minutes none of its [activity](#sleep) happened: an ssh session through the proxy, a `runy -m` connection, a page opened on one of its names, a metrics sample over the busy threshold. When the vm's pipeline runs and has an `agent`, an agent at work (running a turn or with queued messages) counts as activity too. A vm whose pipeline is stopped is still judged. A vm asleep by a pause is not idle for this: it wakes where it was, and a held change stays held until it has run and been quiet for two minutes. The two minutes are fixed. A machine stopped with the `stop` signal keeps its held change until `restart` or an edit of the vm's own document, since applying it would start the machine. After a daemon restart nothing is held: the machines start again and the first render applies whole. A daemon upgrade in place keeps what is held.
+
+When the held change applies, each key follows its class of [In-place updates](#in-place-updates):
+
+| what changed | what happens |
+|---|---|
+| `contexts`, `namespaces` | the link is closed and opened again; the machine is not touched. A context or namespace taken away stops what runs in it, the agent included, which is why it is held |
+| `hooks.create` | nothing runs, see [Create hooks of a pipeline](#create-hooks-of-a-pipeline) |
+| `hooks.start` | the new list runs on the running machine, without a restart |
+| `hooks.remove`, `routes`, `metrics`, `journal`, `persistent` | recorded; nothing runs |
+| `memory`, `cpus` | a grow is a resize in place; a shrink stops the machine, updates it and starts it |
+| `env`, `egress.allow`, `branchable` | the machine is stopped, updated and started once |
+
+**No recreate by itself.** A change from an inherited layer that makes the machine again (a `credential` entry added, changed or taken away, `egress.deny`, `egress.block_private`, a template's `driver` or other identity key) is held with `waits: recreate` until a person sends the `recreate` signal (`runy signal vm.instance/<name> recreate`, or `runy vm recreate <name>`), which makes the machine again as an identity change of the vm's own document does, or is refused on a `persistent` vm. `recreate` with nothing held makes the machine again all the same. The journal says ``pipeline tickets changed credential: held until dsk-57 is made again (`runy vm recreate dsk-57`)``. Until then the machine keeps what it has: a credential taken away stays usable in it until it is made again. Vms made afterwards get the change. The rest of a held change does not wait for the recreate: it applies once the vm is idle.
+
+While a change is held, the vm's status has `held`. The journal says ``pipeline tickets changed env, contexts: held until dsk-57 is idle`` (``template devbox changed ...`` for a template's change) and ``held changes applied: env, contexts``. `runy ps` shows it after the vm's status: `running · held: env, contexts (until idle)` or `held: credential (recreate)`.
+
+Before, a template's edit applied to its running instances at once, and an identity change an instance inherits recreated its machine.
 
 ## Sleep
 
@@ -222,6 +253,18 @@ They run after the runy binary was copied in, when the machine was newly created
 
 A failing create hook stops the sequence. The machine keeps running, `ready` is `false` and the resource is `Error` with "create hook N failed: ...". `state` is left alone. The journal numbers hooks from 1. The `setup` signal retries.
 
+### Create hooks of a pipeline
+
+(Unreleased) `hooks.create` of a pipeline's `vm` runs once on each of its vms, to set it up for the role. A template's own create hooks are never run in its instances, so the pipeline's are the only create hooks a vm of a pipeline has. They SHOULD be idempotent: `setup` runs them again, and a list that failed runs again whole.
+
+- **Order.** After the machine starts from the template's build and the runy binary is in place, before the start hooks. With [hooks that use the hub](#hooks-that-use-the-hub) the machine is linked first, and its workspaces are registered, with their contexts and namespaces, only after the create and start hooks pass.
+- **Once per vm.** A vm runs the list the first time it starts as a vm of the pipeline: a new vm, and a vm that joins the pipeline or never ran a pipeline's create hooks, on its next start (a vm that joins while it runs does so at its next start, not at once). `setup` runs the current list at any time.
+- **The record.** What a vm ran is recorded in the machine. For a vm of a pipeline the record is made of the written text of the pipeline's `hooks.create`, before rendering, so a change of `hooks.remove` or of a value an expression renders does not make them run again. A vm without a pipeline's settings keeps the record of [Create hooks](#create-hooks).
+- **An edit does not run again.** A vm that passed an earlier list does not run the new one by itself. Its status's `note` says ``create hooks: ran an earlier list of pipeline integrator/integrator; `setup` runs the current one``. New vms, and vms that never passed any, get the current list.
+- **A failure.** A failing create hook stops the list; the start hooks wait, `ready` is `false`, and the vm is `Error` with ``create hook 1 (pipeline integrator/integrator) failed: ...``. Its next start or `setup` runs the list again.
+- **Leaving.** A vm that leaves the pipeline runs nothing: what the hooks did stays on its disk.
+- **Branches.** A branch starts from its source's disk and record, and runs no create hooks.
+
 ### Start hooks
 
 `hooks.start` has the same shape and environment but runs every time the machine starts, for work that has to be current each time. They run:
@@ -232,7 +275,7 @@ A failing create hook stops the sequence. The machine keeps running, `ready` is 
 - when the list changes while the machine runs, and while an earlier run has not passed;
 - on a cold start that finds the machine running, when the list differs from the one that last passed. A machine with no stored hash is taken as passed.
 
-They run before sshd and, unless they use the hub (see [Hooks that use the hub](#hooks-that-use-the-hub)), before the link to the daemon inside is opened. They SHOULD be idempotent. They do not run for a machine runy only adopts across a daemon upgrade, or finds already running after a daemon restart with an unchanged list. The journal numbers them from 1 and tags their output lines with `{ "hook": "start", "index": N }`. A failing start hook stops the sequence, leaves the machine running, sets `ready` to `false` and makes the resource `Error` with "start hook N failed: ...". `sync` runs them again. Adding or editing `hooks.start` never recreates or reboots the machine and does not make the create hooks run again.
+They run before sshd and, unless they use the hub (see [Hooks that use the hub](#hooks-that-use-the-hub)), before the link to the daemon inside is opened. They SHOULD be idempotent. They do not run for a machine runy only adopts across a daemon upgrade, or finds already running after a daemon restart with an unchanged list. The journal numbers them from 1 and tags their output lines with `{ "hook": "start", "index": N }`. A failing start hook stops the sequence, leaves the machine running, sets `ready` to `false` and makes the resource `Error` with "start hook N failed: ...". (Unreleased) For a vm of a pipeline the template's start hooks come first, then the pipeline's, numbered from 1 across the combined list; the journal's tag gains `"from": "template"` or `"from": "pipeline"`, and an error names a pipeline's hook: ``start hook 3 (pipeline integrator/integrator) failed: exit status 128``. `sync` runs them again. Adding or editing `hooks.start` never recreates or reboots the machine and does not make the create hooks run again.
 
 ### Hooks that use the hub
 
@@ -287,6 +330,7 @@ A [port](port.md) resource can pick the host side of a mapping: `ports: ["${ por
 
 - `workspaces` lists the paths registered as workspaces on that daemon on every connect. The first is the default. It defaults to `[workdir]`.
 - (Unreleased) `contexts` names contexts of the configs at those paths (see [resources.md](../resources.md#contexts)). Every registration sends the list, and the contexts the hub loads in each workspace become exactly those: one dropped from the list stops there with its resources, and the contexts loaded inside the machine by hand stay. The daemon inside remembers them across its restarts. A name a workspace's config does not define loads nothing and is a diagnostic of that workspace. A context name that is not valid is an `Error` of the resource: `contexts: invalid context name ...`, and `contexts` without `daemon: true` is ``contexts needs daemon: true``. A change of `contexts` closes the link and opens it again, as a change of `workspaces` does, and does not touch the machine.
+- (Unreleased) `namespaces` lists namespaces the daemon inside enables in those workspaces. Every registration sends the list with the contexts, an empty one included, and in each workspace the namespaces the hub enables become exactly those. A namespace enabled inside the machine (by `runy ns enable` in the guest, by an agent, or by `runy ns enable -m <vm>` from the hub) is enabled by hand and is left alone. A name taken away from the list is disabled in the guest unless it was also enabled by hand, which stops what runs in it. The guest records who enabled each namespace, across its restarts, and `runy ns` shows it, see [cli.md](../cli.md#runy-ns). `runy ns disable` refuses a namespace the hub enables and that nobody enabled by hand, in the guest or with `-m`: ``namespace integrator is enabled by the hub (the `namespaces` of vm integrator on desk); take it out of that list``. A name that no source of a workspace declares is enabled all the same, so a context loaded later finds it on; it is a warning in the guest's workspace (``namespace x is enabled by the hub but no source of this workspace declares it``) and a warning line in the vm's journal on the hub at each registration (``namespaces: x is declared by no source of workspace /work/app in the machine``). `_` in the list is an `Error` of the resource (``namespaces: the top level is always enabled``), as is a name a document's `namespace` could not be (``namespaces: invalid namespace name `a/b` ``), and `namespaces` without `daemon: true` (``namespaces needs daemon: true``). A change closes the link and opens it again, as a change of `contexts` does, and does not touch the machine. The rule that a namespace loaded through a context starts disabled is unchanged.
 - The machine is prepared in a fixed order: the binary copy, the create hooks, the start hooks, the ssh keys and sshd, then the link ((Unreleased) with hooks that use the hub: the binary copy, the link, the create and start hooks, the registered workspaces, the ssh keys and sshd).
 - `restart` and `setup` close the link first and open it again after. It closes with the machine when the machine stops.
 - The machine's workspaces show nested in the console, where each resource inside has its own Output. This resource's journal has only its own lines.
@@ -365,7 +409,8 @@ Only `credential` entries touch the machine: a changed binding recreates it (an 
 
 | signal | effect |
 |---|---|
-| `restart` | stops and starts the machine. It does not recreate it, and the create hooks do not run again (the start hooks do) |
+| `restart` | stops and starts the machine. It does not recreate it, and the create hooks do not run again (the start hooks do). (Unreleased) It applies a [held change](#held-changes) at once |
+| `recreate` | (Unreleased) makes the machine again for a held change that waits for it, as an identity change does; refused on a `persistent` vm. What `runy vm recreate` sends |
 | `stop` | stops the machine through the driver. The next poll publishes `stopped` |
 | `setup` | runs the create hooks again, then the start hooks. Needs a running machine |
 | `sync` | runs the start hooks on a running machine, without a restart, without the create hooks and without touching the daemon link. It also copies the runy binary if it differs. Needs a running machine |
@@ -406,12 +451,33 @@ spec:
   memory: 4096
 ```
 
-- An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, (Unreleased) `contexts`, `routes`, `metrics`, `journal`, `secrets`, `tasks`, `egress` and `branchable`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
-- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable` and (Unreleased) `pipeline` and `contexts`. `env` is merged over the template's key by key, `secrets` and `tasks` entry by entry (an instance's entry for a secret replaces the template's), and the others replace. Any other key is ignored with a diagnostic naming it.
+- An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, (Unreleased) `contexts`, (Unreleased) `namespaces`, `routes`, `metrics`, `journal`, `secrets`, `tasks`, `egress` and `branchable`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
+- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable` and (Unreleased) `pipeline`, `contexts` and `namespaces`. `env` is merged over the template's key by key, `secrets` and `tasks` entry by entry (an instance's entry for a secret replaces the template's), and the others replace. Any other key is ignored with a diagnostic naming it.
 - The instance is `Pending` until the template has a build.
-- A new build never touches an instance that exists: the machine keeps its disk, and only vms created afterwards use the new build. Edits to the template that apply to a running vm, such as `ports` or `hooks.start`, are applied to its instances in place.
+- A new build never touches an instance that exists: the machine keeps its disk, and only vms created afterwards use the new build. Edits to the template that apply to a running vm, such as `ports` or `hooks.start`, are applied to its instances in place, (Unreleased) once each is idle, see [Held changes](#held-changes).
 - `runy vm run` applies such a document and `runy vm rm` deletes it, see [cli.md](../cli.md#runy-vm). Instances made this way are applied documents.
 - (Unreleased) A vm made for a ticket (`runy vm run --ticket`, or New VM… on a ticket's page) also gets `RUNY_TICKET` (the ticket's stable key), `RUNY_TICKET_ID` (its identifier) and `RUNY_TICKET_BRANCH` (the branch it is for) in `env`, unless the document sets them, and the ticket's `vm` link names it, see [workspaces.md](../workspaces.md#a-tickets-vm). Deleting it clears the links of its tickets.
+
+### A vm of a pipeline
+
+(Unreleased) An instance whose `pipeline` names a declared pipeline takes the pipeline's `vm` settings as a layer between the template and its own document, by the rules in [pipeline.md](pipeline.md#the-layers): its own keys win, the pipeline's go over the template's. While the pipeline is not declared, invalid or in a disabled namespace, the vm is `Pending` or `Error` and keeps its last applied settings, see [pipeline.md](pipeline.md#when-the-pipeline-cannot-give-its-settings). Removing `pipeline` from the vm's document takes the pipeline's layer away, by the rules of [Held changes](#held-changes) for the vm's own document.
+
+A vm that names a pipeline and none of `template`, `branch`, `from`, `image`, `smolvm.smolfile` and `driver` is made from the pipeline's `template`:
+
+```yaml
+kind: vm.instance
+name: integrator
+spec:
+  pipeline: integrator/integrator
+  machine: integrator
+```
+
+#### The template is pinned
+
+A template gives a vm more than its disk: its driver, env, ports, volumes, start hooks and children are read at every render. A vm is therefore made from one template and stays with it:
+
+- a vm made for a ticket keeps the `template` written into its document when it was made, so a change of the pipeline's `template` never moves it;
+- a vm that takes its template from the pipeline records the template its machine was made from. When the pipeline names another one later, the vm is `Error` and nothing of the change is applied: ``made from template devbox, and pipeline integrator/integrator now names devbox-large: delete the vm to have it made from devbox-large, or write `template: devbox` in its document``. The vm keeps running on its last applied spec.
 
 ## Branches
 

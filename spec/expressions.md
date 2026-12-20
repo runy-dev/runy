@@ -57,6 +57,20 @@ Both roots are rewritten before references are read: `child.port.ssh` becomes `p
 
 A `child.<kind>.<name>` the document does not declare, and `parent` in a document that is not a child, are an `Error` that says so.
 
+## A pipeline's `vm`
+
+(Unreleased) The `vm` block of a [pipeline](kinds/pipeline.md#its-vm-settings) is not rendered with the pipeline. It is rendered for each vm that takes it, as part of that vm's spec:
+
+| name | in a pipeline's `vm` |
+|---|---|
+| `<kind>.<name>`, `ns.<namespace>.<kind>.<name>` | read in the pipeline's namespace, whatever namespace the vm is in: `${ secret.forge }` in a pipeline of namespace `integrator` is `integrator/secret/forge`, and a top-level secret is `${ ns._.secret.forge }` |
+| `self` | the vm: `{ kind, name, namespace, spec }`, `spec` being the vm's own document |
+| `child.<kind>.<name>` | a child of the vm, cloned from its template (`child.port.ssh`) |
+| `workspace` | the vm's checkout, which is the pipeline's |
+| `env` | the daemon's environment, as anywhere |
+
+A template follows another rule: its expressions are read in the namespace of the instance that uses it, so a template that reads other resources may be used only by instances of its own namespace. A pipeline is one role written in one place, often in a namespace of its own that is switched on and off as a whole.
+
 ## References
 
 A reference is a static member chain rooted at a kind name or `ns`: `port.web.status.value`, `folder.cache.status.path`. References are extracted from the source before evaluation. This makes dependency tracking fine-grained: a resource is rendered again when exactly the statuses it reads change. Computed access such as `port[name]` is not supported.

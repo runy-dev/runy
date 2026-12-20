@@ -1,6 +1,6 @@
 # pipeline
 
-Scope: the vms of a checkout made for tickets. A pipeline puts the idle ones to sleep, wakes them on demand within a limit of how many are awake at once, and gives a new vm for a ticket its template and size. It creates and deletes nothing.
+Scope: the vms of a checkout that share a role, such as the vms made for tickets. A pipeline puts the idle ones to sleep, wakes them on demand within a limit of how many are awake at once, and (Unreleased) gives each of its vms the settings of the role: its `vm` block. It creates and deletes nothing.
 
 Status: Unreleased (nightly).
 
@@ -31,16 +31,111 @@ spec:
 
 | field | default | meaning |
 |---|---|---|
-| `template` | required | the `vm.template` a new vm for a ticket is made from, `<name>` in the pipeline's namespace or `<namespace>/<name>` |
-| `vm` | `{}` | instance keys a new vm for a ticket gets where it does not set them (`memory`, `cpus`, `env`, ...). `template`, `pipeline`, `branch`, `from` and `pack` are refused |
+| `template` | required | the `vm.template` a new vm for a ticket is made from, `<name>` in the pipeline's namespace or `<namespace>/<name>`. (Unreleased) A vm that names the pipeline and nothing its machine is made from takes it too, see [Which vms take them](#which-vms-take-them) |
+| `vm` | `{}` | (Unreleased) the settings of the role, which every vm of the pipeline made from a template takes, see [Its vm settings](#its-vm-settings). Before, instance keys that were copied once into a new vm for a ticket where it did not set them |
 | `awake` | `2` | how many of its vms may be awake at once. A whole number, 1 or more |
 | `sleep.after` | `30m` | how long a vm is idle before it sleeps: a number with `s`, `m`, `h` or `d`, or `never`, which turns sleeping for idleness off |
 | `sleep.how` | `pause` | `pause` or `stop`. A pause falls back to a stop when the driver cannot pause or the pause fails |
 | `sleep.wake` | `[tickets, routes, ssh]` | what wakes its sleeping vms: `tickets` (a change of one of its tickets that its agent is to be told, see [Its agent](#its-agent)), `routes` (a page opened on one of its names) and `ssh` (a `CONNECT` to one of its names). `runy -m`, `runy vm wake`, `runy vm keep` and the console's Wake always wake |
 | `sleep.hold` | `20s` | how long a page opened on a sleeping vm's name is held for the wake before it gets the page that reloads |
-| `agent` | none | the name of the `agent.instance` in each of its vms (at the top level of the vm's first workspace) that is told about the vm's tickets (Unreleased): 1 to 63 ASCII letters, digits, `-` and `_`. Without it nothing is told |
+| `agent` | none | the `agent.instance` in each of its vms, in the vm's first workspace, that is told about the vm's tickets (Unreleased): `<name>` for one at the top level, or (Unreleased) `<namespace>/<name>` for one in a namespace, the form `runy agent send` takes. Each part is 1 to 63 ASCII letters, digits, `-` and `_`. Without it nothing is told |
 
-A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
+A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. (Unreleased) So is an `agent` of another form: `` `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket, it writes the form it was given (`integrator/integrator`). An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`. The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
+
+## Its vm settings
+
+Unreleased (nightly). A pipeline's `vm` block holds the settings of a role: what its vms load, what they are granted, their environment and the hooks that set each one up. A template keeps what makes the image, a pipeline says what its vms are for, and a vm's own document says what is particular to one vm.
+
+```yaml
+kind: pipeline
+name: integrator
+namespace: integrator
+spec:
+  template: _/devbox
+  agent: integrator/integrator
+  awake: 1
+  sleep: { after: 15m }
+  vm:
+    cpus: 6
+    memory: 12288
+    contexts: [integrator]
+    namespaces: [integrator]
+    env:
+      FORGE_REPO: acme/app
+    secrets:
+      - secret: ${ ns._.secret.forge }
+        proxy: true
+    hooks:
+      create:
+        - git -C /work/app remote set-url origin "http://${ ns._.secret.forge.status.host }/$FORGE_REPO.git"
+---
+kind: vm.instance
+name: integrator
+spec:
+  pipeline: integrator/integrator
+  machine: integrator
+```
+
+| key | from a pipeline |
+|---|---|
+| `memory`, `cpus` | as an instance's |
+| `env` | merged key by key, see [The layers](#the-layers) |
+| `secrets`, `tasks` | merged entry by entry |
+| `contexts` | the contexts the guest daemon loads, replacing the template's list |
+| `namespaces` | the namespaces the guest daemon enables, see [vm-instance.md](vm-instance.md#daemon) |
+| `hooks.create` | run once per vm, see [vm-instance.md](vm-instance.md#create-hooks-of-a-pipeline) |
+| `hooks.start`, `hooks.remove` | run after the template's |
+| `routes`, `metrics`, `journal`, `egress`, `branchable`, `persistent` | as an instance's |
+
+- `template`, `pipeline`, `branch`, `from` and `pack` are refused, an error that makes the pipeline invalid: `` `vm.<key>` is not for a pipeline to set: it makes a vm a pipeline's, or another kind of vm; a pipeline's vm sets `memory`, `cpus`, ... ``.
+- A key of a vm that only a template or a single vm gives (`driver`, `image`, `cmd`, `user`, `workdir`, `net`, `ports`, `volumes`, `storage`, `stop_timeout`, `runy`, `ssh`, `daemon`, `workspaces`, `machine`, `smolvm`, `smolcloud`) is ignored with a warning on the pipeline: `` `vm.volumes` is ignored: it comes from the template devbox; a pipeline's vm sets `memory`, `cpus`, `env`, ... ``, and for `machine` `` `vm.machine` is ignored: each vm names its own machine ``.
+- Any other key is an error that makes the pipeline invalid: `` `vm.hook` is not a key of a vm ``.
+- A literal value of the wrong type in a key it takes is an error on the pipeline with the key's path (`vm.secrets[1] (must be a mapping, found 3)`). The rules a value has to meet once rendered (a namespace name, a grant entry) are reported by each vm that takes it.
+
+These diagnostics are the pipeline's (`` `pipeline/tickets`: ... ``), in the daemon and in `runy check`.
+
+### Which vms take them
+
+A `vm.instance` made from a template whose `pipeline` names a declared pipeline takes its settings, however it was made: declared in a resource file, applied by `runy apply`, or made for a ticket. A vm that names a pipeline and none of `template`, `branch`, `from`, `image`, `smolvm.smolfile` and `driver` is made from the pipeline's `template`, read in the pipeline's namespace, so a declared vm does not repeat it.
+
+- A branch takes its role through its source, whose spec already holds the source's template and pipeline layers. A branch's own `pipeline` gives it the pipeline's sleep and nothing else. When that pipeline has a `vm`, the branch shows ``a branch takes its role from its source; pipeline tickets gives it only its sleep``.
+- A vm made from an image or a pack that names a pipeline takes only its sleep, and shows ``pipeline tickets gives its vm settings only to vms of a template; this vm takes only its sleep`` when the pipeline's `vm` is not empty.
+- The template is pinned, see [vm-instance.md](vm-instance.md#the-template-is-pinned).
+
+### The layers
+
+A vm's spec is made of three layers, in order: the template, the pipeline, the vm's own document. A branch has two: its source's spec and its own. Each later layer goes over the earlier ones:
+
+| key | rule |
+|---|---|
+| a scalar or a block taken whole (`memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `branchable`, `egress`) | the latest layer that sets it wins |
+| `env` | key by key; the latest layer's value for a key wins |
+| `secrets`, `tasks` | entry by entry, by the resource an entry names; a later layer's entry for the same secret or task replaces the earlier one, the others are kept |
+| `contexts`, `namespaces` | the latest layer that sets the list replaces it whole |
+| `hooks.create` | the pipeline's alone: a template's create hooks are its build's, and an instance does not set hooks |
+| `hooks.start`, `hooks.remove` | appended: the template's, then the pipeline's |
+
+Grant entries are matched by the resource they name once each is read in its own layer's namespace, not by how they are written. No layer takes away a grant of an earlier one: a grant that not every vm of a template should have belongs on the pipeline or the vm.
+
+### Expressions in `vm`
+
+A pipeline's `vm` is rendered for each of its vms, not with the pipeline. Its names of other resources (`<kind>.<name>`, `ns.<namespace>.<kind>.<name>`) are read in the pipeline's namespace, whatever namespace the vm is in: `${ secret.forge }` in a pipeline of namespace `integrator` names `integrator/secret/forge`, and a top-level secret is `${ ns._.secret.forge }`. `self` is the vm, `child.<kind>.<name>` a child of the vm cloned from its template, `workspace` the vm's checkout and `env` the daemon's environment. See [expressions.md](../expressions.md#a-pipelines-vm). References in it are checked through the vms that take it.
+
+`runy check` and the daemon warn about a hook of it that uses a secret's `status.url`, the gateway's address on the hub, whose port need not be the machine's (``vm.hooks.create[0] uses the gateway's url on the hub, whose port need not be the machine's; use `http://${ ns._.secret.forge.status.host }` ``), and about a hook that holds a secret's placeholder, which stays a placeholder in the machine (``vm.hooks.create[0] holds the placeholder of secret forge, which stays a placeholder in the machine; grant it under `secrets` with `proxy: true` and use its gateway``).
+
+### When the pipeline cannot give its settings
+
+A vm takes the settings the pipeline's document renders to, whether the pipeline runs or not: a pipeline that is stopped still gives them. When they cannot be rendered, nothing is applied and nothing is taken away:
+
+| the pipeline | the vm |
+|---|---|
+| removed or never declared | `Pending`: ``pipeline integrator/integrator is not declared: the vm keeps its last applied settings; declare it, or remove `pipeline` from the vm's document`` |
+| invalid (an error of its `vm`, no `template`) | `Error`: ``pipeline integrator/integrator is invalid (<its error>): the vm keeps its last applied settings`` |
+| in a disabled namespace | `Pending`: ``pipeline integrator/integrator is in the disabled namespace integrator: the vm keeps its last applied settings`` |
+
+The vm's messages name the pipeline as its `pipeline` key writes it. Meanwhile a running vm goes on as it was applied, and it sleeps and wakes. A new vm, and one started after it was idle, wait until the pipeline gives its settings again or the vm's document no longer names it. This holds for a vm with its own `template` too.
+
+A change of the pipeline's `vm` reaches the vms that exist when each is idle, see [vm-instance.md](vm-instance.md#held-changes).
 
 ## Its vms
 
@@ -158,11 +253,12 @@ The journal has one line per decision: `<vm> asleep after 30m idle (pause, 3s)`,
 | is stopped (`runy stop`) or its namespace is disabled | stay as they are, and no vm is put to sleep. A sleeper that is asked for wakes without a limit, and its journal says why. Each vm's `pipeline` status says `stopped` with the note `pipeline <name> is stopped: never sleeps` |
 | is removed, or was never declared | the same, with the state `missing` and the note `pipeline <name> is not declared: never sleeps` |
 | `awake` is lowered | idle vms are put to sleep down to the limit, see [The limit](#the-limit) |
-| `sleep`, `template` or `vm` changes | from the next decision. A sleeper stays as it sleeps; `template` and `vm` apply to new vms only |
+| `sleep` changes | from the next decision. A sleeper stays as it sleeps |
+| `template` or `vm` changes | (Unreleased) `vm` reaches each vm that takes it when the vm is idle, see [vm-instance.md](vm-instance.md#held-changes). `template` applies to new vms; a vm stays with the template it was made from. Before, both applied to new vms only |
 | the daemon restarts or is upgraded | it rebuilds its view from its vms. Sleepers stay asleep with their names served, and idleness is counted again from the start |
 
 ## New vms for tickets
 
-`runy vm run --ticket` and the console's New VM… on a ticket join the checkout's pipeline: the vm's spec gets `pipeline: <name>`, its `template` when the request names none, and the pipeline's `vm` keys it does not set. With several pipelines in the checkout the command needs `--pipeline <name>`; `--no-pipeline` joins none. See [cli.md](../cli.md#runy-vm).
+`runy vm run --ticket` and the console's New VM… on a ticket join the checkout's pipeline: the vm's spec gets `pipeline: <name>` and its `template` when the request names none. (Unreleased) The pipeline's `vm` keys are no longer copied into the document: the vm reads them from the pipeline at each render. A vm made before holds the copied keys as its own, which win over the pipeline's. With several pipelines in the checkout the command needs `--pipeline <name>`; `--no-pipeline` joins none. See [cli.md](../cli.md#runy-vm).
 
 (Unreleased) A pipeline that a `vm.instance` declared in a resource file names in its `pipeline` key is that vm's home, such as an integrator's that holds one long-lived vm, and not a default for a ticket's vm: without `--pipeline` the command chooses among the other pipelines, and with exactly one it joins that one. When several remain, the refusal names only them (`this checkout has the pipelines <names>: name one with --pipeline, or none with --no-pipeline`). When every pipeline is such a home, the rule is the one above over all of them. A vm made for a ticket is an applied document and makes no pipeline a home. A home is still joined when named. The console's New VM… picks the first pipeline that is no home, else the first.

@@ -265,6 +265,7 @@ runy ns disable <NAMES>... # stops its resources, frees its ports
 - Nothing is enabled implicitly. The enabled set is persisted and restored when the daemon starts.
 - A disabled namespace's documents are parsed for diagnostics only. Disabling one takes its resources idle, which stops what they run, frees their ports and clears their statuses. Resources in other namespaces that read them become `Pending` and keep running on their last applied spec.
 - Disabling a namespace forgets what was started or stopped by hand in it.
+- (Unreleased) In a machine, the hub enables the namespaces its vm lists under `namespaces`, beside those enabled by hand there. A namespace is enabled while either holds it, and `runy ns disable` refuses one that only the hub enables, see [kinds/vm-instance.md](kinds/vm-instance.md#daemon).
 
 ## Autorun, idle resources and start/stop
 

@@ -91,7 +91,7 @@ A secret with `inject` is served by the daemon's proxy. A client calls the gatew
 
 ### The URL
 
-The name is `<name>.<namespace>.secret.localhost`, or `<name>.secret.localhost` for a top-level secret. The secret's `status.url` is `http://anthropic.secret.localhost` for a secret named `anthropic`, with `:<proxy port>` when the proxy does not listen on port 80. The URL is published as soon as the secret has `inject`, before it has a value. A resource that reads `${ secret.<name>.status.url }` does not wait for the value.
+The name is `<name>.<namespace>.secret.localhost`, or `<name>.secret.localhost` for a top-level secret. The secret's `status.url` is `http://anthropic.secret.localhost` for a secret named `anthropic`, with `:<proxy port>` when the proxy does not listen on port 80. The URL is published as soon as the secret has `inject`, before it has a value. A resource that reads `${ secret.<name>.status.url }` does not wait for the value. (Unreleased) `status.host` is the name alone, without a scheme or a port, published with `url`; in a machine the gateway is served by the machine's own proxy, whose port need not be the hub's, so a command written for a machine uses `http://${ secret.<name>.status.host }`.
 
 ### Rules
 

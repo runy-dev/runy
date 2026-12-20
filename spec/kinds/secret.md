@@ -63,7 +63,8 @@ A secret's name and namespace are ASCII letters, digits, `.`, `_` and `-`. With 
   "value": "runy-secret:_/anthropic:3f9a0c1e",
   "source": "file",
   "revision": "3f9a0c1e",
-  "url": "http://anthropic.secret.localhost"
+  "url": "http://anthropic.secret.localhost",
+  "host": "anthropic.secret.localhost"
 }
 ```
 
@@ -73,8 +74,9 @@ A secret's name and namespace are ASCII letters, digits, `.`, `_` and `-`. With 
 | `source` | the spec key the value came from, or `hub` in a machine whose host handed it the value |
 | `revision` | eight hex digits of a keyed HMAC of the value and, with `inject`, of its hosts, header and value format |
 | `url` | the gateway's URL, published as soon as the spec has `inject`. In a machine, a secret with `source: hub` leaves the name to the host's gateway |
+| `host` | (Unreleased) the gateway's host name, without a scheme, a port or a path, ending in the daemon's base domain. Published with `url`. `url` carries the port of this daemon's proxy when that is not 80, which need not be the port of a machine's own proxy, so a command written for a machine uses `http://${ secret.<name>.status.host }` |
 
-There is no status (or only `url`) while the value is not resolved, and the readers of the value wait. `url` does not depend on the value, so a reader of `${ secret.<name>.status.url }` does not wait. The key used for revisions is kept in the state folder, so the same value renders the same placeholder after a restart or an upgrade.
+There is no status (or only `url` and `host`) while the value is not resolved, and the readers of the value wait. `url` and `host` do not depend on the value, so a reader of `${ secret.<name>.status.url }` does not wait. The key used for revisions is kept in the state folder, so the same value renders the same placeholder after a restart or an upgrade.
 
 ## States and errors
 

@@ -64,7 +64,7 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | [0004](0004-agents.md) | Agents | Accepted, in the nightly channel |
 | [0005](0005-cloud-machines.md) | Machines on the smol machines cloud | Accepted, in the nightly channel |
 | [0006](0006-contexts.md) | Contexts | Accepted, in the nightly channel |
-| [0009](0009-pipeline-vm-settings.md) | A pipeline's vm settings give its vms their role | Draft |
+| [0009](0009-pipeline-vm-settings.md) | A pipeline's vm settings give its vms their role | Accepted, in the nightly channel |
 | [0010](0010-pipeline-feeds.md) | Pipeline feeds | Draft |
 | [0011](0011-pipeline-routing.md) | Pipeline routing | Draft |
 
