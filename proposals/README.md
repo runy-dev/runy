@@ -68,5 +68,6 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | [0010](0010-pipeline-feeds.md) | Pipeline feeds | Accepted, in the nightly channel |
 | [0011](0011-pipeline-routing.md) | Pipeline routing | Accepted, in the nightly channel |
 | [0012](0012-pipeline-agent.md) | The pipeline's agent | Accepted, in the nightly channel |
+| [0013](0013-reach.md) | Reach a service of the host | Draft |
 
 The numbers 0007 and 0008 are taken: one by a draft that is not published yet, one by a draft that was withdrawn before it was published.
