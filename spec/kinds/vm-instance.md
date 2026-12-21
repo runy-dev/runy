@@ -216,6 +216,8 @@ When the held change applies, each key follows its class of [In-place updates](#
 
 **No recreate by itself.** A change from an inherited layer that makes the machine again (a `credential` entry added, changed or taken away, `egress.deny`, `egress.block_private`, a template's `driver` or other identity key) is held with `waits: recreate` until a person sends the `recreate` signal (`runy signal vm.instance/<name> recreate`, or `runy vm recreate <name>`), which makes the machine again as an identity change of the vm's own document does, or is refused on a `persistent` vm. `recreate` with nothing held makes the machine again all the same. The journal says ``pipeline tickets changed credential: held until dsk-57 is made again (`runy vm recreate dsk-57`)``. Until then the machine keeps what it has: a credential taken away stays usable in it until it is made again. Vms made afterwards get the change. The rest of a held change does not wait for the recreate: it applies once the vm is idle.
 
+(Unreleased) Another template named by the vm's pipeline is held whole: every key that differs, the template's driver, env, ports and grants included, waits with `waits: recreate`, since a machine is made from one template (see [The template is pinned](#the-template-is-pinned)). The journal says ``pipeline tickets changed driver, env, template: held until dsk-57 is made again (`runy vm recreate dsk-57`)`` and `runy ps` shows `held: driver, env, template (recreate)`. `recreate` then deletes the machine with its disk, forgets the template and build it was made from, and makes it from the new template's current build with that template's driver, as a newly applied vm is made. A `recreate` of a vm whose own document names another template than its machine was made from does the same. A delete that follows a stop waits, up to a minute, for the machine to be down.
+
 While a change is held, the vm's status has `held`. The journal says ``pipeline tickets changed env, contexts: held until dsk-57 is idle`` (``template devbox changed ...`` for a template's change) and ``held changes applied: env, contexts``. `runy ps` shows it after the vm's status: `running · held: env, contexts (until idle)` or `held: credential (recreate)`.
 
 Before, a template's edit applied to its running instances at once, and an identity change an instance inherits recreated its machine.
@@ -503,7 +505,7 @@ Reach:
 | signal | effect |
 |---|---|
 | `restart` | stops and starts the machine. It does not recreate it, and the create hooks do not run again (the start hooks do). (Unreleased) It applies a [held change](#held-changes) at once |
-| `recreate` | (Unreleased) makes the machine again for a held change that waits for it, as an identity change does; refused on a `persistent` vm. What `runy vm recreate` sends |
+| `recreate` | (Unreleased) makes the machine again for a held change that waits for it, as an identity change does; refused on a `persistent` vm. A machine made from another template than the spec names now, or with another driver, is deleted with its disk and made from the new template's current build. What `runy vm recreate` sends |
 | `stop` | stops the machine through the driver. The next poll publishes `stopped` |
 | `setup` | runs the create hooks again, then the start hooks. Needs a running machine |
 | `sync` | runs the start hooks on a running machine, without a restart, without the create hooks and without touching the daemon link. It also copies the runy binary if it differs. Needs a running machine |
@@ -587,7 +589,10 @@ spec:
 A template gives a vm more than its disk: its driver, env, ports, volumes, start hooks and children are read at every render. A vm is therefore made from one template and stays with it:
 
 - a vm made for a ticket keeps the `template` written into its document when it was made, so a change of the pipeline's `template` never moves it;
-- a vm that takes its template from the pipeline records the template its machine was made from. When the pipeline names another one later, the vm is `Error` and nothing of the change is applied: ``made from template devbox, and pipeline integrator/integrator now names devbox-large: delete the vm to have it made from devbox-large, or write `template: devbox` in its document``. The vm keeps running on its last applied spec.
+- a vm that takes its template from the pipeline records the template its machine was made from. (Unreleased) When the pipeline names another one later, a running vm holds the whole change for `recreate` and keeps running on its last applied spec, see [Held changes](#held-changes); `runy vm recreate <name>` makes it from the new template. A vm that starts (a daemon restart, or its document added again while its machine could not be deleted) with its machine made from the other template starts nothing and is `Error`: ``made from template devbox, and pipeline tickets now names devbox-large: `runy vm recreate sandbox` makes it from devbox-large, or write `template: devbox` in its document``. Until then every other signal is refused with that message. A render that names the old template again starts it as it was.
+- (Unreleased) what a vm's machine was made from lasts as long as the machine. Removing the vm's document deletes the machine and forgets it, also when the machine was already gone, so the document added again makes a new vm from the template its pipeline names then. Only a machine that could not be deleted keeps it, since that machine still holds the old template's disk.
+
+Before, a vm whose pipeline named another template was `Error` while it ran, and `recreate` made its machine again from the old template's build.
 
 ## Branches
 
