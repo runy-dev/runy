@@ -84,7 +84,7 @@ spec:
 |---|---|
 | `memory`, `cpus` | as an instance's |
 | `env` | merged key by key, see [The layers](#the-layers) |
-| `secrets`, `tasks` | merged entry by entry |
+| `secrets`, `tasks`, (Unreleased) `reach` | merged entry by entry |
 | `contexts` | the contexts the guest daemon loads, replacing the template's list |
 | `namespaces` | the namespaces the guest daemon enables, see [vm-instance.md](vm-instance.md#daemon) |
 | `hooks.create` | run once per vm, see [vm-instance.md](vm-instance.md#create-hooks-of-a-pipeline) |
@@ -114,7 +114,7 @@ A vm's spec is made of three layers, in order: the template, the pipeline, the v
 |---|---|
 | a scalar or a block taken whole (`memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `branchable`, `egress`) | the latest layer that sets it wins |
 | `env` | key by key; the latest layer's value for a key wins |
-| `secrets`, `tasks` | entry by entry, by the resource an entry names; a later layer's entry for the same secret or task replaces the earlier one, the others are kept |
+| `secrets`, `tasks`, (Unreleased) `reach` | entry by entry, by the resource an entry names; a later layer's entry for the same secret, task or port replaces the earlier one whole, the others are kept. An instance that should only read a port its template lets it write writes an entry for that port with `methods: [GET, HEAD]`. Aliases are checked for clashes after the merge |
 | `contexts`, `namespaces` | the latest layer that sets the list replaces it whole |
 | `hooks.create` | the pipeline's alone: a template's create hooks are its build's, and an instance does not set hooks |
 | `hooks.start`, `hooks.remove` | appended: the template's, then the pipeline's |

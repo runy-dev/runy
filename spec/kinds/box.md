@@ -20,6 +20,7 @@ Documentation: [box](https://runy.dev/kinds/box/). Concepts: [machines.md](../ma
 | `port` | integer | `4122` | the remote daemon's API port |
 | `workspaces` | list | `[]` | remote paths registered as workspaces on every connect. `~` is the remote home. The first is the default |
 | `routes` | boolean or list | all | the box's `port` resources the proxy routes, see [Routes](#routes) |
+| `reach` | list | none | (Unreleased) the hub's ports the box's daemon may call over its link, as a vm's [`reach`](vm-instance.md#reach), ports of the checkout that declares the box. `build` is refused. A change applies to the running link without reconnecting |
 
 ```yaml
 kind: box

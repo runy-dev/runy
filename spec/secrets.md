@@ -138,6 +138,8 @@ A secret lives on the host. A vm gets nothing of it unless the vm (or its templa
 | WebSockets and bodies over 8 MiB | no | yes | the program holds the value |
 | a change | recreates or restarts the machine | in place | in place |
 
+(Unreleased) A service the host runs on a `port`, rather than a secret, is granted to a machine with `reach`, which the host checks per request in the same way, by the machine the link belongs to: see [vm-instance.md](kinds/vm-instance.md#reach). It forwards to the port on the host's loopback, where the gateway forwards only to public HTTPS hosts.
+
 ### credential: the driver substitutes it
 
 The guest gets a stand-in in a variable, and the driver replaces it with the value on HTTPS requests to the secret's `inject.hosts`. The value never enters the vm.

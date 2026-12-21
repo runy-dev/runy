@@ -40,6 +40,7 @@ A template takes the keys of a [vm](vm-instance.md#spec), except `from`, `pack`,
 - Children such as a `port` are declared as on a vm and are cloned under each instance.
 - A template in another namespace than its instance may not read other resources through expressions. Such a template can only be used by vms of its own namespace.
 - `secrets` are for the instances. Each instance gets the template's entries plus its own. An instance's entry for a secret replaces the template's. The builder machine gets no secret, since its disk is packed and every instance starts from it, and a change of `secrets` never makes a build stale. (Unreleased) The exception is a `credential` entry: the builder gets those (with `secret` and `credential` alone), since a credential's value never enters the machine, so a build step can clone over HTTPS with a token the driver sets. A changed binding makes the next build a clean one. (Unreleased) With `daemon: true`, the builder also gets the `proxy` entries (with `secret` and `proxy` alone), whose values stay on the hub: see [Builds that use the gateway](#builds-that-use-the-gateway). It never gets `resource` entries or `tasks`, since what the daemon inside reads could be written into the disk every instance starts from.
+- (Unreleased) `reach` is for the instances: each gets the template's entries, merged entry by entry by port with its pipeline's and its own, see [vm-instance.md](vm-instance.md#reach). An entry takes `build` only on a template, see [Reach in builds](#reach-in-builds). A change of `reach` never makes a build stale.
 - `branchable` is for the instances too. The builder never runs as a branch source.
 - (Unreleased) `contexts` is for the instances too: each inherits the template's list unless its pipeline or it sets its own, which replaces it. The builder registers no workspace, so it loads none.
 - (Unreleased) `namespaces` is for the instances in the same way: the namespaces their guest daemons enable, see [vm-instance.md](vm-instance.md#daemon). The builder enables none.
@@ -88,7 +89,21 @@ The journal says which applies. A failed refresh keeps the builder for the next 
 - the builder is a machine of the hub while the steps run, held by the template, granted only those `proxy` entries; nothing in it is routed and no workspace is registered on its daemon. `runy -m runy-build-<...>` reaches its daemon meanwhile.
 - after the steps the hold file is removed and the link closed, then `stamp` runs and the builder is packed.
 
-A daemon the link starts runs with the template's `env`. Without `daemon: true` or without a `proxy` entry the builder is not linked.
+A daemon the link starts runs with the template's `env`. Without `daemon: true` or without a `proxy` entry (or (Unreleased) an entry of `reach` with `build`) the builder is not linked.
+
+### Reach in builds
+
+(Unreleased) The builder gets an entry of the template's `reach` only when the entry has `build`: `build: true` grants it the entry's `methods`, `build: { methods: [...] }` grants it others. An entry without `build` gives the builder nothing, as a `resource` secret does not.
+
+```yaml
+reach:
+  - port: ${ port.cache }
+    alias: build-cache
+    methods: [GET, HEAD]
+    build: { methods: [GET, HEAD, PUT] }
+```
+
+A builder with such an entry is linked while its steps run, as for [Builds that use the gateway](#builds-that-use-the-gateway), so a step can call `http://build-cache.localhost`. Its requests are checked against its own grant under the builder's machine name, and its refusals are journaled in the template's journal.
 
 ## Status
 

@@ -47,6 +47,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `persistent` | `false` | keep the machine when the resource is removed, and report an `Error` instead of recreating it |
 | `secrets` | none | the secrets the machine may use and how, see [Secrets](#secrets) |
 | `tasks` | none | the host's tasks the machine may ask the hub to run: a list of `{ task: ${ task.<name> } }`. Needs `daemon: true`. A change touches neither the machine nor its link |
+| `reach` | none | (Unreleased) the host's ports the machine may call over its link, with the HTTP methods it may send, see [Reach](#reach). Needs `daemon: true`. A change touches neither the machine nor its link |
 | `pipeline` | none | (Unreleased) the [pipeline](pipeline.md) that puts the vm to sleep when it is idle: `<name>` in the vm's namespace or `<namespace>/<name>`. A change touches neither the machine nor its link. A vm without it never sleeps by itself, see [Sleep](#sleep). (Unreleased) A vm made from a template also takes the pipeline's `vm` settings, and a vm that names nothing else its machine is made from is made from the pipeline's `template`, see [A vm of a pipeline](#a-vm-of-a-pipeline) |
 | `group` | none | (Unreleased) the group of a [routing pipeline](pipeline.md#the-vm-of-a-group) this vm serves; it also reaches the guest as `RUNY_GROUP` in `env`. It needs `pipeline`, and the pipeline must route. A change touches neither the machine nor its link |
 | `smolvm` | none | options only the smolvm driver understands |
@@ -144,6 +145,7 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | `pipeline` | (Unreleased) `{ id, state, note }` of the pipeline the spec names: `running`, `stopped` or `missing`, with `note` saying what that means for the vm (`pipeline tickets is not declared: never sleeps`), else `null` |
 | `note` | (Unreleased) a remark that is no error, such as that the vm ran an earlier list of its pipeline's create hooks, else `null` |
 | `agent` | (Unreleased) `{ id, pipeline, note }` for a vm whose pipeline delivers its agent, see [pipeline.md](pipeline.md#an-agent-the-hub-delivers): the agent's id in the vm, the pipeline as `<namespace>/<name>`, and `note`, which is ``agent declared in the vm's files`` when a file of the vm's workspace declares that id and is the one that runs, else `null`. `null` for any other vm |
+| `reach` | (Unreleased) the entries of `reach` with their state and counters, see [The status and the CLI](#the-status-and-the-cli); `[]` without any |
 | `held` | (Unreleased) `{ keys, since, waits }` while a change of an inherited layer waits: the keys that changed, since when (unix ms), and `waits`, which is `idle`, `idle (<what keeps the vm busy>)` such as `idle (agent running)`, or `recreate` (with both kinds held, `idle` until the idle ones are taken), see [Held changes](#held-changes). Else `null` |
 
 `${ vm.instance.<name> }` reads `status.ready`.
@@ -177,7 +179,7 @@ A changed spec does not recreate the machine unless its identity changed. The ki
 | identity | `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout`, `machine`, `egress.deny`, `egress.block_private` (the value in effect, the default included) | the machine is recreated, or the resource is `Error` with `persistent: true` |
 | live | `cpus`, `memory`, `storage`, `smolvm.overlay` | when the value only grows, a resize on the running machine, no reboot |
 | stopped | `ports`, `volumes`, `env`, `workdir`, `net`, `egress.allow`, `branchable`, and `cpus` or `memory` when they shrink | stop, one update, start. The guest reboots once, the disk and the work of the create hooks survive, and the create hooks do not run again |
-| prepare | `persistent`, `hooks`, `runy`, `ssh`, `daemon`, `routes`, `workspaces`, `contexts`, (Unreleased) `namespaces`, `metrics`, `journal`, `pack`, `secrets`, `tasks`, `pipeline` | the machine is not touched, except by a `credential` entry of `secrets`: another binding recreates the machine, and a new value of its secret restarts it |
+| prepare | `persistent`, `hooks`, `runy`, `ssh`, `daemon`, `routes`, `workspaces`, `contexts`, (Unreleased) `namespaces`, `metrics`, `journal`, `pack`, `secrets`, `tasks`, (Unreleased) `reach`, `pipeline` | the machine is not touched, except by a `credential` entry of `secrets`: another binding recreates the machine, and a new value of its secret restarts it |
 | create | `from`, `template`, `branch` | used when the machine is created, never again. A change moves only the record |
 
 - The journal lists the change ("updating the machine in place: ports +3031:3030 -3030:3030, env +FOO", "resizing the machine: cpus 4 -> 8") and `state` is `updating` meanwhile.
@@ -193,7 +195,7 @@ The daemon records what it last applied to each machine, because the driver cann
 
 (Unreleased) A vm made from a template has inherited layers: the template's spec and, for a vm of a pipeline, the pipeline's `vm`. A change to an inherited layer is a new render of each vm that takes it. The vm stays on its last applied render, and the whole difference is held and applied in one go once the vm is idle, or at once on `runy signal vm.instance/<name> restart`. Two kinds of change are not held:
 
-- adding or taking away a `proxy` or `resource` entry of `secrets`, or a task, is applied at once. The guest asks again for what it was refused, and its next request for what was taken away is refused;
+- adding or taking away a `proxy` or `resource` entry of `secrets`, a task, or (Unreleased) an entry of `reach` or a change of one, is applied at once. The guest asks again for what it was refused, and its next request for what was taken away is refused;
 - a change that the machine can only take by being made again is never applied by itself, see below.
 
 A change to the vm's own document applies at once. While an inherited change is held, such an edit applies the whole current render at once, the held change included, as `restart` does; only what waits for `recreate` stays held. A render that differs only by a value an expression reads, such as a port's, applies at once too.
@@ -413,6 +415,87 @@ An entry needs at least one of `credential`, `resource` and `proxy`, and they co
 
 Only `credential` entries touch the machine: a changed binding recreates it (an `Error` with `persistent: true`), and a rotated value or a changed value format restarts it. A change to `proxy` or `resource` is applied in place. What each flag allows is in [secrets.md](../secrets.md#secrets-in-machines).
 
+## Reach
+
+(Unreleased) A machine reaches none of its host's services unless its spec grants them. `reach` is a list of entries, each naming a `port` resource of the checkout that declares the vm and the HTTP methods the machine may send to it. The requests go over the daemon link, never over the machine's network, so `egress` does not apply to them and a machine with no network path to its host reaches them too.
+
+```yaml
+reach:
+  - port: ${ port.cache }
+    alias: build-cache
+    methods: [GET, HEAD, PUT]
+  - port: ${ ns.docs.port.mirror }
+    alias: mirror
+```
+
+| field | default | meaning |
+|---|---|---|
+| `port` | required | the port resource, exactly one whole reference: `${ port.<name> }` or `${ ns.<namespace>.port.<name> }` |
+| `alias` | required | one DNS label: the machine reaches the port at `http://<alias>.localhost` |
+| `methods` | `[GET, HEAD]` | the methods the machine may send: a list of HTTP method tokens, or `all` |
+| `journal` | `false` | `true` writes every request to the vm's journal, not only refusals |
+| `build` | none | on a [template](vm-template.md#reach-in-builds) only: what its builder may send |
+
+`reach` needs `daemon: true` (``reach needs daemon: true``). The errors name the entry, as those of `secrets` do:
+
+- `port` must name a port resource. A literal number names nothing the host declares: ``reach[0] (port must name a port resource, `${ port.<name> }`, found 9092)``. A port that is not declared is an `Error` of the vm; one that is declared but does not run is not (the machine's requests for it are answered `503`), and the vm does not wait for it.
+- A port that is a child of a `vm.instance` or `vm.template` maps into a machine: ``reach[0] (port _/port/sandbox.ssh is mapped into machine sandbox; reach serves the host's own ports)``. A port with `routes: false` has no name: ``reach[0] (port _/port/cache has routes: false, so it has no name to reach it at)``.
+- An entry without `port` or `alias`, an unknown key, an empty `methods`, a method that is not an HTTP token, two entries naming one port (``reach[0] and reach[1] both name port _/cache: one entry per port``), `build` on an entry of an instance, a pipeline or a box (``reach[0].build is for a template's entries: a builder is the template's``).
+- `alias` is one DNS label (lowercase letters, digits, `-`) and none of the reserved labels `ssh`, `api`, `secret`, `runy` and `localhost` ([names.md](../names.md#reserved-labels)): ``reach[0] (alias `runy` is reserved: in the machine runy.localhost is its daemon's console)``. After the layers are merged, two entries with one alias are an error: ``reach: alias build-cache is given to port _/cache and to port _/mirror``.
+
+### The names a machine calls
+
+- **The alias**, `http://<alias>.localhost` (and `<alias>.<base>` when the guest's base is another). It never changes with the host's label, base or checkout label, so it is what a hook, a build step or a config file should write. The hub tells the daemon inside the aliases (the labels alone) with every registration and whenever the entries change. The guest serves an alias only to its own loopback clients; it is no route of the host and mesh peers are not told of it. A route of the guest's own wins over an alias of the same name.
+- **The port's default name on the host**, `<port>[.<namespace>].<workspace>.<host>.<base>`, which the port's `status.host` shows ([port.md](port.md#status)). The daemon inside carries a request for any name under its hub's host label and base that none of its own routes holds. The host reads the name against the default names, as they are when the request arrives, of the ports the machine's entries grant: any other name (another port, a port of another checkout, a machine's port, the API's name) is `404`, and the host's API is never reached this way.
+- `CONNECT` to either name is an unknown host, as before.
+
+### A request
+
+The host finds the calling machine's entries by its link, never by anything the request carries. When the method is granted it sends the request to `127.0.0.1:<the port's value>` with `Host: localhost:<value>`, following the port when its value moves. Bodies stream both ways, hop-by-hop headers are removed, no `Forwarded` or `X-Forwarded-*` header is added, and redirects are returned, not followed. A request from a browser (one with an `Origin` or a `Sec-Fetch-*` header) and one with `Upgrade` are refused with `403`. At most 64 requests of one machine are in flight on the host; a request beyond that waits up to 10 seconds for a slot. Each request is checked against the grant as it is then: a change of `reach` applies to the next request.
+
+| answer | when | body |
+|---|---|---|
+| `403` | the method is not granted | ``port _/cache: machine sandbox may not PUT (granted: GET, HEAD)`` |
+| `403` | a browser's request, or an upgrade | the reason, without the grant |
+| `404` | the name is no port the machine is granted | ``cache.app.desk.localhost is not a port of desk that this machine is granted`` |
+| `503` | a granted port does not run | ``port _/cache is idle`` (or `is in the disabled namespace ci`, `is not allocated yet`) |
+| `503` | the machine is not linked to its host | ``this machine is not linked to its host (disconnected)`` |
+| `503` | no slot within 10 seconds, with `Retry-After: 1` | ``64 requests of this machine in flight`` |
+| `502` | nothing answers on the port | ``port _/cache (9092): connection refused`` |
+| `502` | the host does not answer within 15 seconds | ``the host did not answer within 15s`` |
+| `400` | a bad request target | |
+
+The vm's journal on the host has each refusal once per machine, port (or name), method and answer, until the vm's `reach` changes:
+
+```
+machine sandbox asked to PUT on port _/cache over the hub: refused, the vm grants GET, HEAD
+machine sandbox asked for port _/cache over the hub: unavailable, the port is idle
+machine sandbox asked for web.app.desk.localhost over the hub: no granted port of that name
+```
+
+A granted request is counted in the status, not written, unless its entry has `journal: true`: then each is written with its method, its path without the query, its status, the bytes each way and the time it took. A header, the query and a body are never written.
+
+### The status and the CLI
+
+`status.reach` has one object per entry:
+
+```json
+{ "port": "_/port/cache", "value": 9092, "methods": ["GET", "HEAD", "PUT"],
+  "alias": "build-cache", "url": "http://build-cache.localhost", "name": "cache.app.desk.localhost",
+  "state": "ready", "requests": 1842, "refused": 3, "bytes_in": 3221225472, "bytes_out": 1048576 }
+```
+
+`value` is the port's current value (`null` when it does not run), `methods` the methods in effect after the layers (`["*"]` for `all`), `name` the port's current default name, `state` `ready` or `unavailable` with `reason` (the link is down, the port does not run). The counters run since the machine last linked; `bytes_in` is what the machine received.
+
+`runy get vm.instance/<name>` lists the entries under `Reach:`:
+
+```
+Reach:
+  port _/cache (9092)  http://build-cache.localhost (cache.app.desk.localhost)  GET, HEAD, PUT  ready  1842 requests, 3 refused
+```
+
+`runy ps` adds to each port that resources reach how many, and how many may write (send a method other than `GET`, `HEAD` and `OPTIONS`): `9092 · reached by 7 vms (7 write)`. `runy get port/<name>` lists them under `Reached by:`.
+
 ## Signals
 
 | signal | effect |
@@ -459,8 +542,8 @@ spec:
   memory: 4096
 ```
 
-- An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, (Unreleased) `contexts`, (Unreleased) `namespaces`, `routes`, `metrics`, `journal`, `secrets`, `tasks`, `egress` and `branchable`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
-- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable` and (Unreleased) `pipeline`, `contexts` and `namespaces`. `env` is merged over the template's key by key, `secrets` and `tasks` entry by entry (an instance's entry for a secret replaces the template's), and the others replace. Any other key is ignored with a diagnostic naming it.
+- An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, (Unreleased) `contexts`, (Unreleased) `namespaces`, `routes`, `metrics`, `journal`, `secrets`, `tasks`, (Unreleased) `reach`, `egress` and `branchable`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
+- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable` and (Unreleased) `pipeline`, `contexts`, `namespaces` and `reach`. `env` is merged over the template's key by key, `secrets`, `tasks` and `reach` entry by entry (an instance's entry for a secret replaces the template's, its entry for a port the template's entry for that port), and the others replace. Any other key is ignored with a diagnostic naming it.
 - The instance is `Pending` until the template has a build.
 - A new build never touches an instance that exists: the machine keeps its disk, and only vms created afterwards use the new build. Edits to the template that apply to a running vm, such as `ports` or `hooks.start`, are applied to its instances in place, (Unreleased) once each is idle, see [Held changes](#held-changes).
 - `runy vm run` applies such a document and `runy vm rm` deletes it, see [cli.md](../cli.md#runy-vm). Instances made this way are applied documents.

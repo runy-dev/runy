@@ -287,4 +287,4 @@ A cache whose store lives elsewhere, such as bazel-remote with an S3 backend, wo
 
 ## Status
 
-Draft (2026-12-20)
+Accepted (2026-12-20). In the nightly channel.

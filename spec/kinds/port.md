@@ -33,8 +33,11 @@ The value is allocated by probing a bind on `127.0.0.1` and releasing it: `prefe
 - (Unreleased) The port's default name, `<port>.<namespace>.<workspace>.<host>.localhost` (`<port>.<workspace>.<host>.localhost` at the top level), follows in `urls`, and is `url` when the port has no domains. The name moves when the host label changes or a second workspace with the same folder name is registered, and the status follows. With `routes: false` there is none.
 
 ```json
-{ "value": 7777, "url": "http://web.app.desk.localhost", "urls": ["http://web.app.desk.localhost"] }
+{ "value": 7777, "url": "http://web.app.desk.localhost", "urls": ["http://web.app.desk.localhost"], "host": "web.app.desk.localhost" }
 ```
+
+- (Unreleased) `host` is the default name alone, without a scheme or a port, `null` with `routes: false`. It is the name a machine of this daemon calls the port by when its vm grants it in [`reach`](vm-instance.md#reach) (`http://${ port.cache.status.host }`), since `url` carries the host proxy's port, which the guest's proxy need not have.
+- (Unreleased) `runy ps` shows how many resources reach the port and how many of them may write (`9092 · reached by 7 vms (7 write)`), and `runy get port/<name>` lists them under `Reached by:`.
 
 Other resources read the value as `${ port.web }`, the port's default value (`${ port.web.status.value }` in full), and are `Pending` until the port is allocated. (The default value is Unreleased.)
 

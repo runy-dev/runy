@@ -81,7 +81,9 @@ Each entry of a port's `domains` is one of two forms.
 
 ## Default port names
 
-(Unreleased) Every running `port` resource is routed by name even without `domains`: `<port>.<namespace>.<workspace>.<host>.<base>`. Its status lists the name in `urls` after its `domains` entries, and in `url` when it has none. `routes: false` on the port keeps it out of these names. Its `domains` are routed as before. For example, on a daemon whose host label is `desk`, the top-level port `web` of the workspace folder `app` is `http://web.app.desk.localhost`, and its mesh peers reach it by the same name.
+(Unreleased) Every running `port` resource is routed by name even without `domains`: `<port>.<namespace>.<workspace>.<host>.<base>`. Its status lists the name in `urls` after its `domains` entries, and in `url` when it has none. `routes: false` on the port keeps it out of these names. Its `domains` are routed as before. For example, on a daemon whose host label is `desk`, the top-level port `web` of the workspace folder `app` is `http://web.app.desk.localhost`, and its mesh peers reach it by the same name. (Unreleased) The port's `status.host` is the name alone.
+
+(Unreleased) In a machine of the daemon, the daemon inside carries a request for a name under its hub's host label and base, which none of its own routes holds, to the hub over its link, and the hub answers it only for the ports the machine's vm (or box) grants in `reach`; it also serves the entries' aliases, `<alias>.localhost`, one label each, to its own loopback clients. A route of the guest's own wins over both. See [vm-instance.md](kinds/vm-instance.md#reach).
 
 ## Machine mappings
 
