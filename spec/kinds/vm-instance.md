@@ -1,6 +1,6 @@
 # vm.instance
 
-Scope: a virtual machine kept running by a driver, updated in place when its spec changes, with its state, pid and ports published. The drivers are `smolvm`, which runs an OCI image as a hardware-virtualized microVM with the smolvm CLI, and (Unreleased) `smolcloud`, which runs it on the smol machines cloud through its HTTP API (see [The smolcloud driver](#the-smolcloud-driver)). Everything above the machine (hooks, the runy binary, ssh, the daemon link, proxy names, in-place updates) belongs to the kind and does not depend on the driver.
+Scope: a virtual machine kept running by a driver, updated in place when its spec changes, with its state, pid and ports published. The drivers are `smolvm`, which runs an OCI image as a hardware-virtualized microVM with the smolvm CLI, and (Unreleased) `smolcloud`, which runs it on the smol machines cloud through its HTTP API (see [The smolcloud driver](#the-smolcloud-driver)), and (Unreleased) `hetzner`, which runs a whole system on a Hetzner Cloud server reached over ssh (see [The hetzner driver](#the-hetzner-driver)). Everything above the machine (hooks, the runy binary, ssh, the daemon link, proxy names, in-place updates) belongs to the kind and does not depend on the driver.
 
 Status: Unreleased (nightly). The kind was called `vm` before, and `smolvm` before that. There is no alias: `kind: vm` is an unknown kind whose message names `vm.instance` and `vm.template`, and ids are `vm.instance/<name>`. See [Machines of the old name](#machines-of-the-old-name).
 
@@ -8,11 +8,11 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 
 ## Spec
 
-`driver` is required. Without it the resource is `Error` ("`driver` is required (known drivers: smolcloud, smolvm)"). A name the daemon does not know is "unknown driver `x` (known drivers: smolcloud, smolvm)". One of `image`, `smolvm.smolfile`, `from`, `template` or `branch` must be given (`smolcloud` has a default image), or (Unreleased) a `pipeline` whose `template` the vm is then made from. Unknown keys are rejected.
+`driver` is required. Without it the resource is `Error` ("`driver` is required (known drivers: hetzner, smolcloud, smolvm)"). A name the daemon does not know is "unknown driver `x` (known drivers: hetzner, smolcloud, smolvm)". One of `image`, `smolvm.smolfile`, `from`, `template` or `branch` must be given (`smolcloud` and (Unreleased) `hetzner` have a default image), or (Unreleased) a `pipeline` whose `template` the vm is then made from. Unknown keys are rejected.
 
 | field | default | meaning |
 |---|---|---|
-| `driver` | required | the machine backend, `smolvm` or (Unreleased) `smolcloud` |
+| `driver` | required | the machine backend, `smolvm` or (Unreleased) `smolcloud` or `hetzner` |
 | `image` | required unless `smolvm.smolfile` or `from` gives one | the OCI image |
 | `from` | none | a pack to create the machine from instead of an image, see [From a pack](#a-machine-from-a-pack). Exclusive with `image`, `cmd` and `smolvm.smolfile` |
 | `template` | none | a template to create the machine from, see [Instances of a template](#instances-of-a-template) |
@@ -52,6 +52,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `group` | none | (Unreleased) the group of a [routing pipeline](pipeline.md#the-vm-of-a-group) this vm serves; it also reaches the guest as `RUNY_GROUP` in `env`. It needs `pipeline`, and the pipeline must route. A change touches neither the machine nor its link |
 | `smolvm` | none | options only the smolvm driver understands |
 | `smolcloud` | none | (Unreleased) options only the smolcloud driver understands, see [The smolcloud driver](#the-smolcloud-driver) |
+| `hetzner` | none | (Unreleased) options only the hetzner driver understands, see [The hetzner driver](#the-hetzner-driver) |
 
 The `smolvm` block takes `smolfile` (a Smolfile in TOML, relative to the workspace, overridden by spec fields) and `overlay` (GiB). The flat keys `smolfile` and `overlay` are unknown keys. A block for a driver other than the selected one is an error. A common key the driver cannot honour is an `Error` naming the driver ("driver `x` does not support ..."). The environment variable `RUNY_SMOLVM` names the smolvm binary to run instead of `smolvm` from the `PATH`.
 
@@ -101,6 +102,51 @@ The `smolcloud` block:
 - A machine the platform stopped while idle reads as `stopped`, like a machine stopped by hand.
 - A refused API call is the resource's `Error` with the call and the API's answer (`smolcloud: POST /v1/machines: 503 unavailable: <detail> (retryable)`). An answer that says it may be retried is tried again twice when it asks to wait 5 s or less.
 
+### The hetzner driver
+
+(Unreleased) `driver: hetzner` runs a whole system on a server of a Hetzner Cloud project: the hub creates the server through Hetzner's API, reaches it only over ssh with its own key, installs runy, runs the hooks and links to the daemon inside. A Hetzner server is billed while it exists, so a hetzner vm never sleeps (see [Sleep](#sleep)).
+
+```yaml
+kind: vm.instance
+name: worker
+spec:
+  driver: hetzner
+  cpus: 4
+  memory: 8192
+  daemon: true
+  hetzner:
+    token: ${ secret.hcloud }
+```
+
+The `hetzner` block:
+
+| field | default | meaning |
+|---|---|---|
+| `token` | required | the project's API token, as a secret: `${ secret.<name> }`. A token written into the file is an error. The value is read when each request is made and never stored, logged, shown in the status or part of an error |
+| `arch` | `arm64` | `arm64` or `amd64`: the server types considered and the guest runy binary |
+| `server_type` | chosen | a server type by name (`cax21`). With it, `cpus`, `memory` and `storage` are checked against the type instead of choosing it |
+| `location` | none: Hetzner places the server | a location (`fsn1`), or a list tried in order when a location cannot take the server |
+| `ipv4` | `true` | a public IPv4 address; `false` makes an IPv6-only server |
+| `ssh_from` | `[0.0.0.0/0, ::/0]` | the source CIDRs the server's firewall lets reach port 22 |
+| `network` | `false` | `true`: the server joins the private network of the vm's `pipeline` |
+| `builder` | chosen | for a template: the server type of its builder. Ignored by a vm |
+| `url` | `https://api.hetzner.cloud/v1` | the API's base URL |
+
+- **The common keys.** `image` is a Hetzner image of the architecture and defaults to `ubuntu-24.04`, a default that changes only with a runy release that says so. An OCI reference is an error. The image must run cloud-init, which hands the server the ssh host key runy generated for it. `cmd` is an error (a server runs a whole system; run the work from a hook or as a `process` of the daemon inside), and so is `net: false`. `ports`, `volumes`, `branch`, `branchable`, `egress` and a `credential` entry of `secrets` are errors naming the driver; `daemon: true` is required. `user`, `workdir` (`/root`) and `env` apply to the commands runy runs in the server and to the bridge, not to the server. `stop_timeout` (60 s) is how long a stop waits for the shutdown before cutting the power. `machine` must be a host name: letters, digits and `-`, at most 63 characters.
+- **Sizes.** Without `server_type` the type is the cheapest of `arch` offered in the location (the first of a list that has one) with at least `cpus` cores, `memory` MiB and `storage` GiB of disk; without any of the three the vm asks for 2 cores and 4096 MiB. The type is chosen when the server is created and again only when one of those keys, `arch`, `server_type` or `location` changes, never because a price changed. A size no type offers is an `Error` before Hetzner is asked (``hetzner: no arm64 server type has 64 cores (the largest is cax41: 16 cores, 32 GB, 320 GB); lower `cpus` or set `arch: amd64` ``), as is a `server_type` that does not fit (`hetzner: server_type cax11 has 2 cores, the spec asks for cpus: 4`).
+- **Creating.** The server is created with its labels, the daemon's ssh key, a firewall and the user data that carries its host key, and runy waits until it runs and answers on ssh, for up to 10 minutes (20 from a snapshot), journaling the wait every 30 seconds. Which locations sell a type, and whether it is in stock there now, is read from Hetzner's server types; a location of the list that does not have the type in stock is skipped. A location that cannot take the server (capacity, placement) is cleaned up after and the next one of the list is tried. When the types that fit are out of stock wherever the server may go, or no location could take it, the resource is `Error` saying so and the vm is tried again later (see below): ``hetzner: no arm64 server type with 2 cores and 4 GB of memory is available now in fsn1, nbg1 (cax11 and larger are out of stock); try again later or set `arch: amd64` ``. A size no type is sold in is no reason to wait and stays an `Error`. A create whose answer was lost is not sent again: the server is looked up by its name and labels.
+- **Ownership.** Servers, snapshots, firewalls, networks and the daemon's ssh key carry `runy.daemon` (the daemon's id), `runy.role` and, for servers and snapshots, `runy.workspace`, `runy.resource` (a hash of the resource's id) and `runy.spec`. A server of the vm's name without them, or another daemon's or resource's, is never touched: `` machine `worker` exists in the Hetzner project and runy does not own it ``. Nothing without runy's labels is listed, changed or deleted.
+- **Reaching the server.** Each daemon keeps an ed25519 key for this driver in its state folder and registers it in the project as `runy-<daemon id>`. Each server's host key is generated by runy and pinned in a list of known hosts the daemon keeps apart from the user's; a server that shows another key is not connected. Commands go over ssh as `root`, as `user` when set; a command whose output is journaled runs detached in the server and is followed, reconnecting when the connection drops, for up to 6 hours. The link is `runy daemon bridge` over ssh, as for a `box`. The hub connects to the public IPv4 address, or the IPv6 one with `ipv4: false`.
+- **The firewall.** Servers of one daemon with the same `ssh_from` share a firewall that lets TCP port 22 in from those sources and nothing else in, and everything out. A change of `ssh_from` moves the server to the firewall of the new rules without touching it; a firewall no server uses is deleted. Hetzner cannot enforce `egress`, so the vm is open, and its journal says once per daemon start that its processes reach Hetzner's metadata service and any address on the internet.
+- **The private network.** `network: true` needs `pipeline` (``hetzner: `network: true` needs `pipeline`: the network is the pipeline's``). runy creates one network per pipeline and project (`10.0.0.0/16`, a `/24` subnet per network zone) when its first member is created, keeps a block of each member's `/etc/hosts` mapping `<machine>.internal` to every member's private address, and deletes the network with its last member. Joining is the grant: Hetzner does not filter traffic between members, so every port a member listens on outside loopback is reachable by the others. A vm of the pipeline without `network: true` is not on it, and the hub never is. A member without `location` is placed in the `eu-central` zone.
+- **States.** `initializing` and `starting` read `starting`, `running` `running`, `stopping` and `off` `stopped`, `migrating` and `rebuilding` `updating`, `unknown` `unreachable`.
+- **In-place updates.** `image`, `arch`, `location` (when the server's location leaves the list), `ipv4`, `network` and `machine` are the identity. `cpus`, `memory`, `storage` and `server_type` change the stopped server's type when they pick another one; its disk keeps its size, a `storage` over it grows it, and a type with a smaller disk than the server's is refused (``storage cannot shrink (160 → 80 GB): the server's disk was grown to 160 GB, and Hetzner never shrinks a disk; make the vm again (`runy vm recreate worker`) to use cax21``). `ssh_from` is live. `token`, `builder`, `user`, `workdir`, `env` and `stop_timeout` do not touch the server.
+- **Stop.** A stop shuts the server down and keeps it; it is still billed, and the journal says so (`machine worker is stopped and still billed (cax21, €0.0168/h); remove the vm to stop its bill`).
+- **Cost.** The status gains `hetzner` (see [Status](#status)), and `runy ps` shows it after the state: `running · cax21 fsn1 · €0.0168/h, 7h (€0.12)`. A price runy could not read leaves the amounts `null`.
+- **The API's limits.** A daemon's servers are read in one listing per token at most every 10 seconds, and its running actions in one request. Below a quarter of the hour's request budget the listing slows to once a minute, and the journal says so once. A `429` waits until the reset the answer gives; `409`, `423`, `502`, `503` and `504` are tried again three times, 5 seconds apart. Any other refusal is the resource's `Error` with the call and Hetzner's code and message.
+- **Servers left behind.** A server, firewall, network, ssh key or snapshot that carries this daemon's labels and that nothing holds is journaled once a day on the vms of that token, and `runy gc --apply` deletes it. Only projects the daemon used since it started are looked at.
+- **Metrics** are read over ssh (`/proc/stat`, `/proc/meminfo`, `df /`), never through the API.
+
 ### Ownership
 
 The machine is created with the labels `runy.workspace`, `runy.resource` and `runy.spec` (a hash of the keys the driver cannot change on an existing machine: for smolvm `driver`, `image`, `cmd`, `user`, `smolvm.smolfile`, `stop_timeout` and `machine`). A machine of that name that has no `runy.resource` label, or another resource's, is never touched. The resource is `Error` with "machine `x` exists and runy does not own it". The same holds for a machine another workspace's resource of the same id owns. Changing `machine` stops and, unless `persistent`, deletes the old machine before the new one is set up. A machine deleted by hand reads as `stopped` with `reason: "the machine is gone"` until the next apply or `restart`.
@@ -147,10 +193,13 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | `agent` | (Unreleased) `{ id, pipeline, note }` for a vm whose pipeline delivers its agent, see [pipeline.md](pipeline.md#an-agent-the-hub-delivers): the agent's id in the vm, the pipeline as `<namespace>/<name>`, and `note`, which is ``agent declared in the vm's files`` when a file of the vm's workspace declares that id and is the one that runs, else `null`. `null` for any other vm |
 | `reach` | (Unreleased) the entries of `reach` with their state and counters, see [The status and the CLI](#the-status-and-the-cli); `[]` without any |
 | `held` | (Unreleased) `{ keys, since, waits }` while a change of an inherited layer waits: the keys that changed, since when (unix ms), and `waits`, which is `idle`, `idle (<what keeps the vm busy>)` such as `idle (agent running)`, or `recreate` (with both kinds held, `idle` until the idle ones are taken), see [Held changes](#held-changes). Else `null` |
+| `hetzner` | (Unreleased) only for a `hetzner` vm whose server exists: `server` (its id), `server_type`, `cores`, `memory_gb`, `disk_gb`, `arch`, `location`, `ipv4`, `ipv6`; `price` (`hourly`, `monthly`, `ipv4_hourly` as decimal strings, `currency`, and `vat: false`: Hetzner's prices net of VAT, read once an hour); `billed` (`since` the server's creation in unix ms, the `hours` started and their `amount`, each month capped at the monthly price: an estimate, not the invoice); `network` (`name`, `ip`) with `network: true`; and `note` while the server is stopped (`stopped and still billed; remove the vm to stop its bill`). The key is absent for other drivers |
 
 `${ vm.instance.<name> }` reads `status.ready`.
 
 The daemon polls the machine every 5 seconds and publishes again when `state`, `pid`, `reason` or `branchable` changed. A machine found `stopped` on its own, because the workload exited or someone stopped it by hand, is published as `stopped` and not restarted. The `restart` signal or a new apply starts it.
+
+(Unreleased) A failure the driver says will pass by itself (a `hetzner` server type out of stock) is the resource's `Error` while it lasts, and the machine is tried again after a minute, then twice as long each time up to 30 minutes; the journal says `machine <m>: trying again in 2m`. Any other failure waits for a new apply or `restart`.
 
 (Unreleased) A machine whose process runs but that does not answer the driver (smolvm reports one that does not answer within a few seconds as `unreachable`) is busy, not stopped. `state` is `unreachable`, and the daemon's link is left as it is and connects again once the machine answers. runy never starts, stops, updates or recreates such a machine by itself, since a start would end it and lose the work in it. An ensure that finds it (a new apply, a daemon upgrade) waits, reading the machine again every 5 seconds, and goes on with what it reads once the machine answers. A status the driver fails to read makes the resource `Error` and starts nothing either. The `stop` and `restart` signals stop such a machine, as asked.
 
@@ -235,6 +284,7 @@ Before, a template's edit applied to its running instances at once, and an ident
 - **Keeping one awake.** `runy vm keep <name>` keeps a vm awake until `--off`, or for `--for <duration>`; a sleeper it is given is woken. It is recorded, so it lasts through a daemon restart.
 - **Activity.** What keeps a vm from being idle: an open ssh session through the proxy, an open `runy -m` connection, a navigation to one of its names, and a metrics sample over 5 % of its cpu capacity, where each cpu is 100 % (30 % for 6 cpus, at least 10 %), for 90 seconds. A pipeline counts idleness from the last of these.
 - **Changes.** A spec change while the vm sleeps is applied when it wakes. Removing the document deletes the sleeping machine as any other.
+- **Drivers that never sleep.** (Unreleased) A `hetzner` vm never sleeps: a stopped server is billed like a running one. `runy vm sleep` is refused (``worker: driver `hetzner` does not sleep: a stopped server is billed like a running one; `runy vm rm worker` deletes it``), a pipeline never puts it to sleep, for idleness or to make room, and its `pipeline.note` says `driver hetzner never sleeps: its server is billed until it is deleted`. It counts as awake against its pipeline's `awake`, see [pipeline.md](pipeline.md#the-limit).
 
 ## persistent
 

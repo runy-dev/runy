@@ -6,7 +6,7 @@ Status: Unreleased (nightly). The kind was called `template` before. There is no
 
 Documentation: [vm.template](https://runy.dev/kinds/vm-template/). Related: [vm-instance.md](vm-instance.md).
 
-A template holds what a [vm](vm-instance.md) holds and turns it into a pack, a copy of a prepared machine's disk. A vm with `template: sandbox` is created from the template's current build, so it starts with the tools, checkout and build outputs the build left on the disk. A template has to use a driver that can pack a machine. `smolvm` can, and (Unreleased) `smolcloud`, whose pack is an artifact in the account's registry. A builder of a driver without host ports has no ssh mapping. A wanted template runs nothing by itself: a build starts with `runy build`.
+A template holds what a [vm](vm-instance.md) holds and turns it into a pack, a copy of a prepared machine's disk. A vm with `template: sandbox` is created from the template's current build, so it starts with the tools, checkout and build outputs the build left on the disk. A template has to use a driver that can pack a machine. `smolvm` can, and (Unreleased) `smolcloud`, whose pack is an artifact in the account's registry, and `hetzner`, whose pack is a snapshot in the project (see [Hetzner builds](#hetzner-builds)). A builder of a driver without host ports has no ssh mapping. A wanted template runs nothing by itself: a build starts with `runy build`.
 
 ```yaml
 kind: vm.template
@@ -79,6 +79,16 @@ A build is clean, whatever was asked for, when:
 - there is no builder machine.
 
 The journal says which applies. A failed refresh keeps the builder for the next build to retry on. A failed clean build deletes it. A build the daemon stopped in the middle, by a restart or an upgrade, runs again once as the kind of build it was.
+
+### Hetzner builds
+
+(Unreleased) A stopped Hetzner server is billed, so a `hetzner` template keeps no builder: each build creates one and deletes it, after success and after failure, and there is no flag to keep it. The template's journal keeps every step's output.
+
+- **The builder's type** is the smallest of `arch` whose disk holds the build: at least `storage` GiB when the template sets it. `hetzner.builder` names another type, for a build that needs more cores or memory. The template's `cpus` and `memory` size its instances, not the builder.
+- **A clean build** creates the builder from `image` and runs the `build` steps. **A refresh build** creates the builder from the current build's snapshot, installs runy, runs `hooks.start` and the `refresh` steps: the rule that a build without a builder is clean does not apply. A template without a build of this driver's own, or whose snapshot is gone, builds clean.
+- **The pack.** After `stamp` runy removes the builder's ssh host keys, the daemon's key and cloud-init's record of the instance, so each server made from the snapshot starts as a new machine with its own host key. It shuts the builder down, asks for a snapshot labelled with the template, follows it until it is available, for up to 60 minutes, and deletes the builder. The pack file names the snapshot: `format: runy.hetzner.pack/1`, `image`, `arch`, `disk_gb`, `size_gb`, `server_type`, `created`. A file another driver wrote is an `Error` (`<path> is not a pack of a Hetzner server`).
+- **Instances** are made from the snapshot, on a type of its architecture whose disk is at least the snapshot's: `hetzner: the build has a 80 GB disk; cax11 has 40 GB: give the vm at least storage: 80, or build on a smaller type`.
+- **Pruning** a build, and removing the template, delete its snapshot through the API. A snapshot that cannot be deleted keeps its build, with a warning, for the next prune. `runy gc --apply` deletes the snapshots of this daemon whose pack files are gone.
 
 
 ### Builds that use the gateway
