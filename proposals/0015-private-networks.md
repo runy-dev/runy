@@ -311,4 +311,4 @@ A `publish` entry, or a `reach` entry of the network form, on a vm whose driver 
 
 ## Status
 
-Draft (2026-12-21)
+Withdrawn (2026-12-21). A review found that the guard, `publish` and the network form of `reach` rebuild access control that a service such as bazel-remote already has: it serves reads to anyone and writes only to callers with a credential. The first use, a build cache read by short-lived vms, needs only that its vms share a private network, so the hetzner driver of [0014](0014-hetzner.md) gained a `network` key that joins a network created outside runy. A `network` kind can be proposed again if networks need a lifecycle of their own.
