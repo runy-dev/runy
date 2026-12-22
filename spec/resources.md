@@ -54,10 +54,26 @@ The daemon holds one running unit per resource id. After any change (a file save
 
 - a new id starts a unit;
 - a changed rendered spec is applied. What a change does depends on the kind, see the kind specs. For a `process`, a changed command, args, env, cwd, restart policy, watch set or health check restarts it, and a change of only `journal.max_lines` keeps the child. A `port` keeps its value while it still fits the spec. `folder`, `worktree` and `watcher` apply again idempotently. A `file` is written again only when its content or mode differs;
-- an id whose document is gone (file edited, `runy delete`, source unloaded) is removed;
+- an id whose document is gone (file edited, `runy delete`, source unloaded) is removed, see [Removing a resource](#removing-a-resource);
 - an id that is still declared but left the run set (namespace disabled, `runy stop`, a stopped parent, an `autorun: false` resource nothing references any more) goes idle, see [Idle resources](#autorun-idle-resources-and-startstop).
 
 A status change renders its readers again. A reader whose rendered spec came out equal is not applied again: a port that publishes the same value twice does not touch the process that uses it.
+
+### Removing a resource
+
+(Unreleased) The daemon reads each [source](#sources) on its own, so a document that moves from one source to another can be gone for a moment. No resource is removed for want of a document until the daemon has read enough to know that it is gone:
+
+- Every source of the checkout has been listed once or is missing. This matters at a start, where the sources are listed one after the other.
+- The last change of any source, or of the config, is at least a second old. A change counts from when the daemon sees it. A source that was just listed for the first time counts as changed. Loading the same content again, a `runy apply`, a `runy delete` and an unloaded source do not count.
+- When files keep changing, a removal waits for at most 10 seconds after the document was found gone. The first rule has no such limit.
+
+Meanwhile the resource keeps running on its last applied spec, and so does what it references. When its document is back in time, from any source, nothing happened to it.
+
+- This holds for every removal for want of a document: an edited or deleted file, a folder the config drops, `runy unload`, `runy delete`, a deleted namespace, a child its parent no longer declares, and what an idle resource left behind. When nothing changed in the last second, `runy delete` and `runy unload` remove at once. When something did, they answer once the removal is done. While a source is still to be listed they answer at once, and the removal follows.
+- Going idle does not wait, whether by `runy stop` or because a namespace is disabled. `runy checkout rm --purge` does not wait either.
+- A missing source does not stop the removals of the others. A resource whose document came from the missing source counts as declared. When the daemon does not know where the document came from, the resource counts as declared while any source is missing.
+- A daemon that stops while a removal waits takes the resource idle. The next one removes what it left under the same rules, or takes it over when it is declared again.
+- A new resource does not wait for the old one to be removed. One that needs what the old one still holds, such as the `preferred` value of a port, may find it taken. A resource that is in error is applied again once another of its kind was removed.
 
 ## Children
 
@@ -203,7 +219,7 @@ runy sources                                   # PATH, NAMESPACE, FILES, RESOURC
 - A source declared in the config's `sources` is always loaded. `runy unload` refuses it and says to remove it from the config. An entry is a path or a `{ "path", "namespace" }` object, and paths are relative to the root.
 - Two sources may not overlap: loading a folder inside or around an existing source is refused. Loading an already loaded folder is not an error. Loading it with another namespace is refused.
 - The `resources` key of older configs is ignored, with a warning in the workspace journal.
-- A source folder that goes away is shown with the state `missing: <why>`. Its resources keep running on their last documents.
+- A source folder that goes away is shown with the state `missing: <why>`. Its resources keep running on their last documents, and the resources of the other sources are removed as usual when their documents go. (Unreleased) So is a folder that cannot be listed.
 - (Unreleased) The daemon watches the config file as it watches the sources. When it changes (edited, created, replaced or deleted), the daemon reads it again about a second after the last change, as the `restart` signal does: `sources` and `contexts` take effect, and resources whose documents did not change keep running. A change of the source files that comes with it, as in a `git checkout` or `git pull`, is read after the config, so a file is not loaded through a source the new config no longer lists. Without a file watcher the config is read again only when the workspace starts, on `restart`, and on `runy load --context` and `runy unload --context`.
 - (Unreleased) A config that does not parse changes nothing: the sources and contexts last read stay, and the workspace carries the diagnostic `the workspace config <path> is invalid: <error>; its sources and contexts are those last read` until it parses again. A config that is deleted changes nothing either: the sources stay as they were (see [Checkouts](#checkouts) for a checkout whose config stays missing).
 

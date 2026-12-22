@@ -221,16 +221,16 @@ spec:
 
 | key | default | meaning |
 |---|---|---|
-| `template` | required | the name of an `agent.template` of the hub, in the pipeline's namespace |
+| `template` | required | the `agent.template` of the hub, `<name>` in the pipeline's namespace or `<namespace>/<name>`, with `_` for the top level. Each part is 1 to 63 ASCII letters, digits, `-` and `_`. Pipelines of several namespaces can so share one template |
 | `model` | the template's | another model, as an instance's `model` |
 | `limits` | the template's | over the template's `limits`, key by key, as an instance's |
 | `env` | `{}` | over the template's `env`, key by key, as an instance's |
 
 An instance's `task`, `cwd` and `labels` are not set: the agent has no first message, since the pipeline tells it its work, and it works in the root of the vm's first workspace.
 
-**The pipeline's agent id.** Where the pipeline reads, tells and restarts its agent, and where it names it (its status, its journal, the note on a ticket), it uses one id: for the string form the name as written, for the mapping the template's name at the top level of the vm's first workspace, `orchestrator` above. Everything this page says about the agent holds for both forms.
+**The pipeline's agent id.** Where the pipeline reads, tells and restarts its agent, and where it names it (its status, its journal, the note on a ticket), it uses one id: for the string form the name as written, for the mapping the template's name at the top level of the vm's first workspace, `orchestrator` above, also for a template written `<namespace>/orchestrator`. Everything this page says about the agent holds for both forms.
 
-**What is delivered.** For each vm that takes the pipeline's settings (see [Which vms take them](#which-vms-take-them)) the hub delivers two documents into the vm's first workspace, at the top level: the `agent.template` named after the template, with the template's spec, and the `agent.instance` of the same name, with `template` and the mapping's `model`, `limits` and `env`.
+**What is delivered.** For each vm that takes the pipeline's settings (see [Which vms take them](#which-vms-take-them)) the hub delivers two documents into the vm's first workspace, at the top level: the `agent.template` named after the template, with the template's spec, and the `agent.instance` of the same name, with `template` and the mapping's `model`, `limits` and `env`. Neither depends on the namespace of the template or of the pipeline on the hub.
 
 - They are applied documents of the guest's workspace, marked as delivered by the hub. `runy ps` in the vm shows them with `(delivered by the hub)` where an applied document has `(applied)`, and `runy get` says `Source: delivered by the hub` with what delivers it.
 - They are sent with every registration of the vm's workspaces, after the contexts and the namespaces, so the agent starts after the create and start hooks have passed. A change of what is delivered is sent when it happens, without closing the link.
@@ -240,18 +240,19 @@ An instance's `task`, `cwd` and `labels` are not set: the agent has no first mes
 - A delivered document cannot be changed or deleted in the guest, by `runy apply`, `runy delete`, an agent, or from the hub with `-m`: ``agent.instance/orchestrator is delivered by the hub (the `agent` of pipeline tickets on desk); change it there``. Its signals (`send`, `interrupt`, `restart`) and `runy stop` work as for any instance.
 - A vm's document cannot set what is delivered: `agent` is not a key of `vm.instance`.
 
-**Rendered on the hub.** The template's spec and the mapping are rendered on the hub, in the namespace of the pipeline, when they are delivered. The guest gets literal values and evaluates nothing in them again: a `${` that is left in a rendered text is text.
+**Rendered on the hub.** The template's spec and the mapping are rendered on the hub, each in the namespace of the document it is written in, when they are delivered: `${ secret.forge.status.host }` in a template of namespace `shared` reads `shared/secret/forge`, and in the mapping of a pipeline of namespace `integrator` it reads `integrator/secret/forge`. The guest gets literal values and evaluates nothing in them again: a `${` that is left in a rendered text is text.
 
 - An expression may read what the hub knows: a secret's `status.host` or `status.url`, `workspace`, another resource's status. `self` is the vm the agent is delivered to, so `${ self.name }` is that vm's name.
 - A secret's value is refused, in the prompt, in `env` and anywhere else, see [the checks](#checks-of-a-delivered-agent). A template whose `env` reads a secret's value can still be used by agents on the hub; only its delivery is refused.
 - While an expression waits for a status the vm is `Pending` and says what it waits for, as with any expression of its role. Nothing new is delivered, and what was delivered stays.
+- A template runs nothing, so one in a disabled namespace can be named and is delivered. When it reads the status of a resource of that namespace, the vm waits: ``shared/secret/forge.status (namespace `shared` is not enabled)``.
 
 **Changes.** A change of the delivered agent follows the rules of [agent.template](agent-template.md#changes), not the hold of the pipeline's `vm`: it is delivered at once, an instance with a running turn takes it when the turn is over, `limits` count at once, and a changed `prompt` is for new conversations, so an instance whose conversation began with another prompt says `template.stale`. The rendered text is what is compared: a value an expression reads that changes, such as a host name, is a changed prompt. One prompt serves every vm of the pipeline: a changed prompt cannot be tried in one vm or on one branch of the repository first. To try one, a second pipeline with another template takes the tickets it is given.
 
 **When it is taken away.** The conversation of a delivered agent lives as long as its vm has it.
 
-- A vm that leaves the pipeline, a pipeline that drops `agent` or changes it to the string form, and a mapping that names another template take the delivered documents away. The hub does so only when the vm is idle in the sense of [held changes](vm-instance.md#held-changes). Until then the change is held: the vm's `status.held` lists `agent`, and `restart` takes it at once.
-- Taking the instance's document away deletes its conversation and the messages that wait, as removing any `agent.instance` does. Another template is a new instance with a new conversation, and the pipeline tells it the whole list or its tickets as assigned.
+- A vm that leaves the pipeline, a pipeline that drops `agent` or changes it to the string form, and a mapping that names a template of another name take the delivered documents away. The hub does so only when the vm is idle in the sense of [held changes](vm-instance.md#held-changes). Until then the change is held: the vm's `status.held` lists `agent`, and `restart` takes it at once.
+- Taking the instance's document away deletes its conversation and the messages that wait, as removing any `agent.instance` does. A template of another name is a new instance with a new conversation, and the pipeline tells it the whole list or its tickets as assigned. A template of the same name in another namespace is a changed template: the instance and its conversation stay.
 - A pipeline that is stopped still gives its role, and its agent with it. A pipeline that is removed, or whose namespace is disabled, leaves its vms on their last applied settings, the agent among them.
 - Deleting the vm deletes the conversation with the machine.
 
@@ -266,12 +267,12 @@ An instance's `task`, `cwd` and `labels` are not set: the agent has no first mes
 | what | message |
 |---|---|
 | a key the table does not have | ``pipeline tickets: `agent.task` is not a key of a pipeline's agent (keys: template, model, limits, env)`` |
-| no `template` | ``pipeline tickets: `agent.template` is required: the name of an agent.template in the pipeline's namespace`` |
-| a `template` with a namespace | ``pipeline tickets: `agent.template: other/orchestrator` names an agent.template in the pipeline's namespace, by its name alone`` |
-| a `template` that names no `agent.template` there | ``pipeline tickets: no agent.template `_/orchestrator` `` |
+| no `template` | ``pipeline tickets: `agent.template` is required: the name of an agent.template, as `<name>` or `<namespace>/<name>` `` |
+| a `template` of another form | ``pipeline tickets: `agent.template: a/b/c` must be `<name>` or `<namespace>/<name>` `` |
+| a `template` that names no `agent.template` | ``pipeline tickets: no agent.template `_/orchestrator` ``, with the namespace it was looked for in |
 | a `model` that is not a string, `limits` or `env` that is not a mapping | ``pipeline tickets: `agent.model` is a string``, ``pipeline tickets: `agent.env` is a mapping`` |
 | a secret's value in the mapping | ``pipeline tickets: agent.env.FORGE_TOKEN reads the value of secret forge, which a vm never holds; grant the secret to the vm under `secrets` and use its gateway`` |
-| a secret's value in the template | ``pipeline tickets: `env.FORGE_TOKEN` of agent.template orchestrator reads the value of secret forge, which a vm never holds; grant the secret to the vm under `secrets` and use its gateway`` |
+| a secret's value in the template | ``pipeline tickets: `env.FORGE_TOKEN` of agent.template orchestrator reads the value of secret forge, which a vm never holds; grant the secret to the vm under `secrets` and use its gateway``, with the template as `<namespace>/<name>` when it is of another namespace than the pipeline |
 
 and on a vm whose document sets `agent`: `` `agent` is written by runy and cannot be set: a vm gets its agent from its pipeline's `agent` ``.
 

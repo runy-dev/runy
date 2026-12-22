@@ -62,7 +62,7 @@ There is no setting that forces an overwrite. Remove the file, or point `path` e
 | its checkout is removed with `runy checkout rm --purge` | deleted if unchanged, also when the workspace is not running. A file left is named in the command's warnings |
 | `path` changes | the new file is written, then the old one is deleted under the same rule |
 
-A file is deleted only when it is a regular file with the content runy wrote. A symbolic link at its path is not followed and is left. Folders it created are never removed.
+A file is deleted only when it is a regular file with the content runy wrote. A symbolic link at its path is not followed and is left. Folders it created are never removed. (Unreleased) A file that another `file` resource of the checkout has taken over since, as when a resource is renamed and its `path` stays, belongs to that one and is left.
 
 ## Status
 

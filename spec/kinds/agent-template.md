@@ -8,7 +8,7 @@ Documentation: [agent.template](https://runy.dev/kinds/agent-template/). Related
 
 A template runs nothing. Its spec is put under the spec of every instance that names it.
 
-(Unreleased) A pipeline whose `agent` is a mapping names a template of the hub, which the hub renders and delivers into each vm of the pipeline with one instance of it, see [pipeline.md](pipeline.md#an-agent-the-hub-delivers). In the vm it is an `agent.template` like any other, except that only the hub changes it.
+(Unreleased) A pipeline whose `agent` is a mapping names a template of the hub, of its own namespace or of another, which the hub renders in the template's namespace and delivers into each vm of the pipeline with one instance of it, see [pipeline.md](pipeline.md#an-agent-the-hub-delivers). In the vm it is an `agent.template` like any other, except that only the hub changes it.
 
 ## Spec
 
