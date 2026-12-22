@@ -18,6 +18,7 @@ A resource file is YAML. One file holds any number of documents separated by `--
 | `spec` | mapping | the kind's input. Any string in it may hold an [expression](expressions.md) |
 | `needs` | list of expressions | optional. The resource is not applied until each evaluates to a truthy value |
 | `autorun` | boolean | optional, default `true`. Valid on every kind. Any other type is a diagnostic. (Unreleased) |
+| `was` | string or list | optional. The id the resource had before, see [Moving and renaming a resource](#moving-and-renaming-a-resource). (Unreleased) |
 | `children` | list | optional. Documents this resource owns, see [Children](#children). (Unreleased) |
 
 `status` is never written in a document. The kind publishes it at runtime, and other resources read it through expressions.
@@ -74,6 +75,68 @@ Meanwhile the resource keeps running on its last applied spec, and so does what 
 - A missing source does not stop the removals of the others. A resource whose document came from the missing source counts as declared. When the daemon does not know where the document came from, the resource counts as declared while any source is missing.
 - A daemon that stops while a removal waits takes the resource idle. The next one removes what it left under the same rules, or takes it over when it is declared again.
 - A new resource does not wait for the old one to be removed. One that needs what the old one still holds, such as the `preferred` value of a port, may find it taken. A resource that is in error is applied again once another of its kind was removed.
+
+### Moving and renaming a resource
+
+(Unreleased) An id is `<namespace>/<kind>/<name>`, so a document that gets another namespace or name is a new resource. Without more, the old one is removed and the new one starts with nothing. The document key `was` names the id the resource had before, and the daemon hands over what the old id holds:
+
+```yaml
+kind: port
+name: cache
+namespace: build
+was: _/port/cache
+spec:
+  preferred: 9092
+```
+
+- `was` is one full id, `<namespace>/<kind>/<name>` with `_` for the top level, or a list of them for daemons that last saw different names. The short form is refused, and expressions are not evaluated.
+- `process`, `port`, `folder`, `file`, `watcher`, `task` and `box` take it. On a `vm.instance` or a `vm.template` the resource is an `Error` for now (``was is not supported yet for kind `vm.instance`; the old resource is kept``), and on a `worktree`, `secret`, `pipeline`, `agent.template` or `agent.instance` too (``was is not supported for kind `worktree` ``). The old resource is kept in every case, with what it made.
+- A child cannot have the key. The `was` of its parent hands each child of the old id to the child of the same kind and name under the new one. A child of the old id without a counterpart is removed after the handover.
+- `was` is not part of the spec: changing it does not apply a running resource again. `runy apply` refuses it: ``was is not supported in an applied document; declare the resource in a file``. The old id may be an applied document.
+
+A problem in `was` makes the resource `Error`, and `runy check` reports the same:
+
+| problem | message |
+|---|---|
+| not a full id or a list of them | ``was: `port/cache` is not a full resource id; write `<namespace>/<kind>/<name>`, with `_` for the top level`` |
+| another kind | ``was: `_/port/cache` is a port; a folder takes over only a folder`` |
+| a child with the key | ``was is not allowed on a child; the `was` of its parent covers it`` |
+| the resource's own id | `was: names the resource itself` |
+| an id two documents name (on both) | ``was: `_/folder/cache` is also named by build/folder/cache`` |
+| two documents that name each other (on both) | ``was: a swap of `_/port/a` and `_/port/b` is not supported`` |
+
+**When it happens.** The old id is handed over when it is no longer declared, by the rules of [Removing a resource](#removing-a-resource), and the new one is ready to take it: its namespace is enabled and its spec renders. Until then the old id stays as it is, and it is never removed for want of a document, whatever is wrong with the document that names it.
+
+- While the old id is still declared, the new one is `Pending` on it: `_/port/cache, which is still declared in .runy/cache.yaml`. Adding the new document first and removing the old one later is safe, and is the way to move a document between two sources.
+- An old id that stays keeps running on its last applied spec, or stays idle. `runy ps` lists it with the reason: `running · moves to build/process/cache once namespace build is enabled`. A daemon that starts meanwhile does not start it, and it is handed over idle.
+- When the old id has nothing on this daemon, the new one starts as any new resource.
+- When both are in use, that is running or with a record of something they made, nothing is handed over: ``was: _/folder/cache and build/folder/cache are both in use here; remove `was` to drop the old one``. Two ids of a list that are both in use are an `Error` in the same way. A journal, or a `runy start` or `runy stop`, does not count as use.
+- A new id that is not wanted (`autorun: false`, `runy stop`) takes over at once: the old one goes idle first.
+- `runy start` and `runy stop` of the old id carry over, unless the new one has its own.
+- `runy delete` and `runy unload` of the old id do not remove it while a `was` names it. `runy checkout rm --purge` removes everything.
+- Each daemon records what it handed over. From then on that `was` neither waits for the old id nor protects it, so another resource may use the old id. The record goes when the resource itself is removed.
+- A document that this daemon does not read, because its source is missing or its context is not loaded, protects nothing.
+
+**What is handed over.** The records, the journal (which replaces the new id's) and what runs. Nothing restarts when the rendered spec is the same. One that differs is applied as an edit is.
+
+| kind | what the new id has |
+|---|---|
+| `process` | the running child and its restart count |
+| `port` | the value, when it fits the new spec. Nothing else can take it in between |
+| `folder` | the directory, see below |
+| `file` | the record of the file it wrote, which is not deleted and written again |
+| `task` | the history of runs. A run that is going ends `interrupted` |
+| `watcher`, `box` | the journal. A box's link is opened again |
+
+A folder with `cache: true` has its directory named after the resource's name, so a rename moves the directory. Every running resource that reads it is stopped first and starts again once its spec renders. It is an `Error`, with nothing touched, when another folder uses the directory (``was: cannot move the cache folder cache to bazel: tools/folder/cache uses it too``) or when the new directory is not empty. A directory given by `path` is never moved.
+
+References are not redirected. One that names the old id is unknown, with a hint: `unknown resource _/port/cache (it moved to build/port/cache)`. Names without a namespace in the moved document are read in its new namespace.
+
+**Interruptions.** The records change hands in one step, and what follows on disk can be repeated. A daemon that is stopped before that step leaves everything with the old id, and one that is stopped after it finishes the handover at its next start, before it starts any resource of the checkout. A step that fails leaves the new id in `Error` and not started; the workspace's `restart` or the next start tries again.
+
+The new id's journal gets a line per handover, such as `took over from _/port/cache: 9092` or `took over from _/process/cache: pid 4242, still running`. Once every daemon that ran the old id has made the move, the key can be deleted.
+
+An older daemon ignores `was` with a warning, removes the old resource and makes a new one. After a downgrade the state database still opens, and the older daemon leaves the records of handovers alone.
 
 ## Children
 

@@ -67,13 +67,13 @@ runy check [<DIR>...] [--source <DIR>]... [--ns <NAME>] [--context <NAME>]... [-
 
 Checks a workspace's config and resource files without a daemon. No daemon is contacted or started, no state or cache folder is created, and no smolvm, key or network is needed. Without `<DIR>` it checks the workspace enclosing the current directory. Each `<DIR>` is checked as its own workspace root. The sources are the ones the config declares. Sources added with `runy load` are kept by the daemon, so `runy check` does not know them: `--source` adds a folder (repeatable), and `--ns` is the default namespace of the documents of every `--source` folder without a `namespace:` key. (Unreleased) `--context` (repeatable) adds the folders of a context of the config. A name the config does not define is a usage error (exit 2). A reference to a resource that only a context left out declares is an error.
 
-It reports what the daemon reports once it reads the files (parse errors, unknown kinds, duplicate ids, unknown keys, values of the wrong type, `kind: namespace`, a template instance or branch that cannot be expanded), every expression that does not parse, every reference to a resource, field, child or namespace that does not exist, and, for a spec that renders without any status, what the kind refuses before it starts (a port's range and domains, a file's mode, a secret's source and gateway name, a vm's driver, keys, egress and `secrets` entries). It does not report what depends on running state: a `needs` that is false, a resource waiting for a status, secret values, ports in use, whether a namespace is enabled. It has two warnings of its own: `<kind>.<a>-<b>` in an expression where `<a>-<b>` is a resource and `<a>` is not, and an unknown key of the config.
+It reports what the daemon reports once it reads the files (parse errors, unknown kinds, duplicate ids, unknown keys, values of the wrong type, `kind: namespace`, a template instance or branch that cannot be expanded), every expression that does not parse, every reference to a resource, field, child or namespace that does not exist, and, for a spec that renders without any status, what the kind refuses before it starts (a port's range and domains, a file's mode, a secret's source and gateway name, a vm's driver, keys, egress and `secrets` entries). It does not report what depends on running state: a `needs` that is false, a resource waiting for a status, secret values, ports in use, whether a namespace is enabled. It has warnings of its own: `<kind>.<a>-<b>` in an expression where `<a>-<b>` is a resource and `<a>` is not, an unknown key of the config, and (Unreleased) an id in `was` that is still declared. It knows no state, so it says nothing else about a handover.
 
 Each finding is one line, grouped by file, then a summary:
 
 ```
 .runy/dev.yaml:14:5: error: unknown resource web/port/api [web/process/server]
-.runy/dev.yaml:23:1: warning: document 2: web/process/x: `specs` is not a key of a document and is ignored (keys: kind, name, namespace, needs, autorun, children, spec)
+.runy/dev.yaml:23:1: warning: document 2: web/process/x: `specs` is not a key of a document and is ignored (keys: kind, name, namespace, was, needs, autorun, children, spec)
 
 checked 12 documents in 3 files: 1 error, 1 warning
 ```
@@ -109,7 +109,7 @@ One line per id: `started`, `already running`, `stopped`, `already idle`, or `st
 runy ps
 ```
 
-Every resource of the top level and of every enabled namespace: workspace, namespace, id, condition and a one-line status (`running healthy`, `stopped (exit 0)`, `3010 -> http://web.localhost`, a folder's path). (Unreleased) A vm that tickets name in their `vm` link has ` · for DSK-1, DSK-2` after its status, with the tickets that are not archived. (Unreleased) A vm that holds a change of an inherited layer shows it after its status: `running · held: env, contexts (until idle)`, or `held: credential (recreate)` for one that waits for `runy vm recreate`, see [kinds/vm-instance.md](kinds/vm-instance.md#held-changes). (Unreleased) A routing pipeline's summary has `4 of 6 vms, 1 queued, 1 retained`, the retained one first when it has been retained for more than a week (`1 retained for 9d`), and a vm it made shows ``made by pipeline tickets``. (Unreleased) A pipeline with a task feed shows it in its summary: `1 of 1 awake · feed 2 items, 3m ago`, `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, and `· integrator: agent failed` when its vm's agent stopped, see [kinds/pipeline.md](kinds/pipeline.md#its-feed). Applied resources are marked. A child is listed right under its parent, indented two spaces per level, with its own name in place of the id. An idle resource shows `idle` in the condition column and, when it left something behind, that as its status: `stopped` for a vm whose machine is kept, `kept` for a worktree (`-` otherwise). The workspace of an idle worktree is labelled `<name> (suspended)`.
+Every resource of the top level and of every enabled namespace: workspace, namespace, id, condition and a one-line status (`running healthy`, `stopped (exit 0)`, `3010 -> http://web.localhost`, a folder's path). (Unreleased) A vm that tickets name in their `vm` link has ` · for DSK-1, DSK-2` after its status, with the tickets that are not archived. (Unreleased) A vm that holds a change of an inherited layer shows it after its status: `running · held: env, contexts (until idle)`, or `held: credential (recreate)` for one that waits for `runy vm recreate`, see [kinds/vm-instance.md](kinds/vm-instance.md#held-changes). (Unreleased) A routing pipeline's summary has `4 of 6 vms, 1 queued, 1 retained`, the retained one first when it has been retained for more than a week (`1 retained for 9d`), and a vm it made shows ``made by pipeline tickets``. (Unreleased) A pipeline with a task feed shows it in its summary: `1 of 1 awake · feed 2 items, 3m ago`, `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, and `· integrator: agent failed` when its vm's agent stopped, see [kinds/pipeline.md](kinds/pipeline.md#its-feed). Applied resources are marked. A child is listed right under its parent, indented two spaces per level, with its own name in place of the id. An idle resource shows `idle` in the condition column and, when it left something behind, that as its status: `stopped` for a vm whose machine is kept, `kept` for a worktree (`-` otherwise). The workspace of an idle worktree is labelled `<name> (suspended)`. (Unreleased) A resource without a document that stays for the one whose `was` names it says so after its status: `running · moves to build/process/cache once namespace build is enabled`, see [resources.md](resources.md#moving-and-renaming-a-resource).
 
 With machines, `ps` asks each connected machine's daemon for its resources and lists them with `<machine>:<workspace>` in the workspace column, and a second table follows:
 
@@ -136,6 +136,8 @@ runy apply -f <FILE|-> [-n <NAMESPACE>] [--enabled] [--dry-run]
 
 Each id is printed as `<id> created`, `configured` or `unchanged`. See [resources.md](resources.md#applying-documents-through-the-api). (Unreleased) In a vm, an id its hub delivers is refused and nothing of the batch is applied: ``agent.instance/orchestrator is delivered by the hub (the `agent` of pipeline tickets on desk); change it there``.
 
+(Unreleased) A document with `was` is refused: ``was is not supported in an applied document; declare the resource in a file``.
+
 ## `runy delete`
 
 ```sh
@@ -151,7 +153,7 @@ Removes applied documents, by id or by the ids in a file, and prints `<id> delet
 runy get <ID> [-o yaml|json]
 ```
 
-Prints the resource's source (a file path or `applied`), its condition, its one-line status and its document. An idle resource shows `idle` in place of the condition and, when it left something behind, `Status: stopped` or `Status: kept`. A document with `autorun: false` shows that line. A document with `children` prints them under `children`. A child prints flattened, with `parent: <kind>/<name>`. `-o yaml|json` prints the whole record as one object: the id, kind, source, document, `autorun`, `idle`, condition, rendered spec, status and `summary`.
+Prints the resource's source (a file path or `applied`), its condition, its one-line status and its document. An idle resource shows `idle` in place of the condition and, when it left something behind, `Status: stopped` or `Status: kept`. A document with `autorun: false` shows that line. A document with `children` prints them under `children`. A child prints flattened, with `parent: <kind>/<name>`. `-o yaml|json` prints the whole record as one object: the id, kind, source, document, `autorun`, `idle`, condition, rendered spec, status and `summary`. (Unreleased) A resource that took over from other ids on this daemon has them under `was`: `[{ "id": "_/port/cache", "at": "2026-12-22T10:41:07Z" }]`, also after the key is deleted from its document.
 
 ## `runy build`
 
@@ -438,6 +440,8 @@ Reports what the daemon made and nothing uses any more, with its size and why, a
 - the vm driver's cache of unpacked packs, shown as the driver prints it;
 - (Unreleased) stored files, `Files`, on the file host: what is due for deletion now (see [workspaces.md](workspaces.md#deleting-files)), the stored files of workspaces the daemon does not hold, and a list of what is deleted later with its date and reason. `--apply` deletes what is due, never before a grace has passed, and those stored files;
 - (Unreleased) cached copies of files, `Cached files`: those of a workspace this computer no longer holds, and those that no live record of another computer's file names.
+
+(Unreleased) While a handover (`was`) in a checkout is not finished, its builds and machines are left out, and a machine of an id that a `was` names is held.
 
 Each class is a table of name, size and reason, or `nothing to reclaim`. Then come the totals per class, the size of the cache, the builds each template keeps and the machines resources hold. Sizes are in binary units with one decimal, and `--format json` prints the same data with sizes in bytes.
 

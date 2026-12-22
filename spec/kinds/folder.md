@@ -13,7 +13,7 @@ Documentation: [folder](https://runy.dev/kinds/folder/).
 | `path` | a directory relative to the workspace root. Created if missing |
 | `cache: true` | a directory under the workspace's cache folder, named after the resource |
 
-Give one of the two.
+Give one of the two. (Unreleased) A renamed cache folder keeps its content when its document names the old id with `was`, see [resources.md](../resources.md#moving-and-renaming-a-resource).
 
 ```yaml
 kind: folder
