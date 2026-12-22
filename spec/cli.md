@@ -171,7 +171,7 @@ runy vm rm <NAME>... [-n <NAMESPACE>] [--purge] [--as <NAME>]
 runy vm sleep <NAME> [-n <NAMESPACE>] [--stop]
 runy vm wake <NAME> [-n <NAMESPACE>] [--force] [--no-wait]
 runy vm keep <NAME> [-n <NAMESPACE>] [--for <DURATION> | --off]
-runy vm recreate <NAME> [-n <NAMESPACE>]
+runy vm recreate <NAME> [-n <NAMESPACE>] [--force]
 ```
 
 - `run` applies a vm document whose spec names the template, see [kinds/vm-instance.md](kinds/vm-instance.md#instances-of-a-template). `TEMPLATE` is `<name>`, `<namespace>/<name>`, `vm.template/<name>` or `<namespace>/vm.template/<name>`. `--name` is required. `-e` is repeatable and is read by the vm's start hooks. `--memory` is in MiB. `--branchable` starts the vm as a branch source whatever the template says. `-n` is the vm's namespace (default the top level). `--wait` waits until the vm is ready, exits 1 when it fails, and exits 1 with a hint when the vm is idle.
@@ -184,7 +184,8 @@ runy vm recreate <NAME> [-n <NAMESPACE>]
   - `sleep` pauses the machine, or stops it with `--stop`, and prints ``<id> is asleep (pause): a page on its names, ssh, `runy -m` or `runy vm wake <name>` wakes it``; `<id> is asleep already` when it sleeps.
   - `wake` asks for the vm. With a running pipeline the wake is granted within its `awake` limit, and `--force` goes over it. The command follows the vm until it is awake (`<id>: awake`), printing on stderr why it waits when that changes (`<id>: waking`, `<id>: waits for a slot: ...`), and exits 1 with the reason when the wake fails. `--no-wait` returns once the wake is asked for. A vm that is awake prints `<id> is awake`; one that is `failed` is not awake: it prints `<id> failed: <reason>` and exits 1.
   - `keep` keeps the vm awake: its pipeline does not put it to sleep, and a sleeper is woken. Without `--for` until `--off`; `--for` takes `30s`, `30m`, `4h` or `1d`.
-- (Unreleased) `recreate` sends the vm the `recreate` signal, which makes its machine again for a held change that waits for it, see [kinds/vm-instance.md](kinds/vm-instance.md#held-changes). It prints `<id>: made again`, or the refusal for a `persistent` vm.
+- (Unreleased) `recreate` sends the vm the `recreate` signal, which makes its machine again for a held change that waits for it, see [kinds/vm-instance.md](kinds/vm-instance.md#held-changes). It prints `<id>: made again`, or the refusal for a `persistent` vm. A machine still being set up is waited for, up to a minute, and a vm that is idle is refused with `<id> is not running: `runy start <id>` starts it`.
+- (Unreleased) `recreate --force` makes the machine again whatever it is doing: the create or start hooks that still run are stopped instead of waited for, and a vm that is idle (stopped with `runy stop`, or `autorun: false`) is started as `runy start` starts it, then made again; it prints `<id>: started and made again`. The vm's journal says ``recreate (forced): stopping its start hooks, then deleting machine sandbox with its disk and making it again``. A `persistent` vm is refused all the same, an idle one before it is started: ``<id>: the machine is persistent and is not made again, not even by a forced recreate; delete it to have it recreated``.
 
 ## `runy agent`
 
