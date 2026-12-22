@@ -166,6 +166,16 @@ No machine is involved. The next build after an adopted one is clean, since the 
 
 Stopping the template, disabling its namespace or stopping the daemon cancels a running build and stops the builder, and keeps the builder and the builds. Removing the template's document deletes the builder and every build no instance was created from. The builds instances were created from stay, and the journal names the instances.
 
+## Moving and renaming
+
+(Unreleased) A template whose document gets another namespace or name keeps its builds when the document says which id it had, with the key [`was`](../resources.md#moving-and-renaming-a-resource).
+
+- The builds keep their numbers and files, and the current one stays current. With `driver: hetzner` their snapshots are kept with them.
+- The builder is deleted and not handed over, so the next build is clean. With `driver: hetzner`, which keeps no builder, a refresh starts from the current build's snapshot as usual. While the builder cannot be deleted, nothing is handed over and the new template is an `Error`.
+- A build that is running is cancelled: ``build 8 cancelled: the template moved; run `runy build build/sandbox` ``.
+- The vms made from the old id count as made from the new one, idle ones included. They hold no change for it, and the builds they came from are kept for them.
+- A `template:` in an applied document that names the old id is rewritten, which covers the vms made for tickets. Until the handover such a vm is an `Error` for its unknown template and runs on, but a daemon that starts meanwhile does not start it. In files, change `template:` in the same commit.
+
 ## Signals
 
 | signal | effect |

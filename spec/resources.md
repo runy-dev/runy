@@ -90,7 +90,7 @@ spec:
 ```
 
 - `was` is one full id, `<namespace>/<kind>/<name>` with `_` for the top level, or a list of them for daemons that last saw different names. The short form is refused, and expressions are not evaluated.
-- `process`, `port`, `folder`, `file`, `watcher`, `task` and `box` take it. On a `vm.instance` or a `vm.template` the resource is an `Error` for now (``was is not supported yet for kind `vm.instance`; the old resource is kept``), and on a `worktree`, `secret`, `pipeline`, `agent.template` or `agent.instance` too (``was is not supported for kind `worktree` ``). The old resource is kept in every case, with what it made.
+- `process`, `port`, `folder`, `file`, `watcher`, `task`, `box`, `vm.instance` and `vm.template` take it. On a `worktree`, `secret`, `pipeline`, `agent.template` or `agent.instance` the resource is an `Error` (``was is not supported for kind `worktree` ``), and the old one is kept with what it made.
 - A child cannot have the key. The `was` of its parent hands each child of the old id to the child of the same kind and name under the new one. A child of the old id without a counterpart is removed after the handover.
 - `was` is not part of the spec: changing it does not apply a running resource again. `runy apply` refuses it: ``was is not supported in an applied document; declare the resource in a file``. The old id may be an applied document.
 
@@ -109,6 +109,8 @@ A problem in `was` makes the resource `Error`, and `runy check` reports the same
 
 - While the old id is still declared, the new one is `Pending` on it: `_/port/cache, which is still declared in .runy/cache.yaml`. Adding the new document first and removing the old one later is safe, and is the way to move a document between two sources.
 - An old id that stays keeps running on its last applied spec, or stays idle. `runy ps` lists it with the reason: `running · moves to build/process/cache once namespace build is enabled`. A daemon that starts meanwhile does not start it, and it is handed over idle.
+- While the old id is a vm whose machine is being set up, updated or put to sleep, or a template whose build is being cancelled, the new one is `Pending`, for example on `_/vm.instance/lander, until its machine is set up`.
+- In a suspended checkout nothing is handed over until it is resumed.
 - When the old id has nothing on this daemon, the new one starts as any new resource.
 - When both are in use, that is running or with a record of something they made, nothing is handed over: ``was: _/folder/cache and build/folder/cache are both in use here; remove `was` to drop the old one``. Two ids of a list that are both in use are an `Error` in the same way. A journal, or a `runy start` or `runy stop`, does not count as use.
 - A new id that is not wanted (`autorun: false`, `runy stop`) takes over at once: the old one goes idle first.
@@ -127,14 +129,18 @@ A problem in `was` makes the resource `Error`, and `runy check` reports the same
 | `file` | the record of the file it wrote, which is not deleted and written again |
 | `task` | the history of runs. A run that is going ends `interrupted` |
 | `watcher`, `box` | the journal. A box's link is opened again |
+| `vm.instance` | the machine with its disk, running or not, see [vm.instance](kinds/vm-instance.md#moving-and-renaming) |
+| `vm.template` | the builds, see [vm.template](kinds/vm-template.md#moving-and-renaming) |
 
 A folder with `cache: true` has its directory named after the resource's name, so a rename moves the directory. Every running resource that reads it is stopped first and starts again once its spec renders. It is an `Error`, with nothing touched, when another folder uses the directory (``was: cannot move the cache folder cache to bazel: tools/folder/cache uses it too``) or when the new directory is not empty. A directory given by `path` is never moved.
 
 References are not redirected. One that names the old id is unknown, with a hint: `unknown resource _/port/cache (it moved to build/port/cache)`. Names without a namespace in the moved document are read in its new namespace.
 
-**Interruptions.** The records change hands in one step, and what follows on disk can be repeated. A daemon that is stopped before that step leaves everything with the old id, and one that is stopped after it finishes the handover at its next start, before it starts any resource of the checkout. A step that fails leaves the new id in `Error` and not started; the workspace's `restart` or the next start tries again.
+**Interruptions.** The records change hands in one step, and what follows on disk can be repeated. A daemon that is stopped before that step leaves everything with the old id, and one that is stopped after it finishes the handover at its next start, before it starts any resource of the checkout. A step that fails leaves the new id in `Error` and not started; the workspace's `restart` or the next start tries again. When the step is one at a vm's driver, the daemon also tries it again by itself, after 2 seconds and then after twice as long each time, up to 5 minutes. A driver that does not answer within 10 seconds counts as failed.
 
-The new id's journal gets a line per handover, such as `took over from _/port/cache: 9092` or `took over from _/process/cache: pid 4242, still running`. Once every daemon that ran the old id has made the move, the key can be deleted.
+An applied document is in no file that could be edited with the move. A `template:` or `branch:` in one that names the old id names the new one after the handover. Nothing else in it changes, and neither does a document that a hub delivered.
+
+The new id's journal gets a line per handover, such as `took over from _/port/cache: 9092`, `took over from _/process/cache: pid 4242, still running`, `took over from _/vm.instance/lander: machine lander, still running` or `took over from _/vm.template/sandbox: builds 5, 6, 7 (current 7)`. Once every daemon that ran the old id has made the move, the key can be deleted.
 
 An older daemon ignores `was` with a warning, removes the old resource and makes a new one. After a downgrade the state database still opens, and the older daemon leaves the records of handovers alone.
 

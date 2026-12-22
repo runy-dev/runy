@@ -307,6 +307,36 @@ Before, a template's edit applied to its running instances at once, and an ident
 - **Changes.** A spec change while the vm sleeps is applied when it wakes. Removing the document deletes the sleeping machine as any other.
 - **Drivers that never sleep.** (Unreleased) A `hetzner` vm never sleeps: a stopped server is billed like a running one. `runy vm sleep` is refused (``worker: driver `hetzner` does not sleep: a stopped server is billed like a running one; `runy vm rm worker` deletes it``), a pipeline never puts it to sleep, for idleness or to make room, and its `pipeline.note` says `driver hetzner never sleeps: its server is billed until it is deleted`. It counts as awake against its pipeline's `awake`, see [pipeline.md](pipeline.md#the-limit).
 
+## Moving and renaming
+
+(Unreleased) A vm whose document gets another namespace or name keeps its machine when the document says which id it had, with the key [`was`](../resources.md#moving-and-renaming-a-resource):
+
+```yaml
+kind: vm.instance
+name: lander
+namespace: build
+was: _/vm.instance/lander
+spec:
+  machine: lander
+  # ... unchanged
+```
+
+The machine is handed over as it is: running, stopped or asleep, with its disk and what the daemon knows of it (what was applied, which hooks ran, the template and build it was made from, a [held change](#held-changes)). It is not restarted, and its link is opened again. Hooks that run later see the new id in `RUNY_RESOURCE`.
+
+**The machine's name** comes from the id when the document does not set `machine`, so a move changes it:
+
+- With `driver: hetzner` the server is renamed. It is the same server, with its disk and addresses, and is not restarted. Its names under runy follow. The host name inside the server stays until it is made again. When the project has another server of the new name it is an `Error`: ``was: cannot rename server lander to build-lander: the project has a server of that name``.
+- smolvm and smolcloud cannot rename a machine, so it is an `Error`: ``was: the machine would be renamed from lander to build-lander, which driver smolvm cannot do; set `machine: lander` to keep it``.
+- `machine` with the name the machine has keeps it, on every driver, and does not count as a change of `machine`.
+
+**A move never makes a machine again.** When the document also changes something that would, it is an `Error` and nothing is handed over: ``was: a changed image would make machine lander again; move the vm first and change it afterwards``. After the move, too, a machine that was taken over is not made again when its state does not fit what the daemon expects. The vm is then an `Error` that names the difference, and `runy vm recreate` makes the machine anew.
+
+**Labels.** The label `runy.resource` is rewritten to the new id with `driver: hetzner`, and with smolvm 1.43.0 or later, on the machine as it is. A label that cannot be changed is a warning in the journal and changes nothing else, since the daemon's record of the handover decides whose the machine is. A vm that later has the old id is refused the machine: ``machine `lander` belongs to build/vm.instance/lander, which took it over from _/vm.instance/lander; set `machine:` to another name``.
+
+**Branches** of the old id count as branches of the new one. A source that is kept because branches of it exist is handed over like any other.
+
+**A driver that cannot be reached** never costs the machine. Before the handover, the old id keeps it and the new one is an `Error`. After it, the new id has it and is an `Error`, and the daemon tries again by itself.
+
 ## persistent
 
 With `persistent: false` (the default) the machine is deleted, disks included, when the resource's document is removed or when its identity changes. With `persistent: true` a removed resource leaves the machine stopped with its disks, and a changed identity is an `Error` that tells the user to delete the machine by hand to have it recreated.

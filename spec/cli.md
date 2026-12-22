@@ -441,7 +441,7 @@ Reports what the daemon made and nothing uses any more, with its size and why, a
 - (Unreleased) stored files, `Files`, on the file host: what is due for deletion now (see [workspaces.md](workspaces.md#deleting-files)), the stored files of workspaces the daemon does not hold, and a list of what is deleted later with its date and reason. `--apply` deletes what is due, never before a grace has passed, and those stored files;
 - (Unreleased) cached copies of files, `Cached files`: those of a workspace this computer no longer holds, and those that no live record of another computer's file names.
 
-(Unreleased) While a handover (`was`) in a checkout is not finished, its builds and machines are left out, and a machine of an id that a `was` names is held.
+(Unreleased) While a handover (`was`) in a checkout is not finished, its builds and machines are left out and the driver's pack cache is not pruned. A machine of an id that a `was` names is held, and so is one that was handed over, by the new id, whatever its label says.
 
 Each class is a table of name, size and reason, or `nothing to reclaim`. Then come the totals per class, the size of the cache, the builds each template keeps and the machines resources hold. Sizes are in binary units with one decimal, and `--format json` prints the same data with sizes in bytes.
 
