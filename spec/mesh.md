@@ -137,7 +137,7 @@ runy get -m sandbox --host desk demo/process/api
 runy ns --host desk -w app-2hx049km
 ```
 
-A machine this daemon holds wins over a peer's of the same name. Errors for these calls are in [machines.md](machines.md#addressing-a-machine). The flags apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `agent`, `task`, `load`, `unload`, `sources` and `ps`. `runy checkout ls`, `runy checkout rm`, `runy gc` take `-m` and `--host`, not `-w`.
+A machine this daemon holds wins over a peer's of the same name. Errors for these calls are in [machines.md](machines.md#addressing-a-machine). The flags apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `agent`, `task`, `load`, `unload`, `sources`, `ps` and (Unreleased) `feed`, `board`, `ticket`, `artifact`, `file` and `workspace`. `runy checkout ls`, `runy checkout rm`, `runy gc` take `-m` and `--host`, not `-w`.
 
 ## Relays and NAT
 

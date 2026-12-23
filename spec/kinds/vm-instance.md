@@ -124,7 +124,7 @@ The `hetzner` block:
 |---|---|---|
 | `token` | required | the project's API token, as a secret: `${ secret.<name> }`. A token written into the file is an error. The value is read when each request is made and never stored, logged, shown in the status or part of an error |
 | `arch` | `arm64` | `arm64` or `amd64`: the server types considered and the guest runy binary |
-| `server_type` | chosen | a server type by name (`cax21`), or a list in order of preference (`[cx33, cpx32]`). With it, `cpus`, `memory` and `storage` are checked against each type instead of choosing one. The types of a list are of one `arch` (`` `server_type` mixes arm64 types (cax21) and amd64 types (cx33): a server has one `arch`, so list types of one ``) |
+| `server_type` | chosen | a server type by name (`cax21`), or a list in order of preference (`[cx33, cpx32]`). With it, `cpus`, `memory` and `storage` are checked against each type instead of choosing one. The types of a list are of one `arch` (`` `server_type` mixes arm64 types (cax21) and amd64 types (cx33): a server has one `arch`, so list types of one ``), and `arch` has to be that one: with the default, `cx` and `cpx` types are an `Error` (`` `server_type` names amd64 types (cx33), but `arch` is arm64: set `arch: amd64` or list arm64 types ``) |
 | `location` | none: Hetzner places the server | a location (`fsn1`), or a list tried in order when a location cannot take the server |
 | `ipv4` | `true` | a public IPv4 address; `false` makes an IPv6-only server |
 | `ssh_from` | `[0.0.0.0/0, ::/0]` | the source CIDRs the server's firewall lets reach port 22 |
@@ -405,7 +405,7 @@ They run before the machine is deleted, only for a machine that is not `persiste
 
 ## runy inside the machine
 
-With `runy: true`, the default, runy copies a Linux build of itself for the machine's architecture (`aarch64` or `x86_64`: the host's for smolvm, (Unreleased) the `arch` of a smolcloud machine) to `/usr/local/bin/runy` after every start it makes, before the hooks. The binary comes from the first of these that has it:
+With `runy: true`, the default, runy copies a Linux build of itself for the machine's architecture (`aarch64` or `x86_64`: the host's for smolvm, (Unreleased) the `arch` of a smolcloud or hetzner machine) to `/usr/local/bin/runy` after every start it makes, before the hooks. The binary comes from the first of these that has it:
 
 1. the folder named by `RUNY_GUEST_BINARIES`, holding `runy-linux-<arch>` and optionally its `.sha256`. When it is set but lacks the file, the resource is `Error` with `RUNY_GUEST_BINARIES (<dir>) has no runy-linux-<arch>`, and nothing else is tried;
 2. for a released runy, the release of the daemon's own version, downloaded from `https://runy.dev/cli/<version>/runy-linux-<arch>`, checked against its `.sha256` and cached in the daemon's cache folder, so it is fetched once per version. `RUNY_RELEASES_URL` replaces the base URL.
@@ -438,7 +438,7 @@ A [port](port.md) resource can pick the host side of a mapping: `ports: ["${ por
 
 ## daemon
 
-`daemon: true` makes the machine a [machine](../machines.md) of the hub. Once it is running and the binary, the create hooks and the start hooks are done ((Unreleased) before the hooks when they use the hub, see [Hooks that use the hub](#hooks-that-use-the-hub)), the hub links to the runy daemon inside it through the driver's stdio exec ((Unreleased) for smolcloud, the API's tunnel to the bridge's port), with no ssh needed. (Unreleased) The bridge runs with the vm's `env`, which a daemon it starts inherits. `runy apply -m <machine>` and the other addressed commands then reach it by the machine's name. It needs `runy: true`, or the resource is `Error`.
+`daemon: true` makes the machine a [machine](../machines.md) of the hub. Once it is running and the binary, the create hooks and the start hooks are done ((Unreleased) before the hooks when they use the hub, see [Hooks that use the hub](#hooks-that-use-the-hub)), the hub links to the runy daemon inside it through the driver's stdio exec ((Unreleased) for smolcloud, the API's tunnel to the bridge's port, for hetzner, the driver's own ssh connection), with no `ssh: true` needed. (Unreleased) The bridge runs with the vm's `env`, which a daemon it starts inherits. `runy apply -m <machine>` and the other addressed commands then reach it by the machine's name. It needs `runy: true`, or the resource is `Error`.
 
 - `workspaces` lists the paths registered as workspaces on that daemon on every connect. The first is the default. It defaults to `[workdir]`.
 - (Unreleased) `contexts` names contexts of the configs at those paths (see [resources.md](../resources.md#contexts)). Every registration sends the list, and the contexts the hub loads in each workspace become exactly those: one dropped from the list stops there with its resources, and the contexts loaded inside the machine by hand stay. The daemon inside remembers them across its restarts. A name a workspace's config does not define loads nothing and is a diagnostic of that workspace. A context name that is not valid is an `Error` of the resource: `contexts: invalid context name ...`, and `contexts` without `daemon: true` is ``contexts needs daemon: true``. A change of `contexts` closes the link and opens it again, as a change of `workspaces` does, and does not touch the machine.
@@ -649,7 +649,7 @@ spec:
 ```
 
 - An instance inherits the template's spec: its driver options, `cpus`, `memory`, `net`, `ports`, `volumes`, `env`, `workdir`, `hooks.start` and `hooks.remove`, `runy`, `ssh`, `daemon`, `workspaces`, (Unreleased) `contexts`, (Unreleased) `namespaces`, `routes`, `metrics`, `journal`, `secrets`, `tasks`, (Unreleased) `reach`, `egress` and `branchable`. It does not inherit what only the build used: `image`, `cmd`, `user`, `stop_timeout`, `smolvm.smolfile`, `hooks.create` and the `build`, `refresh` and `stamp` steps. The machine runs the disk the build left, so it runs no create hooks. The template's children are cloned under the instance, so each instance has its own ports.
-- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable` and (Unreleased) `pipeline`, `contexts`, `namespaces` and `reach`. `env` is merged over the template's key by key, `secrets`, `tasks` and `reach` entry by entry (an instance's entry for a secret replaces the template's, its entry for a port the template's entry for that port), and the others replace. Any other key is ignored with a diagnostic naming it.
+- An instance sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable` and (Unreleased) `pipeline`, `group`, `contexts`, `namespaces` and `reach`. `env` is merged over the template's key by key, `secrets`, `tasks` and `reach` entry by entry (an instance's entry for a secret replaces the template's, its entry for a port the template's entry for that port), and the others replace. Any other key is ignored with a diagnostic naming it.
 - The instance is `Pending` until the template has a build.
 - A new build never touches an instance that exists: the machine keeps its disk, and only vms created afterwards use the new build. Edits to the template that apply to a running vm, such as `ports` or `hooks.start`, are applied to its instances in place, (Unreleased) once each is idle, see [Held changes](#held-changes).
 - `runy vm run` applies such a document and `runy vm rm` deletes it, see [cli.md](../cli.md#runy-vm). Instances made this way are applied documents.
@@ -740,6 +740,6 @@ Nothing made under the old names `vm` and `template` is migrated. What an older 
 
 ## Open questions
 
-- Unspecified: whether any driver other than `smolvm` is planned, and the contract a driver has to meet.
+- Unspecified: the contract a driver has to meet.
 - Unspecified: the exact limits and defaults that are "smolvm's" (cpus, memory, storage, stop timeout), since they depend on the smolvm version.
 - Unspecified: the behaviour when two resources in different workspaces name the same `machine`, beyond the ownership rule above.

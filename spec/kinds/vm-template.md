@@ -27,7 +27,7 @@ spec:
 
 ## Spec
 
-A template takes the keys of a [vm](vm-instance.md#spec), except `from`, `pack`, `template`, `branch`, `persistent` and (Unreleased) `pipeline`. Unknown keys are rejected. It adds three:
+A template takes the keys of a [vm](vm-instance.md#spec), except `from`, `pack`, `template`, `branch`, `persistent` and (Unreleased) `pipeline` and `group`. Unknown keys are rejected. It adds three:
 
 | field | default | meaning |
 |---|---|---|

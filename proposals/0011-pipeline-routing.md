@@ -279,3 +279,7 @@ Decided in review: uncommitted work, untracked files, stashes and linked worktre
 ## Status
 
 Accepted (2026-12-20). In the nightly channel.
+
+Where the built version differs from the text above:
+
+- Retiring does not read the vm's git state. A vm whose last items closed (the ticket is done or archived, the item left the feed as closed) is deleted with its disk as soon as it is idle, and unpushed work goes with it. `retire` is waited only for a group whose items left while still open. A ticket that is still open and names the vm in its `vm` link, or that the vm holds, keeps the vm. See [pipeline.md](../spec/kinds/pipeline.md#retiring).

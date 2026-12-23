@@ -2,9 +2,9 @@
 
 Scope: a workspace's shared id, the document the daemon keeps for it, and the board that is the document's first section: columns, tickets, how they are named and changed, who a change is recorded as, and what a write guarantees. The folder of a checkout, its sources and its resources are in [resources.md](resources.md).
 
-Status: Unreleased (nightly). Nothing here is in a stable release. Sync of documents between paired computers is Unreleased too. The board in the console is Unreleased too. Access from a vm and claims are Unreleased too, and so are workspace files on their file host, see [Files](#files), and artifacts, see [Artifacts](#artifacts). The runner is Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and are not built.
+Status: Unreleased (nightly). Nothing here is in a stable release. That covers the document and its board, the sync between paired computers, the board in the console, access from a vm, claims, workspace files on their file host (see [Files](#files)) and artifacts (see [Artifacts](#artifacts)). The runner is Proposed in [proposal 0001](../proposals/0001-workspace-documents.md) and is not built.
 
-Documentation: none yet.
+Documentation: [Workspaces](https://runy.dev/concepts/workspaces/), [Board and tickets](https://runy.dev/concepts/board/), [Files and artifacts](https://runy.dev/concepts/files/).
 
 ## Workspace id
 

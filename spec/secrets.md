@@ -169,7 +169,7 @@ Resources in the machine's own workspaces can read the secret with `${ secret.<n
 
 ### Templates and boxes
 
-A template may list `secrets`. Its instances inherit the entries and may add their own. An instance's entry for a secret replaces the template's entry for the same secret. The template's builder machine gets no secret, so a build has no secrets, and a change of `secrets` never makes a build stale. A box has no `secrets` key, so the requests of the daemon on an ssh machine over the link are always refused.
+A template may list `secrets`. Its instances inherit the entries and may add their own. An instance's entry for a secret replaces the template's entry for the same secret. The template's builder machine gets no secret, so a build has no secrets, and a change of `secrets` never makes a build stale. (Unreleased) The builder does get the entries whose value never enters it: `credential`, whose changed binding makes the next build a clean one, and with `daemon: true` `proxy`, see [vm-template.md](kinds/vm-template.md#builds-that-use-the-gateway). A box has no `secrets` key, so the requests of the daemon on an ssh machine over the link are always refused.
 
 ## Open questions
 

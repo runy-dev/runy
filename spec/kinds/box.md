@@ -80,4 +80,4 @@ Removing the resource, or stopping the daemon, only closes the link. The runy da
 
 ## Open questions
 
-- Unspecified: whether `box` accepts `secrets` or `tasks`. The documentation says a box has no `secrets` key and is granted no secret.
+None. `secrets` and `tasks` are unknown keys, so a box that has one is rejected.

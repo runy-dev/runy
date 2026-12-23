@@ -168,3 +168,7 @@ None. Later, outside this proposal:
 ## Status
 
 Accepted (2026-12-20). In the nightly channel.
+
+Where the text above is no longer what runy does (2026-12-22):
+
+- `agent.template` also takes `<namespace>/<name>`, with `_` for the top level. A bare name is still one of the pipeline's namespace. So the template need not be in the pipeline's namespace, as the key table and [Checks](#checks) say, and a template of another namespace is no longer left for later: `runy check` refuses a name that no document of the namespace it names has. The template's expressions are read in the template's own namespace, and the pipeline's `agent.env` in the pipeline's. The vm gets the template under its bare name at its top level, as before. See [pipeline.md](../spec/kinds/pipeline.md#an-agent-the-hub-delivers).

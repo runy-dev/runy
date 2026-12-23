@@ -1,6 +1,6 @@
 # runy spec
 
-This repository is the public contract of [runy](https://runy.dev): what runy does, written as behaviour, and a place to propose changes to it. runy is a service runner for development workspaces. A daemon reconciles resources declared in YAML (processes, ports, folders, files, git worktrees, microVMs, templates, ssh machines, file watchers, secrets, tasks, coding agents) and keeps them running. One binary holds the CLI, the daemon and the web console.
+This repository is the public contract of [runy](https://runy.dev): what runy does, written as behaviour, and a place to propose changes to it. runy is a service runner for development workspaces. A daemon reconciles resources declared in YAML (processes, ports, folders, files, git worktrees, microVMs, templates, ssh machines, file watchers, secrets, tasks, coding agents, pipelines of vms) and keeps them running. One binary holds the CLI, the daemon and the web console.
 
 The source code of runy is closed. This repository does not contain it and does not describe how it is built. It describes what a user, a script or another implementation can observe: commands, files, names, states, errors and guarantees.
 

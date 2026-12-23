@@ -18,7 +18,7 @@ Documentation: [port](https://runy.dev/kinds/port/), [Domains and the proxy](htt
 
 ## Allocation
 
-The value is allocated by probing a bind on `127.0.0.1` and releasing it: `preferred` first, then the range from `lo`. A running port keeps its value across applies while it still fits the spec, and across daemon upgrades.
+The value is allocated by probing a bind on `127.0.0.1` and releasing it: `preferred` first, then the range from `lo`. A running port keeps its value across applies while it still fits the spec, and across daemon upgrades. When every port of the range is taken the resource is `Error` with `no free port in [3000, 3999]`. A `range` whose `lo` is over its `hi` is an `Error` too (`range [4000, 3000] is empty`).
 
 (Unreleased) The `restart` signal allocates again, so a port that fell back because `preferred` was taken returns to it once it is free. The routes move with it.
 
@@ -51,5 +51,4 @@ The port registers `host -> 127.0.0.1:<value>` in the daemon's route table when 
 
 ## Open questions
 
-- Unspecified: what happens when the whole range is in use.
-- Unspecified: the validation rules for `range` (order of `lo` and `hi`, bounds).
+None.

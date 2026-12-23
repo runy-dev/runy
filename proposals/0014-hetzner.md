@@ -283,7 +283,7 @@ The server's id, its type, its host key, its labels and the daemon's key are rec
 
 ## Status
 
-Draft (2026-12-21)
+Accepted (2026-12-22). In the nightly channel.
 
 Approved (2026-12-21), with its open questions decided as written above.
 

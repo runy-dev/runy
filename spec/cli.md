@@ -23,7 +23,7 @@ runy [OPTIONS] <COMMAND>
 | `-n`, `--no-daemon` | run the daemon inside this process instead of connecting to one |
 | `--daemonize <true\|false>` | whether a daemon this command starts detaches, default `true` |
 
-`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `agent`, `task`, `load`, `unload`, `sources`, `ps`, `board`, `ticket`, `artifact`, `file` and `workspace`. `checkout ls`, `checkout rm` and `gc` take `-m` and `--host`, not `-w` (`gc` refuses it: `runy gc is daemon-wide: -w names no workspace for it`).
+`-w`, `-m` and `--host` apply to `ns`, `apply`, `delete`, `get`, `start`, `stop`, `signal`, `build`, `vm`, `agent`, `feed`, `task`, `load`, `unload`, `sources`, `ps`, `board`, `ticket`, `artifact`, `file` and `workspace`. `checkout ls`, `checkout rm` and `gc` take `-m` and `--host`, not `-w` (`gc` refuses it: `runy gc is daemon-wide: -w names no workspace for it`).
 
 Every command connects to the daemon and starts one when none runs. A daemon of another build is upgraded in place first, see [daemon.md](daemon.md#in-place-upgrades). `runy check`, `runy schema`, `runy ssh-config` and `runy self` run in the CLI alone. `runy self finish`, which `use` and `upgrade` run, contacts a daemon but never starts one.
 
@@ -174,6 +174,7 @@ runy vm sleep <NAME> [-n <NAMESPACE>] [--stop]
 runy vm wake <NAME> [-n <NAMESPACE>] [--force] [--no-wait]
 runy vm keep <NAME> [-n <NAMESPACE>] [--for <DURATION> | --off]
 runy vm recreate <NAME> [-n <NAMESPACE>] [--force]
+runy vm stock
 ```
 
 - `run` applies a vm document whose spec names the template, see [kinds/vm-instance.md](kinds/vm-instance.md#instances-of-a-template). `TEMPLATE` is `<name>`, `<namespace>/<name>`, `vm.template/<name>` or `<namespace>/vm.template/<name>`. `--name` is required. `-e` is repeatable and is read by the vm's start hooks. `--memory` is in MiB. `--branchable` starts the vm as a branch source whatever the template says. `-n` is the vm's namespace (default the top level). `--wait` waits until the vm is ready, exits 1 when it fails, and exits 1 with a hint when the vm is idle.
@@ -188,6 +189,16 @@ runy vm recreate <NAME> [-n <NAMESPACE>] [--force]
   - `keep` keeps the vm awake: its pipeline does not put it to sleep, and a sleeper is woken. Without `--for` until `--off`; `--for` takes `30s`, `30m`, `4h` or `1d`.
 - (Unreleased) `recreate` sends the vm the `recreate` signal, which makes its machine again for a held change that waits for it, see [kinds/vm-instance.md](kinds/vm-instance.md#held-changes). It prints `<id>: made again`, or the refusal for a `persistent` vm. A machine still being set up is waited for, up to a minute, and a vm that is idle is refused with `<id> is not running: `runy start <id>` starts it`.
 - (Unreleased) `recreate --force` makes the machine again whatever it is doing: the create or start hooks that still run are stopped instead of waited for, and a vm that is idle (stopped with `runy stop`, or `autorun: false`) is started as `runy start` starts it, then made again; it prints `<id>: started and made again`. The vm's journal says ``recreate (forced): stopping its start hooks, then deleting machine sandbox with its disk and making it again``. A `persistent` vm is refused all the same, an idle one before it is started: ``<id>: the machine is persistent and is not made again, not even by a forced recreate; delete it to have it recreated``.
+- (Unreleased) `stock` lists the Hetzner server types that fit the `hetzner` vms, with their price and where they are in stock, see [kinds/vm-instance.md](kinds/vm-instance.md#the-hetzner-driver). It covers the vms of every checkout of the daemon, whatever `-w` says; `-m` and `--host` pick the daemon. Each vm first reads its types, their stock and prices again, unless it read them in the last 10 seconds, and one that cannot keeps what it had.
+  - It prints one line for each type, the cheapest first: its cores, memory and disk, its price for an hour without VAT (`-` when it is not known), the locations it is in stock in or `out of stock`, and the vms it fits.
+
+    ```
+    TYPE   CORES  MEMORY  DISK    PER HOUR  IN STOCK    FITS
+    cx33   4      8 GB    80 GB   €0.0136   nbg1, fsn1  vm.instance/sandbox
+    cpx32  4      8 GB    160 GB  €0.0569   hel1        vm.instance/sandbox
+    ```
+  - After an empty line follows one line for each vm that has a better type in stock than the one it runs, `<vm>: <hint>`, the `cheaper` of its status.
+  - Without a `hetzner` vm, or before one has read its types, it prints `no hetzner vm reports its server types yet` and exits 0. A daemon or machine that cannot be reached, and a `-w` the daemon does not know, exit 1 with the message.
 
 ## `runy agent`
 
@@ -559,5 +570,5 @@ runy info host
 
 - Unspecified: how `-n` is resolved where it is both the global `--no-daemon` and a command's `--namespace` (`apply`, `build`, `vm`, `secret set`). The documentation lists both.
 - Unspecified: shell completion.
-- Unspecified: exit codes of commands other than `check`, `start`, `stop`, `gc`, `task run`, `connect`, `ps`, and the machine-addressing errors (which exit 1).
+- Unspecified: exit codes of commands other than `check`, `start`, `stop`, `gc`, `vm`, `feed`, `task run`, `connect`, `ps`, the `ticket` commands listed under [Claims](#claims), `artifact` and `workspace files migrate`, and the machine-addressing errors (which exit 1).
 - Unspecified: the output format of `--json` for each command.

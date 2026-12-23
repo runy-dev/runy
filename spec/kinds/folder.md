@@ -13,7 +13,7 @@ Documentation: [folder](https://runy.dev/kinds/folder/).
 | `path` | a directory relative to the workspace root. Created if missing |
 | `cache: true` | a directory under the workspace's cache folder, named after the resource |
 
-Give one of the two. (Unreleased) A renamed cache folder keeps its content when its document names the old id with `was`, see [resources.md](../resources.md#moving-and-renaming-a-resource).
+Give one of the two: both is an `Error` (`` `path` and `cache: true` are exclusive ``), and so is neither (``set `path` or `cache: true` ``). A `path` where a file is, or that cannot be created, is an `Error` naming it (`failed to create <path>`). The directory and what is in it stay when the resource stops or its document is removed. (Unreleased) A renamed cache folder keeps its content when its document names the old id with `was`, see [resources.md](../resources.md#moving-and-renaming-a-resource).
 
 ```yaml
 kind: folder
@@ -37,5 +37,4 @@ spec:
 
 ## Open questions
 
-- Unspecified: what happens when `path` exists and is a file, or when both or neither of `path` and `cache` are given (the docs say to give one of the two).
-- Unspecified: whether a folder is ever deleted when its resource is removed. The docs describe no removal.
+None.

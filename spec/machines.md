@@ -38,7 +38,7 @@ spec:
 
 ## The link
 
-The hub runs a child process whose stdio is a byte stream to `runy daemon bridge` on the remote: the driver's stdio exec for a vm, `ssh -T` for a box. The bridge makes sure a daemon of its own build runs there (it starts one, or upgrades it in place, like any CLI call), prints a banner with its version, and then the hub talks to the remote daemon's API over that stream. The versions MUST be equal, otherwise the machine is `incompatible`. When the stream breaks the machine is `disconnected` and the hub reconnects, waiting 1 second at first and up to 30 seconds between tries. When the driver reads a vm's machine as stopped or otherwise not running, the link waits as `disconnected (the machine is <state>)` instead of retrying, and the vm's journal says `machine <machine> reads as <state>: its link waits until it runs`. When the driver reads it as running again, the link connects at once and the journal says `machine <machine> runs again (it read as <state>): linking`. A machine whose process runs but does not answer the driver (`unreachable`, as a busy machine can be) keeps its link as it is.
+The hub runs a child process whose stdio is a byte stream to `runy daemon bridge` on the remote: the driver's stdio exec for a vm ((Unreleased) the API's tunnel for smolcloud, ssh for hetzner), `ssh -T` for a box. The bridge makes sure a daemon of its own build runs there (it starts one, or upgrades it in place, like any CLI call), prints a banner with its version, and then the hub talks to the remote daemon's API over that stream. The versions MUST be equal, otherwise the machine is `incompatible`. When the stream breaks the machine is `disconnected` and the hub reconnects, waiting 1 second at first and up to 30 seconds between tries. When the driver reads a vm's machine as stopped or otherwise not running, the link waits as `disconnected (the machine is <state>)` instead of retrying, and the vm's journal says `machine <machine> reads as <state>: its link waits until it runs`. When the driver reads it as running again, the link connects at once and the journal says `machine <machine> runs again (it read as <state>): linking`. A machine whose process runs but does not answer the driver (`unreachable`, as a busy machine can be) keeps its link as it is.
 
 | state | meaning |
 |---|---|
@@ -56,7 +56,8 @@ The remote can call back these things only:
 2. the value of a secret that the machine's vm grants with `resource: true`;
 3. a request through the hub's gateway for a secret that the vm grants with `proxy: true`;
 4. (Unreleased) the host's workspace documents: a vm with `daemon: true` lists and reads the workspaces its host holds, adds tickets and comments, reads artifacts and adds them to the tickets it holds, claims and works on tickets, and edits, moves, links or finishes only the tickets it holds, see [workspaces.md](workspaces.md#from-a-vm). (Unreleased) The same goes for a console page served by the vm's daemon, which follows the host's document as the vm, see [The console in a vm](workspaces.md#the-console-in-a-vm). There is no per-vm grant yet. Machines that are not vms are not served;
-5. (Unreleased) the current items of the feed of the vm's own pipeline, which `runy feed` prints in the vm, see [kinds/pipeline.md](kinds/pipeline.md#its-feed). The hub answers for no other pipeline.
+5. (Unreleased) the current items of the feed of the vm's own pipeline, which `runy feed` prints in the vm, see [kinds/pipeline.md](kinds/pipeline.md#its-feed). The hub answers for no other pipeline;
+6. (Unreleased) a request to a port of the host that the vm or the box grants with `reach`, see [kinds/vm-instance.md](kinds/vm-instance.md#reach).
 
 A box is granted no secret. A vm may also grant tasks (`tasks`) that the machine asks the hub to run, see [kinds/task.md](kinds/task.md#granting-a-task-to-a-machine). The bridge keeps a Unix socket for these calls on the remote, `hub.sock` in the daemon's cache folder (mode 0600, removed when the bridge exits). The hub serves only those calls there, never its own API, so nothing on the box can run `runy apply` or `runy ps` against the hub. Any root process on the box can open the socket too.
 
@@ -162,7 +163,7 @@ The console lists each machine in its Machines section under the host that holds
 
 ## Open questions
 
-- Unspecified: the link's wire format. Only the stated behaviour (equal versions, the three callbacks) is part of the contract.
+- Unspecified: the link's wire format. Only the stated behaviour (equal versions, the callbacks listed above) is part of the contract.
 - Unspecified: the banner's text.
 - Unspecified: whether a machine's declared `workspaces` that do not exist on the remote are created or reported as errors.
 - Unspecified: the 502 page text for a machine that does not answer.

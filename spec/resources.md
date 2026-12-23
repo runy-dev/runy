@@ -211,12 +211,13 @@ A signal is a word, or a JSON object for a signal with arguments. The signals ea
 | kind | signals |
 |---|---|
 | `process` | `restart`, `stop` |
-| `vm.instance` | `restart`, `stop`, `setup`, `sync`, `pack` |
+| `vm.instance` | `restart`, `stop`, `setup`, `sync`, `pack` and (Unreleased) `recreate`, `catalog`, `sleep`, `wake`, `keep` |
 | `vm.template` | `build`, `adopt`, `remove`, `prune` |
 | `worktree` | `setup` |
 | `box` | `restart`, `setup` |
 | `task` | `run`, `cancel`, `restart` (accepted, does nothing) |
 | `agent.instance` (Unreleased) | `send`, `interrupt`, `restart` |
+| `pipeline` (Unreleased) | `feed` (`{"feed":{"run":true}}`, `{"feed":{"retell":...}}`), see [pipeline.md](kinds/pipeline.md) |
 | `port`, `file`, `secret` | `restart` |
 
 `workspace restart` re-reads the config and every resource file and re-snapshots the environment that `${ env }` reads. A signal a kind does not take is ignored, except for a template and the agent kinds, which answer it with an error.
@@ -229,7 +230,7 @@ A checkout is a folder on one computer that a daemon knows: a repository, a clon
 
 The root of a checkout is a folder that holds one of `.runy.yaml`, `.runy.yml`, `.runy.json` or `.runy.toml`. runy resolves the checkout of a command by walking up from the current directory to the nearest such file, else it is the current directory itself. `-w <name>` names one explicitly. (Unreleased) A name the daemon does not know fails with ``no checkout `<name>` on this daemon: `runy checkout ls` lists them`` and registers nothing.
 
-The config keys are `sources`, `recipients` (see [secrets.md](secrets.md#recipients)) and (Unreleased) `id`, the shared id of the workspace the checkout belongs to (`ws_` and 12 characters), which `runy workspace create` writes and which ties every clone of the repository to one document, see [workspaces.md](workspaces.md#workspace-id). `{}` is a valid config.
+The config keys are `sources`, `recipients` (see [secrets.md](secrets.md#recipients)), (Unreleased) `contexts` (see [Contexts](#contexts)) and (Unreleased) `id`, the shared id of the workspace the checkout belongs to (`ws_` and 12 characters), which `runy workspace create` writes and which ties every clone of the repository to one document, see [workspaces.md](workspaces.md#workspace-id). `{}` is a valid config.
 
 ```json
 {
