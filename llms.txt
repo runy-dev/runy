@@ -1,6 +1,6 @@
 # runy
 
-runy is a service runner for development workspaces. A daemon reconciles resources declared in YAML (processes, ports, folders, files, worktrees, microVMs, ssh machines, watchers, secrets, tasks, coding agents, pipelines of vms) and keeps them running; it also keeps each workspace's board of tickets, files and artifacts. One binary holds the CLI, the daemon and the web console.
+runy is a service runner for development workspaces. A daemon reconciles resources declared in YAML (processes, ports, folders, files, worktrees, microVMs, ssh machines, watchers, secrets, tasks, coding agents, pipelines of vms) and keeps them running; it also keeps each workspace's board of tickets, files and artifacts. One binary: CLI, daemon, web console.
 
 Condensed from https://runy.dev, which wins where they disagree.
 
@@ -265,7 +265,7 @@ spec:
 - Its vms say `pipeline: <name>`; `runy vm run --ticket` joins the one no declared vm names. `vm` takes what an instance sets, except `persistent` with `group`, plus `hooks`, and is a layer between template and vm; its names are read in the pipeline's namespace.
 - A vm is idle with no ssh, `runy -m`, page, busy cpu (over 5 % of capacity) or working agent for `sleep.after`; at the limit the idlest sleeps for the waker or it waits (`waits for a slot: ...`).
 - With `agent`, each vm's agent gets one message `[tickets of <vm>@<host>]`: its tickets and what others change on them, once each. When the agent is `failed` or `done`, each open ticket gets a comment, and a person's comment restarts a failed one.
-- With `group` it claims ready tickets, makes a vm per group and deletes it, disk and unpushed work included, once it is idle after its tickets were done or archived (after `retire` when they left open). `runy ticket link <t> --pipeline <name>` picks the pipeline.
+- With `group` it claims ready tickets, makes a vm per group and deletes it, disk and unpushed work included, once it is idle after its tickets closed (after `retire` when they left open). `runy ticket link <t> --pipeline <name>` picks the pipeline.
 - `feed: { task: "${ task.prs }", args: {}, every: 5m }` (30 s or more; needs `agent`) takes items from a task instead: it prints one JSON line each, `{"id":"pr-5","version":"3f9c","title":"...","text":"...","url":"..."}`, the whole list every run, and must exit non-zero when it cannot read its source, since a missing item is closed. `runy feed [<pipeline>] [<id>]` prints them, in a vm its own.
 - Status `summary` (`2 of 2 awake, 1 asleep`), `vms[]` with `state` (`awake`, `sleeping`, `asleep`, `waiting`, `waking`).
 
@@ -417,13 +417,14 @@ Full pages: https://runy.dev/concepts/secrets/ https://runy.dev/guides/secrets-t
 
 ## Board and tickets
 
-Columns have a kind: `backlog`, `ready`, `doing`, `review`, `done` (one of each by default); named by id, title or kind. A ticket: `id` `DSK-12` (key + number), `key` (UUID), `title` (≤200 chars), `body` (Markdown, ≤64 KiB), `priority` 0-3 (1 highest), `labels` (≤32, `[a-z0-9._-]`), `parent`, `blocked_by`, `links` {`branch`, `pr`, `worktree`, `vm`, `pipeline`}, `comments` (≤16 KiB), `activity`.
+Columns have a kind: `backlog`, `ready`, `doing`, `review`, `done`, `cancelled` (columns `cancelled`, `duplicate`); named by id, title or kind. Closed = done, cancelled, archived. A ticket: `id` `DSK-12` (key + number), `key` (UUID), `title` (≤200 chars), `body` (Markdown, ≤64 KiB), `priority` 0-3 (1 highest), `labels` (≤32, `[a-z0-9._-]`), `parent`, `blocked_by`, `duplicate_of`, `links` {`branch`, `pr`, `worktree`, `vm`, `pipeline`}, `comments` (≤16 KiB), `activity`.
 
 ```sh
 runy board
 runy ticket add <title> [-d <text|->] [--column] [--priority N] [--label]... [--parent] [--blocked-by]...
 runy ticket ls [--column|--kind] [--label]... [--all] [--ready] [--mine] [--vm <vm>]
-runy ticket show|edit|mv|done|comment|link|archive|rm <t> ...
+runy ticket show|edit|mv|done|cancel|comment|link|archive|rm <t> ...
+runy ticket duplicate <t> [--of <t>]
 ```
 
 - A ticket is named `dsk-12`, `12`, its UUID or a unique prefix.

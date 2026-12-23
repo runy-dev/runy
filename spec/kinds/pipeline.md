@@ -164,7 +164,7 @@ Read: runy ticket show DSK-57 -w <workspace>
 
 | event | when |
 |---|---|
-| assigned | a ticket comes to name the vm, or is opened again (taken out of a done column or the archive); it comes with its description and comments. A ticket that is archived or in a done column then is not told |
+| assigned | a ticket comes to name the vm, or is opened again (taken out of a column of kind `done` or `cancelled`, or the archive); it comes with its description and comments. A ticket that is closed then is not told |
 | comment | a comment the agent was not told, written by someone other than the vm |
 | moved | its column differs from the one told, and the last move since was not the vm's (a move records who made it) |
 | unassigned | a ticket that named the vm no longer does: its link was changed or cleared, it was deleted, or its workspace was removed. It does not wake a sleeping vm |
@@ -280,7 +280,7 @@ and on a vm whose document sets `agent`: `` `agent` is written by runy and canno
 
 Unreleased (nightly). An agent that is `failed` (its turns kept failing, its program cannot run) or `done` (a limit of its template) no longer works on the vm's tickets. The agent tries a failed turn again by itself first, see [agent-instance.md](agent-instance.md#when-a-turn-fails); the pipeline does not send a message again.
 
-- **On the ticket.** Each ticket of the vm that is not archived or done gets one comment, by `agent:runy@<host>`, that says so, why, and what a person can do. It is written once while the agent stays stopped, also over a restart of either daemon:
+- **On the ticket.** Each ticket of the vm that is not closed gets one comment, by `agent:runy@<host>`, that says so, why, and what a person can do. It is written once while the agent stays stopped, also over a restart of either daemon:
 
   ```
   The agent orchestrator in the vm dsk-57 stopped working on this ticket: it failed (the turn failed: overloaded (4 turns in a row); `restart` tries again). Comment on this ticket to start it again with your comment, or restart it with `runy signal agent.instance/orchestrator restart -m dsk-57`.
@@ -516,7 +516,7 @@ The pipeline takes a selected ticket by claiming it for its group's vm. The clai
 - **The vm works under it.** The vm may edit, move, link and finish the ticket, and any principal of the vm may release or finish the take (`runy ticket release`, `runy ticket done`).
 - **A person takes over.** A steal ends the take as `stolen`.
 - **A vm that is gone** loses its takes: they are released as `abandoned`.
-- **Done.** The pipeline releases a take of a ticket that is archived or moved to a column of kind `done` as `done`.
+- **Done.** The pipeline releases a take of a ticket that is archived or moved to a column of kind `done` as `done`, and of one that is cancelled or a duplicate as `cancelled` or `duplicate`.
 
 **Routing follows the holder.** A ticket held by a principal of one of the pipeline's vms is that vm's item until the claim ends, whatever column it is in and whatever its group is now. A ticket held by anyone else is not routed and makes no vm; the status lists it under `held_elsewhere` with its holder. A ticket that comes back to ready with no holder is selected afresh.
 
@@ -551,21 +551,21 @@ When a group is queued at `max_vms` and one of the vms the pipeline made has no 
 
 A vm the pipeline made is deleted once its group has no item: at once when its items closed, after `retire` when its last item left while still open.
 
-- A group has an item while a ticket held by a principal of its vm is not archived and not in a column of kind `done`, while a selected ticket falls into it and waits to be taken, or while a task feed's last good list has an item in it.
-- An item closes when its ticket is moved to a column of kind `done` or archived (archiving is how a ticket is cancelled), or, of a task feed, when it is gone from the feed's last good list. When the vm's last items closed, the vm is retired as soon as it is idle, whatever `retire` says. A vm's last items are the tickets whose claims by a principal of the vm ended last, or have not ended: a claim that one of its agents keeps on a ticket that is done makes that ticket one of them, and closed.
-- An item leaves open when its ticket's claim ends while the ticket is neither done nor archived (released, taken over by a person, moved out of the selected tickets and released, regrouped), or when a task item falls into another group. When the vm's last item left open, the vm may have no item for `retire` before it is deleted. The time counts from the moment the last item left, and an item that comes back stops it. After a daemon restart the time counts afresh, and a vm of a task feed whose items left before the restart waits `retire`.
+- A group has an item while a ticket held by a principal of its vm is not closed (archived, or in a column of kind `done` or `cancelled`), while a selected ticket falls into it and waits to be taken, or while a task feed's last good list has an item in it.
+- An item closes when its ticket is closed: done, cancelled, a duplicate or archived, or, of a task feed, when it is gone from the feed's last good list. When the vm's last items closed, the vm is retired as soon as it is idle, whatever `retire` says. A vm's last items are the tickets whose claims by a principal of the vm ended last, or have not ended: a claim that one of its agents keeps on a ticket that is closed makes that ticket one of them, and closed.
+- An item leaves open when its ticket's claim ends while the ticket is not closed (released, taken over by a person, moved out of the selected tickets and released, regrouped), or when a task item falls into another group. When the vm's last item left open, the vm may have no item for `retire` before it is deleted. The time counts from the moment the last item left, and an item that comes back stops it. After a daemon restart the time counts afresh, and a vm of a task feed whose items left before the restart waits `retire`.
 - Only a vm the pipeline made is retired. A declared vm, or one made by `runy vm run`, is never deleted by the pipeline.
 - A vm is retired only when it is idle in the sense of [held changes](vm-instance.md#held-changes), or asleep. A sleeping vm is never woken to be retired.
-- A vm is retained, and its status says why, while a ticket that is neither archived nor done names it: its `vm` link (``retained: DSK-60 is linked to it``), or a claim a principal of it holds (``retained: agent:orchestrator@dsk-57.desk holds DSK-57``). A claim or a link on a ticket that is archived or done keeps nothing. What the vm's disk holds is not read: commits that no remote has, uncommitted changes and stashes are deleted with it.
+- A vm is retained, and its status says why, while a ticket that is not closed names it: its `vm` link (``retained: DSK-60 is linked to it``), or a claim a principal of it holds (``retained: agent:orchestrator@dsk-57.desk holds DSK-57``). A claim or a link on a closed ticket keeps nothing. What the vm's disk holds is not read: commits that no remote has, uncommitted changes and stashes are deleted with it.
 - Claims and links are read from the board, without waking the vm.
-- To retire, the pipeline stops delivering to the vm, checks that it is still idle, its group, why its items left and the claims once more, and deletes it if all still allow. Retiring is a `runy vm rm` of the vm: its remove hooks run and its disk is deleted. The journal says why: `retired dsk-57: DSK-57 is done`, `retired dsk-57: DSK-57 archived`, `retired pr-5: pr-5 left the feed`, or `retired dsk-57: no item for 1d`.
+- To retire, the pipeline stops delivering to the vm, checks that it is still idle, its group, why its items left and the claims once more, and deletes it if all still allow. Retiring is a `runy vm rm` of the vm: its remove hooks run and its disk is deleted. The journal says why: `retired dsk-57: DSK-57 is done`, `retired dsk-57: DSK-57 archived`, `retired dsk-57: DSK-57 is cancelled`, `retired dsk-57: DSK-57 is a duplicate of DSK-12`, `retired pr-5: pr-5 left the feed`, or `retired dsk-57: no item for 1d`.
 - A vm retained for more than a week is listed first in the status and in `runy ps`: `1 retained for 9d`.
 
-`runy vm rm --purge` of a vm whose group still has items deletes it all the same: its takes are released as `abandoned`, the tickets are selected again, and the group gets a new vm when a slot is free. Without `--purge` it is refused while it holds a ticket that is not done.
+`runy vm rm --purge` of a vm whose group still has items deletes it all the same: its takes are released as `abandoned`, the tickets are selected again, and the group gets a new vm when a slot is free. Without `--purge` it is refused while it holds a ticket that is not closed.
 
 ### What a routed vm is told
 
-A routing board pipeline tells each of its vms the tickets that are its items: those a principal of the vm holds, and those whose `vm` link names it. A routed ticket is told as `DSK-57 "..." (Ready, branch dsk-57) was routed to this vm.` A ticket that stops being the vm's item (released, stolen, archived, done) is told as unassigned.
+A routing board pipeline tells each of its vms the tickets that are its items: those a principal of the vm holds, and those whose `vm` link names it. A routed ticket is told as `DSK-57 "..." (Ready, branch dsk-57) was routed to this vm.` A ticket that stops being the vm's item (released, stolen, closed) is told as unassigned. In every pipeline fed by the board, a ticket that is cancelled or a duplicate is told as that, so that the agent drops the work: `DSK-57 is cancelled, not done: stop working on it.` or `DSK-57 is a duplicate of DSK-12, not done: stop working on it.`
 
 With `group`, a task feed may have several vms: each is told the items of its group. A task item whose group changes is gone to the old vm and new, with its whole text, to the new one. `runy feed` in a vm of a routing pipeline prints that vm's items, see [cli.md](../cli.md#runy-feed). `vms[].told` counts the vm's items its agent was told at their current state.
 
@@ -608,7 +608,7 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].made` | (Unreleased) `true` for a vm the pipeline made |
 | `vms[].items` | (Unreleased) with `group`, the ids of its items |
 | `vms[].retires_at` | (Unreleased) unix ms of when it is retired, while its group has no item: when its last items closed, as soon as it is idle from then on, else `retire` after its last item left |
-| `vms[].retained` | (Unreleased) why it is retained past `retires_at` (a ticket that is neither archived nor done holds it), and since when, else `null` |
+| `vms[].retained` | (Unreleased) why it is retained past `retires_at` (a ticket that is not closed holds it), and since when, else `null` |
 | `queued` | (Unreleased) `[{ group, items, since, reason }]`, the groups waiting for a vm |
 | `held_elsewhere` | (Unreleased) the selected tickets held by someone else, with the holder |
 | `conflicts` | (Unreleased) the tickets another routing pipeline of this hub selects too |

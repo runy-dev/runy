@@ -48,7 +48,11 @@ The board shows the workspace's columns, each with its tickets in order. Archive
 
 A column has an id, a title, a kind and optionally a work-in-progress limit. The kinds are `backlog`, `ready`, `doing`, `review` and `done`. A workspace with no stored columns shows one column of each kind, in that order. Tools key on the kind and people may retitle the column.
 
-A column is named in a command by its id, its title or its kind. A kind names the first column of that kind.
+(Unreleased) The sixth kind is `cancelled`: closed without being done. A board with a `done` column and no column of kind `cancelled` has two of this kind after its last column, `Cancelled` (id `cancelled`) and `Duplicate` (id `duplicate`), unless it uses one of the two ids itself. They are in no document: every daemon that knows them adds them when it reads a board. A ticket in one of them is stored in the first `done` column with a mark of its own, so a daemon from before these columns shows it as done, keeps the mark when it changes the ticket, and ends it when it moves the ticket, also within that column.
+
+(Unreleased) A ticket is **closed** when it is archived or in a column of kind `done` or `cancelled`.
+
+A column is named in a command by its id, its title or its kind. A kind names the first column of that kind, so (Unreleased) `cancelled` is `Cancelled`, and `Duplicate` is named by its id or title.
 
 Editing columns and labels is not built.
 
@@ -68,6 +72,7 @@ A ticket has:
 | `labels` | a set of names |
 | `parent` | the ticket this one is a part of |
 | `blocked_by` | the tickets that must be done first |
+| `duplicate_of` | (Unreleased) the ticket this one duplicates. Only a ticket in the column `duplicate` has it, and leaving the column clears it. It is optional and never the ticket itself. The original lists its duplicates |
 | `links` | what the work lives in: `branch`, `pr`, `worktree` and `vm`, each one value, and (Unreleased) `pipeline`, the routing pipeline that selects the ticket, see [A ticket's pipeline](#a-tickets-pipeline) |
 | `created`, `archived` | when and by whom |
 | `comments` | a list of `{ id, at, by, text }` |
@@ -87,7 +92,7 @@ Limits: a title is one line of at most 200 characters, a description at most 64 
 - `runy ticket link --vm <name>` with a bare name completes it with this computer's host label when this computer runs a vm of that name, and otherwise refuses with ``this computer (<host>) has no vm `<name>`: write `<name>@<computer>` for a vm of another computer``.
 - A vm of this computer is `running`, `stopped` (its document is idle or its machine is kept), `failed`, or on its way (`waiting` on its template's build, `starting`). A link to a vm this computer does not have is `gone`. A link to another computer's vm says only where it is.
 - Making a vm for a ticket, from the command line or the console, creates the vm and then writes the link, so a failure between the two leaves the vm and says so, and doing it again writes the link to the same vm, see [cli.md](cli.md#runy-vm).
-- Deleting a vm clears the links of the tickets it served, and is refused while it serves a ticket that is not done and not archived, unless forced.
+- Deleting a vm clears the links of the tickets it served, and is refused while it serves a ticket that is not closed, unless forced.
 
 ### A ticket's pipeline
 
@@ -365,13 +370,13 @@ A claim has a token (`c-` and 8 lowercase letters and digits), who made it (a pr
 
 The holder of a ticket is the claim made first. A claim made on another computer before the two met yields to it. The ticket's `holder` and `yielding` claims are shown by `runy ticket show` and in JSON.
 
-A ticket is ready when it is in a column of kind `ready`, is not archived, has no holder and has no open blocker. An open blocker is a `blocked_by` ticket that is on the board, not archived and not in a column of kind `done`.
+A ticket is ready when it is in a column of kind `ready`, is not archived, has no holder and has no open blocker. An open blocker is a `blocked_by` ticket that is on the board and not closed.
 
 ### What frees a claim
 
 A claim never ends because it is old. It ends when:
 
-- its claimant releases it (`runy ticket release`, `runy ticket done`, the end of `runy ticket work`);
+- its claimant releases it (`runy ticket release`, `runy ticket done`, (Unreleased) `cancel` or `duplicate`, the end of `runy ticket work`);
 - someone steals it (`runy ticket claim --steal`, or Take over on the console). Any principal on a daemon or a console page can; a vm cannot. A steal deletes the claims it takes over, and their attempts end as `stolen`;
 - its custodian daemon releases it: as `yielded` when another claim holds the ticket, as `stolen` when it is superseded and still there, and as `abandoned` when the claimant is a vm of that host that no longer exists. A stopped vm keeps its claims. A vm that is deleted or recreated loses them.
 
@@ -383,11 +388,11 @@ On one daemon the second claim of a ticket fails with exit 75. On two computers 
 
 ### Commands
 
-The commands are in [cli.md](cli.md#claims): `ticket claim`, `release`, `next`, `work`, and `ticket done`, `ticket ls --ready|--mine`. `ticket next --claim` picks and claims in one commit, so two callers of one daemon never get the same ticket. The order of `next` is priority 1, 2, 3, then none, then column order, position and id.
+The commands are in [cli.md](cli.md#claims): `ticket claim`, `release`, `next`, `work`, and `ticket done`, (Unreleased) `cancel` and `duplicate`, `ticket ls --ready|--mine`. `ticket next --claim` picks and claims in one commit, so two callers of one daemon never get the same ticket. The order of `next` is priority 1, 2, 3, then none, then column order, position and id.
 
 ### Takes of a pipeline
 
-(Unreleased) A routing pipeline's take is a claim like any other, made by the hub in the name of the vm of the ticket's group. It is freed as any claim is: released or finished by a principal of the vm, stolen by a person, `abandoned` when the vm is gone, and by the pipeline as `done` when the ticket is archived or moved to a column of kind `done`, or as `unrouted` when the pipeline is removed or loses its `group`. A pipeline that is only stopped keeps its takes. The name `runy` is the hub's own: `--as runy` is refused, on a host and in a vm alike, with ``the name `runy` is runy's own: choose another for --as``.
+(Unreleased) A routing pipeline's take is a claim like any other, made by the hub in the name of the vm of the ticket's group. It is freed as any claim is: released or finished by a principal of the vm, stolen by a person, `abandoned` when the vm is gone, and by the pipeline as `done` when the ticket is archived or moved to a column of kind `done`, as `cancelled` or `duplicate` when it is closed as that, or as `unrouted` when the pipeline is removed or loses its `group`. A pipeline that is only stopped keeps its takes. The name `runy` is the hub's own: `--as runy` is refused, on a host and in a vm alike, with ``the name `runy` is runy's own: choose another for --as``.
 
 ### Checks
 
@@ -401,7 +406,7 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 
 (Unreleased) A vm run with `daemon: true` works on the documents of its host, through its link to the host (see [machines.md](machines.md#what-the-remote-can-ask-of-the-hub)). The vm keeps no document of its own.
 
-- `runy board`, `runy ticket ls|show|add|edit|mv|done|comment|link|claim|release|next|work` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
+- `runy board`, `runy ticket ls|show|add|edit|mv|done|cancel|duplicate|comment|link|claim|release|next|work` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
 - `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "config": null, "written": false }`.
 - A write is recorded as the vm, `agent:vm@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`, and records a `human:` author that a vm sends as the vm: a vm cannot write as a person. `runy ticket ls --mine` in a vm lists the tickets that principal holds at this vm.
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
@@ -452,7 +457,7 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - A vm of this computer shows its name and how far it is: `creating` while it waits on its template's build, `starting`, `ready` once it runs and is ready, `failed` with the reason under it, `stopped`, or `gone` when this computer has no such vm. A button beside it opens the vm's page. A vm of another computer shows its name and `on <computer>`, and a bare name `(computer unknown)`.
 - The property is a picker: the vms of this computer, each with its state and the number of tickets it serves that are not archived, then None and New VM…. Picking a vm moves the link to it, None clears it. New VM… is offered only to a ticket without a vm.
 - New VM… opens the New VM dialog for the ticket: a choice of every `vm.template` this computer knows, the name (the ticket's identifier in lower case), the environment with `RUNY_TICKET` and `RUNY_TICKET_ID`, the branch (`RUNY_TICKET_BRANCH`: the ticket's `branch` link, else the identifier in lower case), memory and CPUs, all editable. It creates the vm and the link in one request, the same as `runy vm run --ticket`, stays on the ticket's page, and shows the daemon's message when it is refused.
-- A vm's page lists the tickets it serves, each leading to the ticket's page. Deleting a vm that serves a ticket that is not done is refused with the tickets named, and the same Delete then deletes it anyway and clears their links.
+- A vm's page lists the tickets it serves, each leading to the ticket's page. Deleting a vm that serves a ticket that is not closed is refused with the tickets named, and the same Delete then deletes it anyway and clears their links.
 - On a phone the property is in the one column, and its controls are as tall as the neighbouring ones.
 
 ### The composer
@@ -469,7 +474,7 @@ A draft is kept for each workspace in that browser only, while there is a title 
 
 ### Mentions in the console
 
-(Unreleased) Typing `@` at the start of a word in a description, a comment or the composer lists tickets by identifier, number and the starts of title words, at most 30. A ticket whose identifier or number is exactly what was typed comes first, then open tickets, done ones and archived ones. Enter or Tab inserts the mention and Escape closes only the list. The ticket being written is not offered.
+(Unreleased) Typing `@` at the start of a word in a description, a comment or the composer lists tickets by identifier, number and the starts of title words, at most 30. A ticket whose identifier or number is exactly what was typed comes first, then open tickets, closed ones and archived ones. Enter or Tab inserts the mention and Escape closes only the list. The ticket being written is not offered.
 
 A mention shows its ticket's status, identifier and title as they are now. An archived ticket's mention is muted, and one whose ticket was removed shows its label struck out. A click opens the ticket, with a modifier key or the middle button in a new tab; while the text is being edited, a plain click selects the mention instead. In the Markdown source view `@DSK-12` stays text.
 
