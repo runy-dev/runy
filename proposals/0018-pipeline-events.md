@@ -84,7 +84,7 @@ The host learns of a turn when it reads the agent's status, every few seconds wh
 "last_turn": { "number": 3, "started_at": 1797276460381, "ended_at": 1797276512004, "outcome": "ended" }
 ```
 
-`outcome` is `ended`, `failed`, `limited`, `overran` or `interrupted`. When several turns ended between two readings there is one event, for the last of them, and `turns` says how many it stands for. `cost_usd` is the sum of the whole conversation, so the cost of a vm is known after it is gone. What the agent said and which tools it ran are not events: they are in the agent's journal in the vm.
+`outcome` is `ended`, `failed` (also when the agent's program ended), `limited` (the plan's limit or `limits.budget_usd`), `overran` (`limits.turn_time`) or `interrupted` (by a person, a stop or the end of its daemon). The event's `at` is when the host noticed it, and `ended_at` is the vm's own clock. When several turns ended between two readings there is one event, for the last of them, and `turns` says how many it stands for. `cost_usd` is the sum of the whole conversation, so the cost of a vm is known after it is gone. What the agent said and which tools it ran are not events: they are in the agent's journal in the vm.
 
 ### Asking for the history
 
@@ -103,7 +103,7 @@ It works in the console's filter box, for the lines there are and for new ones, 
 runy events [<PIPELINE>] [--ticket <TICKET>] [--vm <VM>] [--event <EVENT>]... [--since <DURATION>] [-f] [--format text|json]
 ```
 
-Without a pipeline it prints the events of all pipelines of the checkout, in order of time. It takes `-w` and `--host`. A name that is no event is refused with exit 64: `closed is not an event of a pipeline (queued, conflict, ...)`.
+Without a pipeline it prints the events of all pipelines of the checkout, in order of time. It takes `-w`, `-m` and `--host`. A line of another day begins with its date, and with several pipelines each line names its own. `--format json` prints one object on each line: the event's fields with `pipeline` and `text`. A `--ticket` that no ticket has is looked up as written, so the item of a task feed and a ticket that was deleted work too; the command exits 1 when nothing is found for it. `-f` follows the pipelines there were when it began. A name that is no event is refused with exit 64: `closed is not an event of a pipeline (queued, conflict, ...)`.
 
 ```
 $ runy events tickets --ticket DSK-57
@@ -133,8 +133,8 @@ $ runy events tickets --ticket DSK-57
 
 - **Lines from before** stay, have no `event`, and are pruned as any line. `runy events` leaves them out. Nothing is converted.
 - **The texts** of the lines stay as they are, except the feed run lines that are no longer written. `queued`, `conflict`, `turn_ended`, `asked`, `answered`, `left` and `vm_gone` are new lines, and so are `wanted` for a page, ssh or a person, `sleeping` for `idle` and `limit`, and `agent_stopped` for `limited`. `left` takes the place of `DSK-57 is done: its take is released`, and of the one line for all takes a pipeline released when it stopped routing.
-- **An older daemon** has no fields and no `history_since`. The console then says that this computer's runy keeps no history. It finds nothing for a value with `=`, and `runy events` against it fails with `the runy on desk keeps no history of its pipelines: upgrade it`.
-- **A vm with an older runy** reports no `last_turn`. `turn_ended` is then written from the number of turns, without `started_at` and `outcome`.
+- **An older daemon** has no fields and no `history_since`. The console then says that this computer's runy keeps no history. It finds nothing for a value with `=`, and `runy events` against it fails with `the runy on desk keeps no history of its pipelines: upgrade it`, or `the runy on this computer ...`.
+- **A vm with an older runy** reports no `last_turn`. `turn_ended` is then written from the number of turns, without `started_at`, `ended_at` and `outcome`.
 - **`journal` in a pipeline's spec** is an unknown field to an older runy, which makes the pipeline invalid there. Set it once every daemon that reads the file is upgraded.
 - **A query** whose value really begins with `=` is read differently. `level` takes no `=`.
 
@@ -153,4 +153,4 @@ None. Settled on 2026-12-23: a pipeline keeps 10,000 lines, and there is no limi
 
 ## Status
 
-Accepted (2026-12-23). Unreleased: the events and their fields, except `turn_ended`, `asked` and `answered`, the exact match and the longer journal are built, `last_turn` and `runy events` are not yet.
+Accepted (2026-12-23). Unreleased: all of it is built but `asked` and `answered`, which come with [0019](0019-ask-a-person.md).
