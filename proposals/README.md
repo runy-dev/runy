@@ -73,5 +73,8 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | [0015](0015-private-networks.md) | Private networks shared by vms | Withdrawn |
 | [0016](0016-was.md) | Moving and renaming a resource with `was` | Accepted, in the nightly channel |
 | [0017](0017-closed-statuses.md) | Cancelled and duplicate tickets | Accepted, in the nightly channel |
+| [0018](0018-pipeline-events.md) | The history of a pipeline | Accepted |
+| [0019](0019-ask-a-person.md) | An agent asks a person | Accepted |
+| [0020](0020-live-activity.md) | What an agent is doing now | Accepted |
 
 The numbers 0007 and 0008 are taken: one by a draft that is not published yet, one by a draft that was withdrawn before it was published.
