@@ -622,6 +622,8 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].pending` | the changes not told yet (Unreleased) |
 | `vms[].delivered` | unix ms of the last message the agent took (Unreleased) |
 | `vms[].feed_error` | why the last reading or sending failed (Unreleased) |
+| `vms[].asks` | (Unreleased) the open questions its agent asked people: `ticket`, `key`, `question` (the comment's id), `since` (unix ms) and `text`; empty without one. See [0019](../../proposals/0019-ask-a-person.md) |
+| `vms[].last` | (Unreleased) the last report of its agent, also while the vm sleeps: `at` (unix ms), `state`, `text` (what it said last), `turns` and `cost_usd`; absent before the first. See [0020](../../proposals/0020-live-activity.md) |
 | `vms[].stuck` | why its agent no longer works on its tickets and on which tickets that was said: `the agent orchestrator is failed: <reason>; said on DSK-57`, else `null` (Unreleased) |
 
 (Unreleased) With a task feed, `feed` is:

@@ -26,9 +26,10 @@ A ticket has one entry for each agent that works on it, most often one:
 | `state` | `working`, `idle`, `limited`, `failed`, `done`, `starting`, `asleep` or `unknown` |
 | `since` | since when it is in this state |
 | `text` | what it does, one line of at most 200 characters |
-| `from` | where the text comes from: `agent`, `step`, `tool` or `said` |
+| `from` | where the text comes from: `agent`, `step`, `tool` or `said`; absent when the text is the reason of the state |
 | `steps` | `{ "done": 2, "of": 5 }` when the agent keeps a list of steps |
 | `turn` | the number of the running turn |
+| `said` | the last thing it said, when `text` is another |
 | `at` | when it was last reported |
 
 `text` is the first of these there is:
@@ -57,7 +58,7 @@ runy ticket now <TICKET> --clear
 ```
 
 - It is for a line that says more than a tool's title (`Moving the old settings over, 40 of 120`), and for an agent that runy did not start and knows nothing about, such as one in a terminal that claimed the ticket with `--as`.
-- Who may: an agent that works on the ticket, as for a question. Otherwise it is refused with `the ticket DSK-57 is not claimed: claim it first`. A person is refused: `what a person does is not shown: give --as <name>`.
+- Who may: an agent that works on the ticket, as for a question. Otherwise it is refused with `the ticket DSK-57 is not claimed: claim it first`, and on a closed ticket with `the ticket DSK-57 is closed`. A person is refused: `what a person does is not shown: give --as <name>`. A person and an unclaimed ticket exit 77, an empty text exits 2.
 - The text is one line. A longer one is cut at 200 characters and not refused.
 - It holds until it is replaced or cleared, until the turn ends, or for 10 minutes. After that the entry falls back to what runy sees. For an agent that runy did not start the entry goes.
 - It prints nothing. When the text cannot be shown because the host does not know the command, it says so on standard error and exits 0, so that an agent's work never fails for it.
@@ -65,9 +66,9 @@ runy ticket now <TICKET> --clear
 ### How fresh it is
 
 - A change of `state` is sent at once. Other changes are sent at most once a second for each agent, and to a paired computer at most every 2 seconds. Of several changes in between only the last is sent.
-- A working agent is reported at least every 15 seconds, also when nothing changed.
+- Every agent is reported at least every 15 seconds, also an idle one and when nothing changed.
 - An entry that was not heard of for 45 seconds is `unknown`, and its text is shown dimmed with its age: `no word for 3m, last: Running the api tests`.
-- An entry is at most 1 KiB, and a ticket shows at most 8.
+- An entry is at most 1 KiB, `said` is left out first, and a ticket shows at most 8. A card and a row show the first and `+2` for the others.
 
 | what happens | what is shown |
 |---|---|
@@ -76,7 +77,7 @@ runy ticket now <TICKET> --clear
 | the vm goes to sleep | `asleep`, since when, with what the agent said last |
 | the vm's link breaks | `unknown` after 45 seconds |
 | the paired computer that runs the vm goes offline | `unknown` after 45 seconds |
-| the host's daemon restarts | the last report, as `unknown`, until the agent is heard of again |
+| the host's daemon restarts | the last report, as `unknown`, until the agent is heard of again; what it said with `runy ticket now` is lost |
 | the ticket is closed or leaves the vm, or the vm is deleted | nothing |
 
 ### The last report
@@ -109,7 +110,7 @@ Nothing. It is a hint for people. No claim, pipeline, sleep or question is decid
 ## Compatibility
 
 - **An older vm** reports nothing by itself. Its host shows `working`, `idle` and the other states with the last thing the agent said, which it reads from the agent's status for a pipeline. `runy ticket now` does not exist there.
-- **An older host** does not take reports. The vm's daemon stops sending them and tries again after its link is opened anew.
+- **An older host** does not take reports. The vm's daemon stops sending them and tries again every 60 seconds.
 - **An older paired computer** passes over the reports, shows none and does not hand them on. A computer behind it shows none either.
 - **An older console** ignores them. A newer console with an older daemon shows no line, and not `unknown`.
 - The workspace's document does not change, so no version refuses anything. No resource file changes, so `runy check` has nothing new.
@@ -130,4 +131,4 @@ None. Settled on 2026-12-23: the title of a tool is shown, its first line, maske
 
 ## Status
 
-Accepted (2026-12-23). Not built yet.
+Accepted (2026-12-23). Unreleased.
