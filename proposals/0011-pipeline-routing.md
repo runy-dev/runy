@@ -153,7 +153,7 @@ The pipeline takes a selected ticket by claiming it for its group's vm. The clai
 - **First wins.** On one hub a ticket held already cannot be taken. Two hubs that take one ticket before they meet both succeed locally, and after they sync the earlier claim holds, ties broken by token; the other hub's custodian removes its own as `yielded`, as for any claim. Two hubs never both keep a ticket.
 - **The vm works under it.** The vm may edit, move, link and finish the ticket, since a principal of it holds it. Any principal of the vm may release or finish the take (`runy ticket release`, `runy ticket done`), as its claimant may.
 - **A person takes over.** A steal ends the take as `stolen`, as for any claim. The ticket is then held by someone else.
-- **A vm that is gone** loses its takes: its custodian releases them as `abandoned`.
+- **A vm that is deleted** loses its takes: its custodian releases them as `abandoned`. (Changed since: a vm that is only not found, because it is made again, keeps them, and a dropped ticket is taken back; see [pipeline.md](../spec/kinds/pipeline.md).)
 - **Done.** The pipeline releases a take of a ticket that is archived or moved to a column of kind `done` as `done`.
 - `--as runy` is refused, on a host and in a vm alike: ``the name `runy` is runy's own: choose another for --as``. Only the hub writes as `runy`.
 

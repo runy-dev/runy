@@ -515,7 +515,8 @@ The pipeline takes a selected ticket by claiming it for its group's vm. The clai
 - **First wins.** On one hub a ticket held already cannot be taken. Two hubs that take one ticket before they meet both succeed locally; after they sync the earlier claim holds, and the other hub removes its own as `yielded`. Two hubs never both keep a ticket.
 - **The vm works under it.** The vm may edit, move, link and finish the ticket, and any principal of the vm may release or finish the take (`runy ticket release`, `runy ticket done`).
 - **A person takes over.** A steal ends the take as `stolen`.
-- **A vm that is gone** loses its takes: they are released as `abandoned`.
+- **A vm that is deleted** loses its takes: they are released as `abandoned`. One that is made again keeps them.
+- **A ticket that was dropped comes back.** A ticket that is open, that nobody holds and whose last attempt was a take of this computer's pipelines, or by one of the pipeline's vms, that ended as `abandoned` is taken again whatever open column it is in, by the vm of its group. Its labels, its links and its blockers count as for a new one. Outside the columns the pipeline takes tickets from no vm is made for it: when the group has none, a person moves the ticket to a column of kind `ready` to get one. A take that ended as `done` is not taken back, so work handed over for review is not done again, unless the ticket was closed after it and opened again; that one may get a new vm, except in a column of kind `backlog`. A ticket that was released, stolen or handed over stays where it is.
 - **Done.** The pipeline releases a take of a ticket that is archived or moved to a column of kind `done` as `done`, and of one that is cancelled or a duplicate as `cancelled` or `duplicate`.
 
 **Routing follows the holder.** A ticket held by a principal of one of the pipeline's vms is that vm's item until the claim ends, whatever column it is in and whatever its group is now. A ticket held by anyone else is not routed and makes no vm; the status lists it under `held_elsewhere` with its holder. A ticket that comes back to ready with no holder is selected afresh.
@@ -561,7 +562,7 @@ A vm the pipeline made is deleted once its group has no item: at once when its i
 - To retire, the pipeline stops delivering to the vm, checks that it is still idle, its group, why its items left and the claims once more, and deletes it if all still allow. Retiring is a `runy vm rm` of the vm: its remove hooks run and its disk is deleted. The journal says why: `retired dsk-57: DSK-57 is done`, `retired dsk-57: DSK-57 archived`, `retired dsk-57: DSK-57 is cancelled`, `retired dsk-57: DSK-57 is a duplicate of DSK-12`, `retired pr-5: pr-5 left the feed`, or `retired dsk-57: no item for 1d`.
 - A vm retained for more than a week is listed first in the status and in `runy ps`: `1 retained for 9d`.
 
-`runy vm rm --purge` of a vm whose group still has items deletes it all the same: its takes are released as `abandoned`, the tickets are selected again, and the group gets a new vm when a slot is free. Without `--purge` it is refused while it holds a ticket that is not closed.
+`runy vm rm --purge` of a vm whose group still has items deletes it all the same: its takes are released as `abandoned`, those in a column the pipeline takes tickets from are selected again, and the group gets a new vm when a slot is free. The others wait for a person to move them there. Without `--purge` it is refused while it holds a ticket that is not closed.
 
 ### What a routed vm is told
 

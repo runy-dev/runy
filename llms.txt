@@ -222,7 +222,7 @@ spec:
 ```
 
 - Also `builder` (types of a template's build server, one or a list), `ipv4` (`true`), `ssh_from` (CIDRs; any), `url`. `image` defaults to `ubuntu-24.04`. Errors: `cmd`, `ports`, `volumes`, `branch`, `branchable`, `egress`, `net: false`, `credential` secrets.
-- It never sleeps and is billed while it exists, stopped too: `runy vm rm` ends the bill. `move: cheapest` makes an idle vm again on a cheaper type it may use, its disk lost; use `never` or `persistent` to keep the disk. Out of stock: `Error`, tried again after 1 to 30 min; `runy vm stock` shows prices and stock.
+- It never sleeps and is billed while it exists, stopped too: `runy vm rm` ends the bill. `move: cheapest` makes an idle vm with no open ticket or unpushed work again on a cheaper type, its disk lost; `never` keeps it. Out of stock: `Error`, tried again after 1 to 30 min; `runy vm stock` shows prices and stock.
 - A template's build is a snapshot, and its builder is deleted. Instances need a disk as large as the builder's, so keep `builder` small.
 
 ### vm.template

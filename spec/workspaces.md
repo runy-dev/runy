@@ -378,7 +378,7 @@ A claim never ends because it is old. It ends when:
 
 - its claimant releases it (`runy ticket release`, `runy ticket done`, (Unreleased) `cancel` or `duplicate`, the end of `runy ticket work`);
 - someone steals it (`runy ticket claim --steal`, or Take over on the console). Any principal on a daemon or a console page can; a vm cannot. A steal deletes the claims it takes over, and their attempts end as `stolen`;
-- its custodian daemon releases it: as `yielded` when another claim holds the ticket, as `stolen` when it is superseded and still there, and as `abandoned` when the claimant is a vm of that host that no longer exists. A stopped vm keeps its claims. A vm that is deleted or recreated loses them.
+- its custodian daemon releases it: as `yielded` when another claim holds the ticket, as `stolen` when it is superseded and still there, and as `abandoned` when the claimant is a vm of that host that was deleted after the claim was made. (Unreleased) Only a deletion on purpose ends a claim: the vm's document removed, its pipeline retiring it, its checkout removed, or its machine renamed. A vm that is stopped, asleep, made again (`runy vm recreate`, a move to cheaper stock) or that the daemon does not find keeps its claims; before, a vm made again lost them. A claim of a vm its host no longer knows stays until someone takes the ticket over.
 
 A claim whose custodian has left for good is freed only by a steal. A session that is killed without a chance to release keeps its claim until it is released or stolen.
 
@@ -392,7 +392,7 @@ The commands are in [cli.md](cli.md#claims): `ticket claim`, `release`, `next`, 
 
 ### Takes of a pipeline
 
-(Unreleased) A routing pipeline's take is a claim like any other, made by the hub in the name of the vm of the ticket's group. It is freed as any claim is: released or finished by a principal of the vm, stolen by a person, `abandoned` when the vm is gone, and by the pipeline as `done` when the ticket is archived or moved to a column of kind `done`, as `cancelled` or `duplicate` when it is closed as that, or as `unrouted` when the pipeline is removed or loses its `group`. A pipeline that is only stopped keeps its takes. The name `runy` is the hub's own: `--as runy` is refused, on a host and in a vm alike, with ``the name `runy` is runy's own: choose another for --as``.
+(Unreleased) A routing pipeline's take is a claim like any other, made by the hub in the name of the vm of the ticket's group. It is freed as any claim is: released or finished by a principal of the vm, stolen by a person, `abandoned` when the vm is deleted, and by the pipeline as `done` when the ticket is archived or moved to a column of kind `done`, as `cancelled` or `duplicate` when it is closed as that, or as `unrouted` when the pipeline is removed or loses its `group`. A pipeline that is only stopped keeps its takes. The name `runy` is the hub's own: `--as runy` is refused, on a host and in a vm alike, with ``the name `runy` is runy's own: choose another for --as``.
 
 ### Checks
 
