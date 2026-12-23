@@ -600,10 +600,10 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].state` | `awake`, `sleeping` (being put to sleep), `asleep`, `waiting` (asked for, no slot yet) or `waking` |
 | `vms[].active` | what keeps an awake vm active now (`ssh`, `runy -m`, `cpu 34%`, `agent running`, `agent idle, 1 queued`, `agent not readable`), else `null` |
 | `vms[].idle_since`, `vms[].sleeps_at` | unix ms of an idle vm's last activity and of when it sleeps, else `null` |
-| `vms[].kept` | `{ until }` while a person keeps it awake |
+| `vms[].kept` | `{ until }` while a person keeps it awake (`until` unix ms, `null` until released), else `null` |
 | `vms[].since`, `how`, `by` | of a sleeping vm |
 | `vms[].wanted_by`, `waits` | who asked for a sleeping vm and why it waits |
-| `group` | (Unreleased) the constant group or the expression, or `null` |
+| `group` | (Unreleased) the text of the constant group or of the expression, or `null`. The spec's `group` says which of the two it is |
 | `vms[].group` | (Unreleased) the vm's group, `null` for a vm without one |
 | `vms[].made` | (Unreleased) `true` for a vm the pipeline made |
 | `vms[].items` | (Unreleased) with `group`, the ids of its items |
