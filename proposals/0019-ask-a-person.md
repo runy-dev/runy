@@ -30,7 +30,7 @@ DSK-57: asked. End your turn: the answer comes as a message.
 - **Who may ask.** An agent that works on the ticket: it holds it, or the ticket's `vm` link names its vm. In a vm, a claim of any principal of the vm counts. Otherwise it is refused with ``the ticket DSK-57 is not this vm's: a question is asked on a ticket you work on``, or on a host with `the ticket DSK-57 is not claimed: claim it first`. A person is refused: `a question is asked by an agent: comment instead, or give --as <name>`. A closed ticket is refused: `the ticket DSK-57 is closed`.
 - **One question at a time.** A ticket has at most one open question. Asking again replaces it, and the command says so: `DSK-57: asked, in place of "Where should the setting be kept?"`. Several things to decide go into one question.
 - `--withdraw` ends the question without an answer. Only the vm or the agent that asked may. Without an open question it fails with `the ticket DSK-57 has no open question`.
-- `--wait` returns when the question is answered and prints the comment. It is for an agent that nobody sends messages to, such as one started by hand on a host. It exits 75 after `--timeout`, and 77 when the question ended without an answer. `runy ticket ask DSK-57 --wait` without a question waits for the one that is open. When no pipeline tells the caller its tickets, the command's output says so: ``nobody sends you the answer: `runy ticket ask DSK-57 --wait` waits for it``.
+- `--wait` returns when the question is answered and prints the comment. It is for an agent that nobody sends messages to, such as one started by hand on a host. It exits 75 after `--timeout`, and 77 when the question ended without an answer. `runy ticket ask DSK-57 --wait` without a question waits for the one that is open, and prints the answer at once when the caller's last question has one already. When no pipeline tells the caller its tickets, the command's output says so: ``nobody sends you the answer: `runy ticket ask DSK-57 --wait` waits for it``.
 
 ### What a question is
 
@@ -51,7 +51,7 @@ So it ends by itself:
 | a person comments on the ticket | is answered, by the first such comment |
 | the agent asks again, or withdraws it | is replaced, or withdrawn |
 | the ticket is done, cancelled, a duplicate or archived | ends |
-| a person takes the ticket over, or it is released or unlinked | ends |
+| a person takes the ticket over, also while its `vm` link still names the vm, or it is released or unlinked | ends |
 | the vm is deleted, or made again and loses its claim | ends, unless the ticket's `vm` link still names it |
 | the agent is restarted, fails, or gets a new conversation | stays open |
 | the vm sleeps or is stopped | stays open |
@@ -107,14 +107,14 @@ $ runy ticket ask --new "pr-9 conflicts with main" "Keep the old parser or the n
 DSK-61 added to Backlog and asked. End your turn: the answer comes as a message.
 ```
 
-- Such a pipeline tells its vm about these tickets and no others: the answer, a later comment, and that the ticket was closed or taken over. They wake the vm as an item does. Its message begins with `[tickets of integrator@desk]`, apart from the feed's.
+- Such a pipeline tells its vm about these tickets: the answer, a later comment, and that the ticket was closed or taken over. Of another ticket that the vm holds it tells the answer to a question the vm asked there, and nothing else. A comment written after the vm lost the ticket is not told. They wake the vm as an item does. Its message begins with `[tickets of integrator@desk]`, apart from the feed's.
 - The agent finishes the ticket with `runy ticket done` when it has the answer. Until then the claim holds the vm, as any claim does.
 - No routing pipeline takes the ticket: it is held, and a vm's own ticket is not selected before a person moves it.
 - `--new` works for every agent, for a question that is of none of its tickets.
 
 ### How an agent learns of it
 
-- When a ticket is assigned or routed, the pipeline's message ends with ``Ask a person: runy ticket ask DSK-57 -w <workspace> "<question>"`` after `Read:`. A task feed's first message ends with the form with `--new`. The line is left out for a vm whose runy does not have the command.
+- When a ticket is assigned or routed, the pipeline's message ends with ``Ask a person: runy ticket ask DSK-57 -w <workspace> "<question>"`` after `Read:`. A task feed's first message ends with the form with `--new`, without `-w`, since the feed names no workspace. The line is left out for a vm whose runy does not have the command.
 - An agent whose template does not allow every tool needs the rule for it, such as `Bash(runy ticket *)`. runy adds none by itself.
 - What a template does not allow is still refused at once. Asking for a permission is not part of this proposal.
 
@@ -149,4 +149,4 @@ None. Settled on 2026-12-23:
 
 ## Status
 
-Accepted (2026-12-23). Not built yet.
+Accepted (2026-12-23). Unreleased.

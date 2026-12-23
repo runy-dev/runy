@@ -54,7 +54,7 @@ and those the event adds:
 | `agent_restarted` | the pipeline started it again | `agent`, `by`: the author of the comment that did it, left out for an item of a feed |
 | `agent_new` | the agent has another conversation, so everything is told again | `agent` |
 | `asked` | an agent asked a person ([0019](0019-ask-a-person.md)) | `question`: the comment's id |
-| `answered` | the question was answered, or ended without an answer | `question`, `by`, `how`: `answered`, `withdrawn`, `replaced` or `ended` |
+| `answered` | the question was answered, or ended without an answer | `question`, `by`, `how`: `answered`, `withdrawn`, `replaced` or `ended`. `ended` is a ticket that was closed and an agent that works on it no more; of a vm that was deleted nothing is written |
 | `left` | an item is no longer the vm's | `how`: `done`, `cancelled`, `duplicate`, `archived`, `released`, `taken_over`, `regrouped`, `gone` or `unrouted`; `by`; `of`: the original of a duplicate |
 | `retained` | the vm would be retired and something holds it. Once per reason | |
 | `retired`, `retire_failed` | the pipeline deleted the vm, or could not | `cause`: `closed`, `empty` or `room` |
@@ -153,4 +153,4 @@ None. Settled on 2026-12-23: a pipeline keeps 10,000 lines, and there is no limi
 
 ## Status
 
-Accepted (2026-12-23). Unreleased: all of it is built but `asked` and `answered`, which come with [0019](0019-ask-a-person.md).
+Accepted (2026-12-23). Unreleased.
