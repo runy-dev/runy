@@ -38,7 +38,7 @@ and those the event adds:
 
 | event | when | adds |
 |---|---|---|
-| `queued` | a group waits for a vm. Again when `cause` changes, not when only the text does | `cause`: `max_vms`, `awake`, `name` or `failed` |
+| `queued` | a group waits for a vm. Again when `cause` changes, not when only the text does | `cause`: `max_vms`, `awake` or `failed` |
 | `conflict` | several pipelines select a ticket, so none takes it | `pipelines` |
 | `unrouted` | an item's group could not be read | |
 | `vm_made`, `vm_failed` | the pipeline made a group's vm, or could not | `next`: when it tries again |
@@ -51,7 +51,7 @@ and those the event adds:
 | `told`, `tell_failed` | a message to the agent was sent, or could not be | `agent`; `changes`: a list of `{ item, what }` |
 | `turn_ended` | a turn of the agent ended | `agent`, `turn`, `started_at`, `ended_at`, `outcome`, `turns`, `cost_usd` |
 | `agent_stopped` | the agent is `failed`, `done` or `limited` | `agent`, `state`, `until` |
-| `agent_restarted` | the pipeline started it again | `agent`, `by` |
+| `agent_restarted` | the pipeline started it again | `agent`, `by`: the author of the comment that did it, left out for an item of a feed |
 | `agent_new` | the agent has another conversation, so everything is told again | `agent` |
 | `asked` | an agent asked a person ([0019](0019-ask-a-person.md)) | `question`: the comment's id |
 | `answered` | the question was answered, or ended without an answer | `question`, `by`, `how`: `answered`, `withdrawn`, `replaced` or `ended` |
@@ -64,9 +64,10 @@ and those the event adds:
 | `problem` | anything else that went wrong, such as a board that cannot be read | |
 
 - The list is closed. A later version may add names and fields. A reader passes over those it does not know.
-- `what` in `changes` is `routed`, `assigned`, `comment`, `answer`, `moved`, `unassigned`, `artifact`, `new`, `changed` or `gone`.
-- The events of one piece of work are, in order: `queued`, `vm_made`, `taken`, `told`, any number of turns, sleeps and wakes, `left` and `retired`.
-- `left` is written whoever ended it: the agent, a person on the board or the pipeline. It names an agent or a person in `by` when the board says who.
+- `what` in `changes` is `routed`, `assigned`, `comment`, `answer`, `moved`, `unassigned`, `artifact`, `new`, `changed` or `gone`. An item listed in a first message, or when everything is told again, is `new`.
+- The events of one piece of work are, in order: `queued` if it had to wait, `vm_made`, `taken`, `told`, any number of turns, sleeps and wakes, `left` and `retired`.
+- `left` is written whoever ended it: the agent, a person on the board or the pipeline. It names an agent or a person in `by` when the board says who. `released` is also said of a vm that was removed while it held the ticket.
+- `queued`, `conflict`, `taken`, `left`, `retired` and `vm_gone` are events of a pipeline with `group`. Without it a person links a ticket to a vm, and only `told` says so. The items of a task feed have no `taken`, since nothing is claimed.
 - An event that was not seen is not made up. What changed on the board while the daemon was stopped is written when it is noticed, with `at` the time it was noticed.
 
 ```json
@@ -126,12 +127,12 @@ $ runy events tickets --ticket DSK-57
 - **A vm that is gone** leaves its events. They are the pipeline's and not the vm's. A name can be used again: `vm_made` begins a new vm, also of the same name.
 - **A paired computer's pipeline** keeps its own history on that computer, and is asked there: `runy events --host desk`. The console asks each computer it shows. While one is offline its history cannot be read, and the page says so. No events are copied between computers.
 - **A vm of no pipeline** has no events.
-- **Secrets.** Fields are masked as the text of a line is: a live secret value of 8 bytes or more is `•••`. A `reason` is cut after it is masked. An event holds no title, no comment and no text of a message or an item.
+- **Secrets.** Fields are masked as the text of a line is: a live secret value of 8 bytes or more is `•••`. A `reason` is cut after it is masked. An event holds no title, no comment and no text of a message or an item, except in `group` when the pipeline groups by one.
 
 ## Compatibility
 
 - **Lines from before** stay, have no `event`, and are pruned as any line. `runy events` leaves them out. Nothing is converted.
-- **The texts** of the lines stay as they are, except the feed run lines that are no longer written. `queued`, `conflict`, `turn_ended`, `asked`, `answered`, `left` and `vm_gone` are new lines. `left` takes the place of `DSK-57 is done: its take is released`.
+- **The texts** of the lines stay as they are, except the feed run lines that are no longer written. `queued`, `conflict`, `turn_ended`, `asked`, `answered`, `left` and `vm_gone` are new lines, and so are `wanted` for a page, ssh or a person, `sleeping` for `idle` and `limit`, and `agent_stopped` for `limited`. `left` takes the place of `DSK-57 is done: its take is released`, and of the one line for all takes a pipeline released when it stopped routing.
 - **An older daemon** has no fields and no `history_since`. The console then says that this computer's runy keeps no history. It finds nothing for a value with `=`, and `runy events` against it fails with `the runy on desk keeps no history of its pipelines: upgrade it`.
 - **A vm with an older runy** reports no `last_turn`. `turn_ended` is then written from the number of turns, without `started_at` and `outcome`.
 - **`journal` in a pipeline's spec** is an unknown field to an older runy, which makes the pipeline invalid there. Set it once every daemon that reads the file is upgraded.
@@ -152,4 +153,4 @@ None. Settled on 2026-12-23: a pipeline keeps 10,000 lines, and there is no limi
 
 ## Status
 
-Accepted (2026-12-23). Not built yet.
+Accepted (2026-12-23). Unreleased: the events and their fields, except `turn_ended`, `asked` and `answered`, the exact match and the longer journal are built, `last_turn` and `runy events` are not yet.
