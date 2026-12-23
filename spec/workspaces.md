@@ -316,7 +316,8 @@ An artifact belongs to the workspace and has an id (a UUID, version 7), a name, 
 
 - A version is added and never changed or removed. It has an id (`v-` and 8 characters), its author and time, the sha256 and size of its content, and an optional note of one line, at most 200 characters.
 - A version's number is its place in the list, from 1. When two computers that were apart both added a version, both are kept in one order, the same everywhere. A number can then change. An id does not, and comments and verdicts name a version by it.
-- Adding content equal to the latest version is refused: `plan.md: nothing changed since v1`.
+- Adding content equal to the latest version is refused: `plan.md: nothing changed since v1`. A diff of other commits is a new version even when its text is the same.
+- (Unreleased) A version can be the diff of two commits, which `runy artifact add --diff` makes. It records both by their full ids, the base being their merge base, and the branches or tags they were named by. Its text is always a file, whatever its name and size, and never in the workspace's document. The daemon records the commits it is told and does not check them.
 - `runy artifact add` with a ticket adds a version to the artifact of that name attached to the ticket, or creates and attaches a new artifact. When two artifacts of that name are attached, which two computers apart can cause, it is refused and names their ids.
 
 ### Where the content is kept
@@ -329,7 +330,8 @@ An artifact belongs to the workspace and has an id (a UUID, version 7), a name, 
 
 ### The review
 
-- The state is `requested`, `approved` or `changes`. It is the last verdict while that is about the latest version, and `requested` otherwise, so a new version asks for a review again.
+- The state is `requested`, `approved` or `changes`. It is the last verdict while that is about the latest version, and `requested` otherwise, so a new version asks for a review again unless it keeps the approval.
+- (Unreleased) `runy artifact add --keep-approval "<why>"` adds a version for which the approval of the latest one still holds, after a rebase for example. An agent may say so, and a vm for an artifact it may add versions to; a verdict stays refused to them. It is refused unless a person approved the latest version, or an earlier one whose approval every version since keeps. The version records which one it follows and why, and the state stays `approved`. The approval ends with a request for changes, with a version that does not keep it, and when two computers that were apart each added a version. An older runy shows such a version as `requested`.
 - A verdict is about the latest version. When the version that was read is not the latest any more, the verdict is refused: `plan.md has v2 since v1: the verdict is on the latest version, read it first`. Two verdicts given on computers that were apart end as one, the same everywhere, and the history has both.
 - An agent (`agent:<name>`) asks for changes and is refused an approval: `an agent does not approve an artifact: a person does`.
 - A verdict moves no ticket and changes nothing else.
@@ -534,6 +536,10 @@ An artifact has a page of its own at `/board/<workspace>/artifact/<id>`. `?v=2` 
 
 - The page shows the name, the state with who gave the verdict and when, the version shown with its author, time and note, and the tickets that have the artifact attached. A menu lists every version and switches to it.
 - A Markdown text is shown formatted, and any other text as it is. An image, a video or an audio file is shown in the page. Anything else, HTML included, shows its name and a download with its size. A text over 1 MiB is a download too.
+- (Unreleased) An artifact whose latest version records the commits it compares, or whose name ends in `.diff` or `.patch`, is shown as a diff: its files with their added and removed lines, each of which folds. Lockfiles, snapshots, generated files, files with more than 400 changed lines and files whose content was left out start folded, with the reason. A diff over 1 MiB is a download, and up to 8 MiB its files are listed. Text that does not read as a diff is shown as it is, with the reason.
+- A comment on a diff is on a line, a range of lines or a file. Its text begins with the place, `` `path:12-15` ``, followed by `(before the change)` when the numbers are of the old file, and an empty line.
+- A later version of a diff is compared with the one the reader last commented on or judged, or else with the one whose approval it keeps: files that are the same are folded and marked. The browser remembers the files marked as viewed for as long as their changes stay the same.
+- A version that keeps an approval is shown as approved, with who approved which version, who kept it and why. Changes can still be requested, and the version itself approved.
 - A version added while the page is open does not replace the one that is read. The page says who added it, when and with what note, and offers to show it.
 - Comments are on the version shown. They are listed by version, the latest version's first, in a column beside the content, or on a narrow screen in a sheet that opens from the bottom.
 - In a Markdown text a comment can be about a [passage](#comments-on-a-passage). With a mouse, selected text gets a Comment button, and so does the block under the pointer, in the margin. With the keyboard, the button in the margin is reached with Tab and goes from block to block with the arrow keys. With a finger, a tap on a block or a selection puts the button in the bar at the bottom, and on a wide screen by the text. A block is a paragraph, a heading, an item of a list, a row of a table or a block of code. Links, mentions and files keep what a press on them does.

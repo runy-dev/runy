@@ -448,7 +448,7 @@ runy workspace files migrate [--from <computer>] [--dry-run]   # on the file hos
 - A file no ticket or artifact refers to is deleted 7 days after the host first saw it unreferred (never before it is 7 days old); `rm` marks it deleted, the bytes go a day later.
 
 ```sh
-runy artifact add plan.md [--ticket <t>] [--name|--artifact <a>] [--note]
+runy artifact add plan.md|--diff main..HEAD [--ticket <t>] [--note]
 runy artifact wait plan.md [--timeout 9m]       # 0 verdict, 75 timeout, 69 lost, 77 refused
 runy artifact review <a> --approve|--request-changes [--comment] [--version N]
 runy artifact comment <a> <text> [--version N] [--quote <passage>]
