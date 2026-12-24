@@ -39,6 +39,7 @@ spec:
 | `sleep.wake` | `[feed, routes, ssh]` | what wakes its sleeping vms: `feed` (a change its agent is to be told, of one of its tickets or of an item of a task feed, see [Its agent](#its-agent) and [Its feed](#its-feed)), `routes` (a page opened on one of its names) and `ssh` (a `CONNECT` to one of its names). `runy -m`, `runy vm wake`, `runy vm keep` and the console's Wake always wake. (Unreleased) `feed` is new; `tickets`, the name it had and the default's first entry before, stays as another name for it |
 | `sleep.hold` | `20s` | how long a page opened on a sleeping vm's name is held for the wake before it gets the page that reloads |
 | `agent` | none | the `agent.instance` in each of its vms, in the vm's first workspace, that is told about the vm's tickets (Unreleased): `<name>` for one at the top level, or (Unreleased) `<namespace>/<name>` for one in a namespace, the form `runy agent send` takes. Each part is 1 to 63 ASCII letters, digits, `-` and `_`. (Unreleased) Or a mapping, `{ template, model, limits, env }`: the hub delivers the agent into each vm, see [An agent the hub delivers](#an-agent-the-hub-delivers). Without it nothing is told |
+| `stages` | none | (Unreleased) the steps a ticket of this pipeline goes through, see [Stages](#stages). It needs `group` and a feed from the board, and replaces `agent` |
 | `feed` | `{ board: true }` | (Unreleased) the pipeline's input: the board, or a task whose runs list the items, see [Its feed](#its-feed). With `group`, `board` may be a filter, see [Selecting tickets](#selecting-tickets) |
 | `group` | none | (Unreleased) a constant group, or `{ by: <expression> }`: the pipeline routes, see [Routing](#routing). It needs `agent` |
 | `max_vms` | required with `group` | (Unreleased) the most vms a routing pipeline keeps. A whole number, 1 or more |
@@ -607,6 +608,71 @@ A routing board pipeline tells each of its vms the tickets that are its items: t
 
 With `group`, a task feed may have several vms: each is told the items of its group. A task item whose group changes is gone to the old vm and new, with its whole text, to the new one. `runy feed` in a vm of a routing pipeline prints that vm's items, see [cli.md](../cli.md#runy-feed). `vms[].told` counts the vm's items its agent was told at their current state.
 
+(Unreleased) In a pipeline with `stages` the message about a ticket names the stage in place of the column and says whether the agent is to act:
+
+- `It is yours to work on. When it is ready to go on (to Human Review): runy ticket mv DSK-57 next -w ws_...`
+- `It is not yours to act on in Human Review: a person has to approve change.diff.`
+
+A change of stage is told when the stage it left or the one it came to has the agent: `DSK-57 "..." was sent back from Human Review to Work by human:ann@desk.` It starts a turn only when the ticket came to the agent's stage. The agent's own moves are not told to it.
+
+## Stages
+
+(Unreleased) `stages` is a list of 1 to 20 steps in the order a ticket goes through them. Each has a column of the board, so that the board still shows where a ticket is, and says who acts there.
+
+```yaml
+kind: pipeline
+name: tickets
+spec:
+  template: devbox
+  group: { by: item.key }
+  max_vms: 4
+  feed: { board: { assigned: true } }
+  stages:
+    - { name: work, title: Work, status: doing, agent: { template: coder } }
+    - { name: approval, title: Human Review, status: review, approve: change.diff, back: { to: work } }
+    - { name: merge, title: Ready to Merge, status: review, waits: landing, back: { to: work } }
+```
+
+| key | default | meaning |
+|---|---|---|
+| `name` | required | what the document and the commands call the stage: 1 to 63 ASCII letters, digits, `-` and `_`, unique in the pipeline. `next` and `back` are refused |
+| `title` | the name | what people read |
+| `status` | required | the column its tickets are in: `doing`, `review`, or the id or the title of a column of one of these kinds |
+| `agent` | none | the agent that works in it, `{ template: <name> }` with the keys of [an agent the hub delivers](#an-agent-the-hub-delivers) |
+| `approve` | none | the name of an artifact of the ticket. A person has to approve its latest version before the ticket goes on |
+| `back.to` | none | the name of an earlier stage, where a ticket goes when it is sent back |
+| `waits` | none | the pipeline that acts there from outside, `<name>` or `<namespace>/<name>`. It is only shown |
+
+A stage has at most one of `agent`, `approve` and `waits`. A stage with none of them is one where a person acts.
+
+Exactly one stage of a pipeline has an `agent`. `agent` beside `stages` is an error. `agent.fresh` and `back.rounds` are reserved and refused as not supported yet.
+
+The stages of one column follow each other: a stage of another column cannot be between them, because a ticket that is moved by hand to a column goes into the first stage of that column.
+
+`runy check` reports all of this. Whether the board has the column of a stage is known only to the daemon: the pipeline's status then has `route_error`, such as ``stages: the board has no column `Checks`, the status of the stage review``. Until it is repaired the pipeline takes no new ticket, moves none, and leaves its last published stages in the document.
+
+A pipeline without `stages` works as described in the other sections.
+
+### How a ticket moves
+
+The daemon of the pipeline moves the tickets that its vms hold for it. It reads the document and compares, so a daemon that was away does the same as one that was not.
+
+1. A ticket the pipeline takes goes into the first stage and its column, in the write that takes it.
+2. In a stage with `approve`, once a person approved the artifact, the ticket goes to the next stage. After the last stage it goes to the first column of kind `done`. An approval by an agent does not count.
+3. When changes are requested on that artifact, the ticket goes to the stage `back.to` names. One request sends a ticket back once: when the agent hands it on again, it stays in the approval until a person says something new. Without `back` it stays.
+4. A ticket behind an approval that no longer holds, because a new version was added, goes back to the stage of the approval.
+5. A ticket that was moved to another column goes into the first stage of that column. A ticket that is moved to a column no stage has is in no stage.
+
+An artifact with that name must be attached to the ticket. When several have it, all have to be approved.
+
+A stopped pipeline moves nothing. Its stages stay published, and people can still move its tickets by them.
+
+### When the stages change
+
+A ticket keeps its stage by name. When its stage has another column now, the ticket moves to that column. When its stage is gone, the ticket goes to the next stage of the old list that the new one still has.
+
+A pipeline may go from `agent` to `stages`, and back, while its vms work. With the same agent template each vm keeps its machine, its agent and the conversation. A ticket in work gets the first stage of its column, and one in a column without a stage none. Without `stages` a ticket's stage no longer counts.
+
 ## The limit
 
 `awake` counts its vms that are awake or waking. A request for a sleeping vm (a page, ssh, `runy -m`, `runy vm wake`, Keep awake) is granted at once below the limit. At the limit the vm idle longest that is ready, not kept awake and not active (an open session, its agent at work, a busy cpu) is put to sleep for it, even within `sleep.after`; the journal says `<vm> put to sleep for <waker> (idle 12m)`. When every awake vm is active or kept, the waker waits: its status's `wanted.waits` says `waits for a slot: <vm> and <vm> are working`, a page that waits says the same, and the journal has `<waker> waits: 2 of 2 awake and active` once. It is granted as soon as a slot frees. `runy vm wake --force` goes over the limit.
@@ -695,6 +761,8 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 `${ pipeline.<name> }` has no default value. (Unreleased) A pipeline takes the `feed` signals, see [Signals](#signals), and ignores any other. Before, it ignored all.
 
 The journal has one line per decision: `<vm> asleep after 30m idle (pause, 3s)`, `<vm> woken: a page on <name>`, `<vm> put to sleep for <waker> (idle 12m)`, `<waker> waits: 2 of 2 awake and active`, and `putting <vm> to sleep failed: <reason>`.
+
+(Unreleased) `spec.stages` is shown as declared. `route_error` also says what is wrong with a stage.
 
 ## Its life
 

@@ -58,6 +58,8 @@ Editing columns and labels is not built.
 
 (Unreleased) The document also holds the routing pipelines that the daemons publish, under `board.pipelines`, by the link that names each: `pipelines: { "tickets@desk": { at } }`, where `at` is when the entry was written (unix seconds). A daemon writes the entries of its own computer and no others. A reader leaves out an entry whose key is not a whole pipeline link or whose value is of another shape, ignores keys of an entry it does not know, and reports no problem for either. A runy that does not know `board.pipelines` reads and writes the document as before and keeps it. A console page does not write it: a page's update that does is refused.
 
+(Unreleased) An entry of a pipeline with stages has them beside `at`: `stages: [{ name, title, column, agent?, approve?, back?, waits? }]`, in order. `column` is the id of a column, `agent` the name of the agent, `back` the name of a stage. A reader that knows only `at` goes on as before.
+
 ### Tickets
 
 A ticket has:
@@ -76,6 +78,7 @@ A ticket has:
 | `blocked_by` | the tickets that must be done first |
 | `duplicate_of` | (Unreleased) the ticket this one duplicates. Only a ticket in the column `duplicate` has it, and leaving the column clears it. It is optional and never the ticket itself. The original lists its duplicates |
 | `links` | what the work lives in: `branch`, `pr`, `worktree` and `vm`, each one value, and (Unreleased) `pipeline`, the routing pipeline that selects the ticket, see [A ticket's pipeline](#a-tickets-pipeline) |
+| `stage` | (Unreleased) the stage of its pipeline the ticket is in, see [A ticket's stage](#a-tickets-stage) |
 | `created`, `archived` | when and by whom |
 | `comments` | a list of `{ id, at, by, text }` |
 | `activity` | the history of the ticket: `{ at, by, type, detail }` for each change |
@@ -122,6 +125,21 @@ Limits: a title is one line of at most 200 characters, a description at most 64 
 A computer that runs an older runy publishes nothing, so the last line is also said of its pipelines when they are read only from the document.
 
 A ticket is named in a command by its stable key, by its identifier in any case (`dsk-12`), by the bare number (`12`), or by the start of a stable key that only one ticket has. An ambiguous or unknown name is an error that says so.
+
+### A ticket's stage
+
+(Unreleased) The document keeps a ticket's stage as one plain value that is written whole:
+
+`stage: { of, name, column, at, by, from?, seen? }`
+
+- `of` is the pipeline link the ticket had, `name` the stage, and `column` the id of the column the ticket was put into with it.
+- `at` and `by` say when and by whom, as for other changes.
+- `from` is the name of the stage the ticket was sent back from, while it is in the stage it was sent to.
+- `seen` is the time of the request for changes the ticket came into an approval with. That request does not send it back again.
+
+The column says where a ticket is. The stage counts only while the ticket names the pipeline `of`, is in the column `column`, and the pipeline still publishes a stage of that name. So a writer that does not know stages can move a ticket by its column, which ends the stage, and nothing has to be repaired. The pipeline's daemon then writes the first stage of the new column. When two computers write at once, the values merge as other fields do, and the daemon corrects what does not fit.
+
+A person moves a ticket to any stage, with `runy ticket mv`, the picker on its page, or by its column. A stage behind an approval that is missing is refused: `DSK-57 needs change.diff approved first`. A move to a column whose first stage is behind a missing approval is written, and the daemon sends the ticket to the approval.
 
 ### Ticket identifiers
 
@@ -440,6 +458,7 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 - A write is recorded as the vm, `agent:vm@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`, and records a `human:` author that a vm sends as the vm: a vm cannot write as a person. `runy ticket ls --mine` in a vm lists the tickets that principal holds at this vm.
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
 - The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, (Unreleased) setting, changing or clearing a ticket's `vm` link, its own included, or its `pipeline` link, adding a ticket with one, changing a workspace's title or key, making a workspace for a checkout of the host that has none, and starting the document of one that has none yet. The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change the vm of a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` ``a machine cannot create a workspace (`runy workspace create`): do it on the host`` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
+- (Unreleased) While its pipeline has stages, a vm moves a ticket that the pipeline holds for it only with `runy ticket mv <ticket> next` and `back`. `next` is for a stage with an agent, `back` for a stage that has `back`. A move to a column is refused with the commands to use: ``DSK-57 moves by the stages of tickets: `runy ticket mv DSK-57 next` (to Human Review)``.
 - The CLI in a vm refuses `runy workspace create`, `trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
 - Errors that start with `this vm keeps no workspace documents (its board is the host's), and `: `the host's runy <version> does not serve them to its machines: upgrade runy on the host`; `it has no link to the host: <path> is missing; the vm needs `daemon: true` on the host`; `the host could not be asked: <why>`. A machine that is not a vm gets `the host does not serve its workspace documents to this machine`.
 
@@ -472,6 +491,7 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - A ticket opens as its own page, at `/board/<workspace>/<identifier>`. Other forms that name the ticket are replaced by the identifier. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with an Add sub-ticket button that opens the composer, the tickets that mention this one under Mentioned in when there are any, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, (Unreleased) VM, links, holder and creator. The description is edited in place and saved when the editor is left, and an archived ticket's description is read only; see [The editor](#the-editor). Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
 - (Unreleased) A ticket card with a `vm` link shows a small server mark, whose tooltip names the vm.
 - (Unreleased) A card shows the name of the pipeline its ticket names, in the row of its labels; the computer is in the tooltip.
+- (Unreleased) A card names the stage of its ticket after the pipeline.
 - Undo and redo, a command menu and keyboard shortcuts are available.
 - The board shows how many pages have it open. It does not show who they are.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
@@ -479,6 +499,14 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 ### The Pipeline property
 
 (Unreleased) The ticket page's Pipeline property, beside VM, shows the ticket's `pipeline` link and changes it. The picker offers this computer's routing pipelines, each with its number of vms or `stopped`, those the other computers publish in the document, each with `on <computer>`, and None. While a pipeline holds the ticket for a vm the picker's entries are off, and it says which vm holds the ticket. A routed ticket's vm is shown as `dsk-57 (routed)`. The board marks a ticket that several routing pipelines select.
+
+### The Stage property
+
+(Unreleased) The ticket page's Stage property shows the stage and, for a ticket that was sent back, `Sent back from <stage>`. It is there for an open ticket that is in a stage or that its pipeline holds. The picker lists the stages in order. One behind a missing approval is off and says what it needs.
+
+### Stages on the Factory page
+
+(Unreleased) A pipeline with stages is drawn as them, after the columns its tickets are taken from. Each heading says who acts: the agent, `you approve <artifact>`, or `waits for <pipeline>`. A ticket says how long it is in the stage and whether it was sent back. A ticket with no stage stands in the first stage of its column. A pipeline without stages is drawn as the columns of the board.
 
 ### The VM property
 
