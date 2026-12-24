@@ -351,6 +351,16 @@ In the version the comment was made on, a place outside its lines does not count
 
 Not placed in another version are: words that were changed, words that are there several times while the text around them changed, and what is in the source and is not read, such as the address of a link, the fence of a code block or a comment in HTML.
 
+### Stacks
+
+(Unreleased) A version of an artifact may be a stack: a diff of 2 to 20 commits with a layer for each, the first commit first. Each layer has its own diff, comments and verdict, and the version has the diff of them all. The artifact is approved when every layer is, and changes are requested when they are of one. A verdict that names no layer is on all of them.
+
+- A layer is known by its commit's title. In a new version it keeps a person's approval while it changes the same lines of the same files, wherever a rebase moved them and whatever the order of the layers.
+- A layer that changes something else asks for a review again, unless `--keep-approval` says why not. A new or renamed one always asks.
+- An approval does not pass between a stack and a single diff.
+- A verdict on a layer of an earlier version counts for the latest when the layer changes the same in both, and is refused otherwise.
+- An older runy shows a stack as a version that needs a newer one, and never as approved. Upgrade the file host first: an older one does not know that the layers refer to their files, see [Deleting files](#deleting-files).
+
 ### Limits of artifacts
 
 A workspace holds at most 5,000 artifacts that are not removed. An artifact has at most 200 versions and 2,000 comments, and a ticket at most 50 artifacts attached. An update from a paired computer that is far over them is refused, as for tickets.
