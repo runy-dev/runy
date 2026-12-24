@@ -387,6 +387,7 @@ With `--format json`, a ticket has `"ready"`, `"open_blockers"`, `"holder"?`, `"
 ```sh
 runy artifact add <PATH> [--ticket <TICKET>] [--name <NAME>|--artifact <ARTIFACT>] [--note <TEXT>] [--keep-approval <WHY>] [--as <NAME>]
 runy artifact add --diff <BASE>..<HEAD> [--omit <PATTERN>]... [--ticket <TICKET>] [--name <NAME>|--artifact <ARTIFACT>] [--note <TEXT>] [--keep-approval <WHY>] [--as <NAME>]
+runy artifact diff <BASE>..<HEAD> [--omit <PATTERN>]...
 runy artifact ls [--ticket <TICKET>|--unattached] [--review] [--all]
 runy artifact show <ARTIFACT> [--ticket <TICKET>]
 runy artifact get <ARTIFACT> [--ticket <TICKET>] [--version <N>|--approved] [-o <PATH>|-o -]
@@ -403,6 +404,7 @@ All take `-w`, `-m` and `--host` as `runy ticket` does, and all but `get` take `
 
 - `add` adds the file as a new artifact, or as the next version of the artifact of that name on the ticket, or of `--artifact`. `--name` is the name to use in place of the file's. Without a ticket the artifact is attached to none. It prints `DSK-12 plan.md v1 (<id>) review requested`, and on standard error every other ticket that has the artifact attached and who holds it: `also attached to DSK-14 Clean up, held by agent:codex@desk`.
 - (Unreleased) `add --diff` adds the changes of `HEAD` since it left `BASE`, as `change.diff` unless named. It runs git in the current repository with a fixed output, whatever git is configured to: 10 lines of context, renames found, binary files by name only, submodules in short form. The content of files marked `linguist-generated` in the head's `.gitattributes`, or matching `--omit`, is replaced by the line `Content left out (generated): 12 lines added, 3 removed`, with `(--omit)` for the latter. An empty diff, an unknown commit, a folder outside a repository and a diff over the file limit are refused.
+- (Unreleased) `diff` prints the text `add --diff` makes of the same commits and patterns, byte for byte, and adds nothing. It asks no daemon. The sha256 of `diff <base>..<head>` with a version's recorded commits is that version's `sha256`, unless `--omit` was used or the text was not made by `add --diff`.
 - (Unreleased) `add --keep-approval` keeps the approval of the version before, see [workspaces.md](workspaces.md#the-review).
 - `ls` lists the workspace's artifacts: id, name, latest version, state, open comments and tickets. `--review` selects those waiting for a verdict. `--all` includes removed ones.
 - `show` prints the state, the tickets, the number of open comments, the versions, each with its author, time, size, note and whether it is a text or a file, and the open comments as `comments` prints them.
