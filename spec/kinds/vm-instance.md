@@ -34,6 +34,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `hooks.create` | `[]` | shell commands run inside the machine once it first runs |
 | `hooks.start` | `[]` | shell commands run inside the machine after every start |
 | `hooks.remove` | `[]` | shell commands run inside the machine before it is deleted |
+| `hooks.release` | `[]` | (Unreleased) shell commands run inside the machine when the group of a slot of a pipeline's pool is over, see [pipeline.md](pipeline.md#the-pool). In any other vm nothing runs |
 | `ssh` | off | `true` or `{ user, keys }`: authorize keys and start sshd |
 | `daemon` | `false` | link to the runy daemon inside the machine. Needs `runy: true` |
 | `routes` | all with `daemon: true`, none without | the guest's `port` resources the proxy routes. An explicit selection needs `daemon: true` |
@@ -213,6 +214,9 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | `kept` | (Unreleased) `{ until }` while a person keeps the vm awake (`until` unix ms, `null` until released), else `null` |
 | `pipeline` | (Unreleased) `{ id, state, note }` of the pipeline the spec names: `running`, `stopped` or `missing`, with `note` saying what that means for the vm (`pipeline tickets is not declared: never sleeps`), else `null` |
 | `note` | (Unreleased) a remark that is no error, such as that the vm ran an earlier list of its pipeline's create hooks, else `null` |
+| `blocked` | (Unreleased) `{ why, since }` of a slot of a pool whose machine cannot be made now |
+| `release` | (Unreleased) `{ run, state, error }`, the last run of the release hooks: `running`, `passed` or `failed` |
+| `lease` | (Unreleased) of a machine billed by the started hour: `paid_until` (unix ms) and `stand_in` (it is not of the first type of its list), each `null` when not known. Absent for a driver that does not bill so |
 | `agent` | (Unreleased) `{ id, pipeline, note }` for a vm whose pipeline delivers its agent, see [pipeline.md](pipeline.md#an-agent-the-hub-delivers): the agent's id in the vm, the pipeline as `<namespace>/<name>`, and `note`, which is ``agent declared in the vm's files`` when a file of the vm's workspace declares that id and is the one that runs, else `null`. `null` for any other vm |
 | `reach` | (Unreleased) the entries of `reach` with their state and counters, see [The status and the CLI](#the-status-and-the-cli); `[]` without any |
 | `held` | (Unreleased) `{ keys, since, waits }` while a change of an inherited layer waits: the keys that changed, since when (unix ms), and `waits`, which is `idle`, `idle (<what keeps the vm busy>)` such as `idle (agent running)`, or `recreate` (with both kinds held, `idle` until the idle ones are taken), see [Held changes](#held-changes). Else `null` |

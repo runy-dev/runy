@@ -43,8 +43,10 @@ spec:
 | `group` | none | (Unreleased) a constant group, or `{ by: <expression> }`: the pipeline routes, see [Routing](#routing). It needs `agent` |
 | `max_vms` | required with `group` | (Unreleased) the most vms a routing pipeline keeps. A whole number, 1 or more |
 | `retire` | `1d` | (Unreleased) with `group`, how long a vm the pipeline made may have no item, once its last item left while still open, before it is deleted: a number with `s`, `m`, `h` or `d`, or `never`. A vm whose last items closed does not wait for it, see [Retiring](#retiring) |
+| `pool` | none | (Unreleased) the vms the pipeline makes serve one group after another, see [The pool](#the-pool). `{ min }`. It needs `group: { by }` and an `agent` the hub delivers |
+| `pool.min` | `0` | (Unreleased) how many machines it keeps without work. A whole number, 0 to `max_vms` |
 
-A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. (Unreleased) So are a `feed` that is not a mapping, a key of it the [feed table](#its-feed) does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and, without `group`, a task feed that more than one declared vm names. (Unreleased) For routing: a `group` that is neither a string nor `{ by }`, an expression that does not parse, holds `${` or throws a `ReferenceError` on sample items (a ticket with a parent, one without, and a task item when the feed is a task), `feed.board` keys not in the [filter table](#selecting-tickets), a `columns` entry that names a column of a kind other than `ready`, `group` without `max_vms` (``pipeline tickets: `group` needs `max_vms`, the most vms it keeps (for instance `max_vms: 4`, twice `awake: 2`)``), `max_vms` or `retire` without `group`, a `max_vms` that is not a whole number of 1 or more, a `retire` that does not parse, and a template or `vm` that gives `persistent: true` (``pipeline tickets: a vm it makes would be persistent and could never be retired; drop `persistent` from the template devbox or the pipeline's vm``). Another exception of the expression is a warning, as is reading a field the item does not have (``group: `item.id` is not a field of a ticket; route by `item.key` ``) and a workspace or column the board does not have. So is an `agent` of another form: `` `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket, it writes the form it was given (`integrator/integrator`). An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`. (Unreleased) For `agent` as a mapping the errors are those of [its checks](#checks-of-a-delivered-agent). The workspace is not a key: a pipeline belongs to its checkout, as its vms do.
+A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. (Unreleased) So are a `feed` that is not a mapping, a key of it the [feed table](#its-feed) does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and, without `group`, a task feed that more than one declared vm names. (Unreleased) For routing: a `group` that is neither a string nor `{ by }`, an expression that does not parse, holds `${` or throws a `ReferenceError` on sample items (a ticket with a parent, one without, and a task item when the feed is a task), `feed.board` keys not in the [filter table](#selecting-tickets), a `columns` entry that names a column of a kind other than `ready`, `group` without `max_vms` (``pipeline tickets: `group` needs `max_vms`, the most vms it keeps (for instance `max_vms: 4`, twice `awake: 2`)``), `max_vms` or `retire` without `group`, a `max_vms` that is not a whole number of 1 or more, a `retire` that does not parse, and a template or `vm` that gives `persistent: true` (``pipeline tickets: a vm it makes would be persistent and could never be retired; drop `persistent` from the template devbox or the pipeline's vm``). Another exception of the expression is a warning, as is reading a field the item does not have (``group: `item.id` is not a field of a ticket; route by `item.key` ``) and a workspace or column the board does not have. So is an `agent` of another form: `` `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket, it writes the form it was given (`integrator/integrator`). An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`. (Unreleased) For `agent` as a mapping the errors are those of [its checks](#checks-of-a-delivered-agent). The workspace is not a key: a pipeline belongs to its checkout, as its vms do. (Unreleased) So are, for `pool`: a `pool` with a constant `group` (`` `pool` needs `group: { by: <expression> }`: with a constant group the pipeline has one vm, which nothing else could use ``), one without `agent: { template }` (`` `pool` needs `agent: { template: <name> }`: an agent of the vm's own files keeps its conversation from one group to the next ``), a key of it other than `min`, and a `min` that is no whole number from 0 to `max_vms`.
 
 ## Its vm settings
 
@@ -89,10 +91,13 @@ spec:
 | `namespaces` | the namespaces the guest daemon enables, see [vm-instance.md](vm-instance.md#daemon) |
 | `hooks.create` | run once per vm, see [vm-instance.md](vm-instance.md#create-hooks-of-a-pipeline) |
 | `hooks.start`, `hooks.remove` | run after the template's |
+| `hooks.release` | (Unreleased) run in a vm of [the pool](#the-pool) when its group is over, after the template's |
+| `hetzner.server_type` | (Unreleased) the server types of its vms, over the template's `hetzner` block, whose other keys stay. Nothing to a vm of another driver |
 | `routes`, `metrics`, `journal`, `egress`, `branchable`, `persistent` | as an instance's |
 
 - `template`, `pipeline`, `branch`, `from` and `pack` are refused, an error that makes the pipeline invalid: `` `vm.<key>` is not for a pipeline to set: it makes a vm a pipeline's, or another kind of vm; a pipeline's vm sets `memory`, `cpus`, ... ``.
-- A key of a vm that only a template or a single vm gives (`driver`, `image`, `cmd`, `user`, `workdir`, `net`, `ports`, `volumes`, `storage`, `stop_timeout`, `runy`, `ssh`, `daemon`, `workspaces`, `machine`, `smolvm`, `smolcloud`, (Unreleased) `hetzner`) is ignored with a warning on the pipeline: `` `vm.volumes` is ignored: it comes from the template devbox; a pipeline's vm sets `memory`, `cpus`, `env`, ... ``, and for `machine` `` `vm.machine` is ignored: each vm names its own machine ``.
+- A key of a vm that only a template or a single vm gives (`driver`, `image`, `cmd`, `user`, `workdir`, `net`, `ports`, `volumes`, `storage`, `stop_timeout`, `runy`, `ssh`, `daemon`, `workspaces`, `machine`, `smolvm`, `smolcloud`) is ignored with a warning on the pipeline: `` `vm.volumes` is ignored: it comes from the template devbox; a pipeline's vm sets `memory`, `cpus`, `env`, ... ``, and for `machine` `` `vm.machine` is ignored: each vm names its own machine ``.
+- (Unreleased) Another key of `hetzner` is ignored with a warning: `` `vm.hetzner.location` is ignored: it comes from the template devbox; a pipeline's vm sets `hetzner.server_type` alone ``.
 - Any other key is an error that makes the pipeline invalid: `` `vm.hook` is not a key of a vm ``.
 - A literal value of the wrong type in a key it takes is an error on the pipeline with the key's path (`vm.secrets[1] (must be a mapping, found 3)`). The rules a value has to meet once rendered (a namespace name, a grant entry) are reported by each vm that takes it.
 
@@ -117,7 +122,7 @@ A vm's spec is made of three layers, in order: the template, the pipeline, the v
 | `secrets`, `tasks`, (Unreleased) `reach` | entry by entry, by the resource an entry names; a later layer's entry for the same secret, task or port replaces the earlier one whole, the others are kept. An instance that should only read a port its template lets it write writes an entry for that port with `methods: [GET, HEAD]`. Aliases are checked for clashes after the merge |
 | `contexts`, `namespaces` | the latest layer that sets the list replaces it whole |
 | `hooks.create` | the pipeline's alone: a template's create hooks are its build's, and an instance does not set hooks |
-| `hooks.start`, `hooks.remove` | appended: the template's, then the pipeline's |
+| `hooks.start`, `hooks.remove`, (Unreleased) `hooks.release` | appended: the template's, then the pipeline's |
 
 Grant entries are matched by the resource they name once each is read in its own layer's namespace, not by how they are written. No layer takes away a grant of an earlier one: a grant that not every vm of a template should have belongs on the pipeline or the vm.
 
@@ -564,6 +569,30 @@ A vm the pipeline made is deleted once its group has no item: at once when its i
 
 `runy vm rm --purge` of a vm whose group still has items deletes it all the same: its takes are released as `abandoned`, those in a column the pipeline takes tickets from are selected again, and the group gets a new vm when a slot is free. The others wait for a person to move them there. Without `--purge` it is refused while it holds a ticket that is not closed.
 
+### The pool
+
+Unreleased (nightly). See [0021](../../proposals/0021-vm-pool.md).
+
+With `pool`, the vms the pipeline makes are slots: `<pipeline>-<n>`, the lowest number that is free. A slot serves one group at a time and is not deleted when that is over. Declared vms, vms of `runy vm run --ticket` and vms the pipeline made without a `pool` are no slots and keep the rules above. All of them count towards `max_vms`.
+
+| `slot.state` | meaning |
+|---|---|
+| `idle` | clean, without a group. Only such a slot gets one |
+| `starting` | it has a group. Its machine is started again, and its start hooks run with the group's env |
+| `serving` | its agent is told its items |
+| `releasing` | its group is over. The release hooks run |
+| `clearing` | they passed. Its agent is taken away, with its conversation |
+| `unclean` | they failed. It waits for a person |
+
+- **Release.** Where the pipeline would [retire](#retiring) the vm, it releases the slot. `hooks.release` run in the machine with the vm's env, `RUNY_RELEASE` (`closed`: its last items closed; `left`: its last item left open) and `RUNY_RELEASE_WHY`, within 10 minutes in all. Then the agent is taken away, and the vm loses its `group`, `RUNY_GROUP`, `RUNY_TICKET`, `RUNY_TICKET_ID` and `RUNY_TICKET_BRANCH`.
+- **Again.** Hooks that were cut short, by a stopped or upgraded daemon, run again from the first one, possibly while the earlier run still ends in the machine.
+- **Assignment.** A waiting group gets an idle slot before a vm is made for it, and before a slot whose machine cannot be made yet: a machine that is ready first, one of the first server type before another.
+- **Unclean.** Hooks that fail or do not end in time leave the slot `unclean`: it keeps its env and its agent, has no group, gets none, and is never deleted by the pipeline, also when `pool` is taken out. `runy signal pipeline/<name> '{"pool":{"retry":"<vm>"}}'` runs the hooks again, `'{"pool":{"clear":"<vm>"}}'` takes it as clean, and `runy vm rm` deletes it. Each is refused for a vm that is no unclean slot: `pool: tickets-1 is serving, not unclean`.
+- **The floor.** `pool.min` machines are kept, whatever the feed selects. Busy, idle and unclean slots count. A machine that cannot be made is tried again about once a minute, and the wait does not grow. This holds for the machine of every slot, also of one a group waits for.
+- **Above it.** An idle slot above `min` is deleted after `retire`; one whose machine is billed by the started hour, in the last 10 minutes of an hour.
+- **Server types.** Of a list, the first type is the preferred one: `min` counts and is filled with it alone. A machine of a later type is made only for a group that waits. It serves group after group, and is deleted when it is idle in the last 10 minutes of its paid hour, whatever `retire` says. A slot that does not serve is not moved to another type.
+- **Without `pool` again.** A slot is a vm the pipeline made, and is retired as one.
+
 ### What a routed vm is told
 
 A routing board pipeline tells each of its vms the tickets that are its items: those a principal of the vm holds, and those whose `vm` link names it. A routed ticket is told as `DSK-57 "..." (Ready, branch dsk-57) was routed to this vm.` A ticket that stops being the vm's item (released, stolen, closed) is told as unassigned. In every pipeline fed by the board, a ticket that is cancelled or a duplicate is told as that, so that the agent drops the work: `DSK-57 is cancelled, not done: stop working on it.` or `DSK-57 is a duplicate of DSK-12, not done: stop working on it.`
@@ -595,7 +624,7 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 
 | field | meaning |
 |---|---|
-| `summary` | what `runy ps` shows: `<n> of <limit> awake`, then how many are asleep and waiting, and `sleep off` with `sleep.after: never`. (Unreleased) With a task feed it adds the feed, `1 of 1 awake · feed 2 items, 3m ago` (`just now` under a minute), `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, or `feed running` and `feed waiting` before a first good run, and a stopped agent, `· integrator: agent failed`. With `agent` as a mapping it adds `· 1 stale agent` when a vm's conversation began with an earlier prompt. With `group` it adds `4 of 6 vms, 1 queued, 1 retained`, the retained one first when it has been retained for more than a week (`1 retained for 9d`) |
+| `summary` | what `runy ps` shows: `<n> of <limit> awake`, then how many are asleep and waiting, and `sleep off` with `sleep.after: never`. (Unreleased) With a task feed it adds the feed, `1 of 1 awake · feed 2 items, 3m ago` (`just now` under a minute), `feed failing: exit status 1 (3 runs)`, `feed blocked: <why>`, or `feed running` and `feed waiting` before a first good run, and a stopped agent, `· integrator: agent failed`. With `agent` as a mapping it adds `· 1 stale agent` when a vm's conversation began with an earlier prompt. With `group` it adds `4 of 6 vms, 1 queued, 1 retained`, the retained one first when it has been retained for more than a week (`1 retained for 9d`) (Unreleased) With `pool`, `4 of 6 vms` is followed by `1 idle` and `1 unclean`, and at the end `wants 1 more (no cx33 in stock since 14:02)`. |
 | `feed` | (Unreleased) `{ "input": "board" }`, or the task feed's state, see below |
 | `awake` | `{ limit, now }` |
 | `vms[].state` | `awake`, `sleeping` (being put to sleep), `asleep`, `waiting` (asked for, no slot yet) or `waking` |
@@ -609,8 +638,10 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].made` | (Unreleased) `true` for a vm the pipeline made |
 | `vms[].items` | (Unreleased) with `group`, the ids of its items |
 | `vms[].retires_at` | (Unreleased) unix ms of when it is retired, while its group has no item: when its last items closed, as soon as it is idle from then on, else `retire` after its last item left |
+| `vms[].slot` | (Unreleased) of a slot of the pool: `state`, `since` (unix ms), `end` (`closed` or `left`) and `why` from the release on, and `help`, how a person goes on, of an unclean one. Absent for another vm |
 | `vms[].retained` | (Unreleased) why it is retained past `retires_at` (a ticket that is not closed holds it), and since when, else `null` |
 | `queued` | (Unreleased) `[{ group, items, since, reason }]`, the groups waiting for a vm |
+| `pool` | (Unreleased) with `pool`: `min`, `machines` (made), `idle`, `unclean`, `queued`, and `wants`, `{ count, why, since }`: the machines it would have now and has not, or `null`. `since` is `null` when it is not waited for something outside |
 | `held_elsewhere` | (Unreleased) the selected tickets held by someone else, with the holder |
 | `conflicts` | (Unreleased) the tickets another routing pipeline of this hub selects too |
 | `unrouted` | (Unreleased) the items whose group could not be read, with why |

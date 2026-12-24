@@ -58,6 +58,9 @@ and those the event adds:
 | `left` | an item is no longer the vm's | `how`: `done`, `cancelled`, `duplicate`, `archived`, `released`, `taken_over`, `regrouped`, `gone` or `unrouted`; `by`; `of`: the original of a duplicate |
 | `retained` | the vm would be retired and something holds it. Once per reason | |
 | `retired`, `retire_failed` | the pipeline deleted the vm, or could not | `cause`: `closed`, `empty` or `room` |
+| `assigned` | a slot of a [pool](0021-vm-pool.md) serves a group from now on | |
+| `releasing`, `released` | a slot's group is over and its release hooks run; it is clean and waits for a group | |
+| `unclean` | its release hooks failed, and it waits for a person | |
 | `vm_gone` | the vm is no longer the pipeline's, by someone else's hand | |
 | `feed_read` | a feed run listed something else than the last good one, or was the first good one after a failure | `run`, `count`, `took_ms` |
 | `feed_failed`, `feed_blocked` | a feed run failed, or cannot start. Once per reason | `run` |
