@@ -523,6 +523,7 @@ A description saved in the console is the change from the text as it was when ed
 - Each file is sent to the workspace's file host through this computer's daemon, at most two at a time, with its name, its size and a cancel button. A failure shows the daemon's message with a retry. A file over 50 MiB, and an empty one, is refused before it is sent.
 - The reference is inserted at the caret, or appended.
 - A comment shows the images it refers to in place and other files as chips with a download link. The description shows its files in its text only, as images and chips. A removed file shows as removed. The properties list every file the ticket refers to.
+- (Unreleased) Two or more images that follow each other, with only spaces or line breaks between them, stand side by side in a grid of as many columns as fit, two on a phone. A single image shows as before.
 - The first upload says which computer now stores the workspace's files, with a link to the settings.
 - The Files section of the settings shows the usage, the list of files with the tickets that refer to them and a button that copies a reference, and the command that removes a file. A page cannot remove files.
 
