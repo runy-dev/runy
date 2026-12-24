@@ -638,14 +638,16 @@ spec:
 | `name` | required | what the document and the commands call the stage: 1 to 63 ASCII letters, digits, `-` and `_`, unique in the pipeline. `next` and `back` are refused |
 | `title` | the name | what people read |
 | `status` | required | the column its tickets are in: `doing`, `review`, or the id or the title of a column of one of these kinds |
-| `agent` | none | the agent that works in it, `{ template: <name> }` with the keys of [an agent the hub delivers](#an-agent-the-hub-delivers) |
+| `agent` | none | the agent that works in it, `{ template: <name> }` with the keys of [an agent the hub delivers](#an-agent-the-hub-delivers) and `fresh` |
+| `agent.fresh` | `false` | `true` begins a new conversation each time a ticket comes into the stage, see [Several agents](#several-agents) |
 | `approve` | none | the name of an artifact of the ticket. A person has to approve its latest version before the ticket goes on |
 | `back.to` | none | the name of an earlier stage, where a ticket goes when it is sent back |
+| `back.rounds` | none | how often the stage's agent may send a ticket back before a person decides, 1 to 100. Only for a stage with an `agent` |
 | `waits` | none | the pipeline that acts there from outside, `<name>` or `<namespace>/<name>`. It is only shown |
 
 A stage has at most one of `agent`, `approve` and `waits`. A stage with none of them is one where a person acts.
 
-Exactly one stage of a pipeline has an `agent`. `agent` beside `stages` is an error. `agent.fresh` and `back.rounds` are reserved and refused as not supported yet.
+At least one stage of a pipeline has an `agent`, and each stage has an agent of its own: two stages with the same agent are an error. `agent` beside `stages` is an error.
 
 The stages of one column follow each other: a stage of another column cannot be between them, because a ticket that is moved by hand to a column goes into the first stage of that column.
 
@@ -667,11 +669,48 @@ An artifact with that name must be attached to the ticket. When several have it,
 
 A stopped pipeline moves nothing. Its stages stay published, and people can still move its tickets by them.
 
+### Several agents
+
+(Unreleased) When several stages have an `agent`, the hub delivers all of them into the ticket's vm, into the same first workspace. They share its files, so what one agent left there is what the next one finds.
+
+```yaml
+stages:
+  - { name: work, title: Work, status: doing, agent: { template: coder } }
+  - name: agent-review
+    title: Agentic Review
+    status: doing
+    agent: { template: reviewer, fresh: true }
+    back: { to: work, rounds: 2 }
+  - { name: approval, title: Human Review, status: review, approve: change.diff, back: { to: work } }
+  - { name: merge, title: Ready to Merge, status: review, waits: landing, back: { to: work } }
+```
+
+**Who is told.** A message about a ticket goes to the agent of the stage the ticket is in. In a stage without an agent it goes to the agent of the stage `back` names, else to the nearest agent before it. An agent hears nothing of a ticket while it is another agent's. When the ticket comes to it again, one message says what changed since it was told last.
+
+**Who moves it.** An agent moves a ticket with `next` and `back` only while it is in that agent's stage, or in a stage without an agent that belongs to it by the rule above. It writes under its own name, with `--as <agent>`. Another name, or none, is refused: `DSK-57 is in Agentic Review, where it is for the agent reviewer to move, not for coder: an agent writes under its own name with --as`. The board knows an agent only by the name it gives. The agents of one vm have the same rights there, so this keeps agents from moving a ticket by mistake and is no protection against one that writes under another's name.
+
+**An agent's review is advice.** The agent writes comments and moves the ticket. It sets no review state, and nothing it does counts as the approval that `approve` asks for.
+
+**A new conversation.** With `fresh: true` the agent remembers nothing of the ticket's earlier rounds except what is on the ticket and in the files. The new conversation begins with the message that the ticket came into the stage, and later messages of the same round go on in it. An agent that still works ends its turn first. `limits.turns` and `limits.budget_usd` count from zero in the new conversation, so they are limits for one round. The lines of the earlier conversations stay in the agent's log, before a line that says that a new one begins.
+
+**Rounds.** The first time a ticket comes into the stage is round 1. With `rounds: 2` the agent can send a ticket back twice. The third time its `back` is refused: `DSK-57 went back from Agentic Review 2 times already: a person decides now. Comment on what is still open, and move it on with runy ticket mv DSK-57 next`. When a person sends the ticket back, from any stage, the count starts again.
+
+**When an agent cannot go on.** An agent that failed, reached a limit, or ended its turn and left a ticket in a stage that has `back`, does not move the ticket. The vm's `stuck` says so, the pipeline comments on the ticket once, and the console counts it in `need you`. A person restarts the agent, comments, or moves the ticket on with `next`. A stopped agent does not keep the others from their work.
+
+**The vm.** It is active while any of its agents works, and goes to sleep only when all are idle. A pool gives a vm to the next ticket once every delivered agent of the ticket before is gone, with its conversation.
+
+(Unreleased) In a pipeline with several agents the commands in a message carry the agent's name. In a stage with `back` the message has both ways on:
+
+- `It is yours to work on. When it is ready to go on (to Human Review): runy ticket mv DSK-57 next -w ws_... --as reviewer`
+- `To send it back to Work, round 1 of 2: runy ticket mv DSK-57 back -w ws_... --as reviewer`
+
 ### When the stages change
 
 A ticket keeps its stage by name. When its stage has another column now, the ticket moves to that column. When its stage is gone, the ticket goes to the next stage of the old list that the new one still has.
 
 A pipeline may go from `agent` to `stages`, and back, while its vms work. With the same agent template each vm keeps its machine, its agent and the conversation. A ticket in work gets the first stage of its column, and one in a column without a stage none. Without `stages` a ticket's stage no longer counts.
+
+An agent that a running vm has stays with its conversation when another stage with an agent is added or taken out. A new agent is delivered at once and is told of tickets that come into its stage. An agent whose stage is gone is taken away when the vm is idle. A ticket that was in that stage goes to the next stage of the old list that the new one still has, as described above.
 
 ## The limit
 
@@ -763,6 +802,8 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 The journal has one line per decision: `<vm> asleep after 30m idle (pause, 3s)`, `<vm> woken: a page on <name>`, `<vm> put to sleep for <waker> (idle 12m)`, `<waker> waits: 2 of 2 awake and active`, and `putting <vm> to sleep failed: <reason>`.
 
 (Unreleased) `spec.stages` is shown as declared. `route_error` also says what is wrong with a stage.
+
+(Unreleased) `vms[].agents` is there for a pipeline with several agents. It has one entry per agent: `name`, `stage`, `tickets` (those that are its now), `state`, `pending`, `delivered`, `error`, `stuck` and `agent_from`. `vms[].agent`, `stuck` and the others beside it are those of the vm as a whole.
 
 ## Its life
 

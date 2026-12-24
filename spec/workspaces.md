@@ -141,6 +141,10 @@ The column says where a ticket is. The stage counts only while the ticket names 
 
 A person moves a ticket to any stage, with `runy ticket mv`, the picker on its page, or by its column. A stage behind an approval that is missing is refused: `DSK-57 needs change.diff approved first`. A move to a column whose first stage is behind a missing approval is written, and the daemon sends the ticket to the approval.
 
+(Unreleased) A published stage can have `rounds`, the number of `back.rounds`.
+
+(Unreleased) The value of `stage` can have `rounds`, a map from the name of a stage that counts rounds to how often the ticket came into it. It is kept while the ticket is back in the earlier stage. It is written anew when a person sends the ticket back.
+
 ### Ticket identifiers
 
 (Unreleased) A ticket is shown everywhere as `<KEY>-<number>`, for example `DSK-12`: on the command line, on the board, on the ticket page and in messages. `<KEY>` is the workspace's key and `<number>` is the ticket's number.
@@ -504,9 +508,13 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 
 (Unreleased) The ticket page's Stage property shows the stage and, for a ticket that was sent back, `Sent back from <stage>`. It is there for an open ticket that is in a stage or that its pipeline holds. The picker lists the stages in order. One behind a missing approval is off and says what it needs.
 
+(Unreleased) Below the stage the property names the agent that works in it and the round: `reviewer works in it, round 2 of 2`, or `its 2 rounds are used up`. The picker names the agent of each stage.
+
 ### Stages on the Factory page
 
 (Unreleased) A pipeline with stages is drawn as them, after the columns its tickets are taken from. Each heading says who acts: the agent, `you approve <artifact>`, or `waits for <pipeline>`. A ticket says how long it is in the stage and whether it was sent back. A ticket with no stage stands in the first stage of its column. A pipeline without stages is drawn as the columns of the board.
+
+(Unreleased) A card says the round of its ticket. The state on it is that of the stage's own agent, and the details list every agent of the vm. A stage that waits for a pipeline names it without its namespace where only one pipeline is called so.
 
 ### The VM property
 

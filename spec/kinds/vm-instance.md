@@ -232,6 +232,8 @@ The daemon polls the machine every 5 seconds and publishes again when `state`, `
 
 The workload's output is streamed to the resource's journal from each start on: a restart does not replay the lines of the previous run.
 
+(Unreleased) `agents` lists the agents the hub delivers when there are several, each with `id`, `pipeline` and `note`. `agent` is the first of them.
+
 ## Ensure
 
 The machine is brought up in the background, never inside `apply`.

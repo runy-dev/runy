@@ -134,6 +134,8 @@ Unreleased (nightly).
 
 Any other signal is an error.
 
+(Unreleased) `{ "send": { "text": "...", "fresh": true } }` begins a new conversation with the text. Turns, cost and failures count from zero. The log keeps the lines of the conversation before.
+
 ## Journal
 
 One line for each message, each text of the agent, each tool with its input and its outcome, each refusal, and each start and end. The field `who` is `user`, `assistant`, `tool` or `system`, and `turn` is the number of the turn. A text is cut at 8 KiB. The journal keeps the last 10 000 lines. The agent's reasoning and what its program writes to stderr are lines at the level `debug`.
