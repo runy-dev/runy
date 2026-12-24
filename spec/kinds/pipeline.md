@@ -508,14 +508,22 @@ A board pipeline with `group` selects the tickets it routes. `feed.board` is `tr
 | `workspace` | the workspace of the pipeline's checkout | the workspace whose board is read, by name or id, as `-w` takes it. Which hub takes a ticket is decided by claims, see [Taking a ticket](#taking-a-ticket) |
 | `labels` | `[]` | labels a ticket must all have |
 | `columns` | every column of kind `ready` | the columns a ticket must be in, by id or title. A column of another kind is refused |
+| `assigned` | `false` | (Unreleased) `true`: only the tickets whose `pipeline` link names this pipeline. Refused together with `labels` |
 
-A ticket is selected when the board calls it ready (in a column of kind `ready`, not archived, no holder, no open blocker), it is in one of `columns`, it has every label, and its group is not `null`. A ticket that a vm's principal created is not selected until a principal that is not a vm's has moved it or changed its labels: a vm does not hand work to the pipelines.
+A ticket is selected when the board calls it ready (in a column of kind `ready`, not archived, no holder, no open blocker), it is in one of `columns`, it has every label, and its group is not `null`. A ticket that a vm's principal created is not selected until a principal that is not a vm's has moved it, changed its labels or named its pipeline: a vm does not hand work to the pipelines.
 
 A ticket's `pipeline` link (see [workspaces.md](../workspaces.md#a-tickets-pipeline)) only selects: a ticket that names a pipeline is selected by that pipeline without its labels, and by no other, and it obeys the same column rule.
 
+(Unreleased) With `assigned: true` the pipeline selects no ticket that names no pipeline, so it is in no conflict with another over one. `columns` and `workspace` keep their meaning. `runy check` reports `assigned` with `labels` as ``` `feed.board.assigned` takes only the tickets that name the pipeline, so `feed.board.labels` selects none: keep one of the two ```.
+
+```yaml
+feed:
+  board: { assigned: true }
+```
+
 ### Taking a ticket
 
-The pipeline takes a selected ticket by claiming it for its group's vm. The claim is an ordinary [claim](../workspaces.md#claims): its principal is `agent:runy@<vm>.<host>`, its custodian is the hub, and its note is `routed by pipeline tickets`. The take is written when the group's vm exists; a group still waiting for its vm has taken nothing.
+The pipeline takes a selected ticket by claiming it for its group's vm. The claim is an ordinary [claim](../workspaces.md#claims): its principal is `agent:runy@<vm>.<host>`, its custodian is the hub, and its note is `routed by pipeline tickets`. The take is written when the group's vm exists; a group still waiting for its vm has taken nothing. (Unreleased) With the claim, in one write, the hub writes the ticket's `pipeline` link when it has none. A ticket that came to name another pipeline in the meantime is not taken.
 
 - **First wins.** On one hub a ticket held already cannot be taken. Two hubs that take one ticket before they meet both succeed locally; after they sync the earlier claim holds, and the other hub removes its own as `yielded`. Two hubs never both keep a ticket.
 - **The vm works under it.** The vm may edit, move, link and finish the ticket, and any principal of the vm may release or finish the take (`runy ticket release`, `runy ticket done`).
@@ -528,7 +536,7 @@ The pipeline takes a selected ticket by claiming it for its group's vm. The clai
 
 **Several pipelines.** A ticket that two or more routing pipelines of one hub select, and that names none of them, is taken by none: each pipeline's status lists it under `conflicts`, and `runy ticket show` says ``selected by the pipelines tickets and review on desk: name one with `runy ticket link DSK-57 --pipeline <name>` ``. A hub counts the routing pipelines of a workspace across all its checkouts: when two checkouts of one workspace declare a routing pipeline of the same name, the one in the checkout registered first routes, and the other shows ``pipeline tickets does not route: checkout <name> on this hub routes this workspace with a pipeline of the same name``.
 
-**When the pipeline stops.** A pipeline that is stopped, or whose namespace is disabled, keeps the takes it made: its vms go on working. It takes nothing new, makes no vm and retires none. A pipeline that is removed, or loses its `group`, releases its takes with the outcome `unrouted`. The vms it made stay, shown as ``made by pipeline tickets, which no longer routes``, until a person deletes them.
+**When the pipeline stops.** A pipeline that is stopped, or whose namespace is disabled, keeps the takes it made: its vms go on working. It takes nothing new, makes no vm and retires none. A pipeline that is removed, or loses its `group`, releases its takes with the outcome `unrouted`. The vms it made stay, shown as ``made by pipeline tickets, which no longer routes``, until a person deletes them. (Unreleased) The tickets it took keep their `pipeline` link, whether it is stopped, loses its `group` or is removed. While it is so, a ready ticket that names it is taken by no pipeline, and the console says why.
 
 **When `group` changes.** A held ticket stays with the vm that holds it. Only tickets not yet taken fall into their new groups.
 

@@ -56,6 +56,8 @@ A column is named in a command by its id, its title or its kind. A kind names th
 
 Editing columns and labels is not built.
 
+(Unreleased) The document also holds the routing pipelines that the daemons publish, under `board.pipelines`, by the link that names each: `pipelines: { "tickets@desk": { at } }`, where `at` is when the entry was written (unix seconds). A daemon writes the entries of its own computer and no others. A reader leaves out an entry whose key is not a whole pipeline link or whose value is of another shape, ignores keys of an entry it does not know, and reports no problem for either. A runy that does not know `board.pipelines` reads and writes the document as before and keeps it. A console page does not write it: a page's update that does is refused.
+
 ### Tickets
 
 A ticket has:
@@ -96,13 +98,28 @@ Limits: a title is one line of at most 200 characters, a description at most 64 
 
 ### A ticket's pipeline
 
-(Unreleased) A ticket's `pipeline` link names the routing [pipeline](kinds/pipeline.md#routing) that selects it, as `<name>@<computer>` or `<namespace>/<name>@<computer>`: `tickets@desk`. The link only selects: a ticket that names a pipeline is selected by that pipeline without its labels, and by no other. It does not say which vm works on the ticket; the claim does.
+(Unreleased) A ticket's `pipeline` link names the routing [pipeline](kinds/pipeline.md#routing) that takes it, as `<name>@<computer>` or `<namespace>/<name>@<computer>`: `tickets@desk`. A ticket that names a pipeline is selected by that pipeline without its labels, and by no other. A ticket that names none is taken only by a pipeline whose filter selects it, and there is no default pipeline. The link does not say which vm works on the ticket; the claim does.
 
-- A person sets it with `runy ticket link DSK-57 --pipeline tickets` (a bare name is completed with this computer's host label; `--pipeline ''` clears it) or the console's Pipeline property. A vm cannot: ``a machine cannot change the pipeline of a ticket: do it on the host``.
+- A person sets it with `runy ticket add <title> --pipeline tickets`, `runy ticket link DSK-57 --pipeline tickets` or the Pipeline picker of the console's ticket page and composer. A bare name is completed with this computer's host label; `--pipeline ''` clears it. A vm cannot, also not on a ticket it adds: ``a machine cannot change the pipeline of a ticket: do it on the host``.
+- The hub writes it, once, when one of its pipelines takes a ticket that names none, in the same write as the claim. A ticket that a pipeline already holds and that names none gets it at the pipeline's next look. The hub never replaces a link that is there.
+- While a pipeline holds the ticket for a vm (the holder is `agent:runy@<vm>.<host>`), changing or clearing the link is refused, on the command line and in the console: ``pool-1@desk holds DSK-57 for its pipeline: release it first (`runy ticket claim DSK-57 --steal`, then `runy ticket release DSK-57`)``. Writing the link that is there already is allowed.
+- When the claim ends, the link stays. A ticket that becomes ready again goes back to the pipeline it names.
 - A link to a pipeline that has no `group`, whose feed is a task, or whose filter reads another workspace is refused when the hub that runs the pipeline writes it, and is a diagnostic on the ticket otherwise.
 - A routing pipeline takes a ticket by claiming it for a vm, see [Claims](#claims): the principal is `agent:runy@<vm>.<host>`, the custodian is the hub, and the note is `routed by pipeline tickets`. The vm then holds the ticket and may edit, move, link and finish it.
 - A ticket whose `vm` link is set is pinned to that vm and is not selected by any pipeline, whatever its `pipeline` link says. Clearing the `vm` link lets it be selected again.
 - `runy ticket show` has a line `pipeline: tickets@desk, held by its vm dsk-57`. On the hub that runs the pipeline it also says ``queued for pipeline tickets on desk: max_vms (6 of 6)`` for a ticket whose group waits for a vm, and ``selected by the pipelines tickets and review on desk: name one with `runy ticket link DSK-57 --pipeline <name>` `` for one that several routing pipelines select; the board marks such a ticket. A ticket a pipeline selects but someone else holds says so.
+
+**Publishing.** A daemon publishes in a workspace's document the pipelines that route its tickets: those with `group`, fed by the board, whose filter reads that workspace. A stopped pipeline stays published. A pipeline fed by a task is not published. The daemon compares the document with what its checkouts declare every few seconds and writes only a difference. It takes an entry out when the pipeline is gone, once every checkout of the workspace on that computer has read its files, so a daemon that is starting takes nothing out.
+
+**When the pipeline cannot take the ticket.** The console says why a ticket that names a pipeline is not taken, on the ticket's page while nobody holds it, and on the Factory page under Needs you once it is ready and nothing blocks it:
+
+| case | text |
+|---|---|
+| the pipeline is stopped, or its namespace is off | `tickets on desk is stopped: it takes nothing` |
+| its computer has no such pipeline that routes these tickets | on the page, for this computer: `This computer has no such pipeline that routes these tickets`. On Factory: `desk has no pipeline tickets that routes these tickets` |
+| its computer was not asked, and publishes none of that name | `laptop announces no pipeline tickets` |
+
+A computer that runs an older runy publishes nothing, so the last line is also said of its pipelines when they are read only from the document.
 
 A ticket is named in a command by its stable key, by its identifier in any case (`dsk-12`), by the bare number (`12`), or by the start of a stable key that only one ticket has. An ambiguous or unknown name is an error that says so.
 
@@ -422,7 +439,7 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 - `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "config": null, "written": false }`.
 - A write is recorded as the vm, `agent:vm@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`, and records a `human:` author that a vm sends as the vm: a vm cannot write as a person. `runy ticket ls --mine` in a vm lists the tickets that principal holds at this vm.
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
-- The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, (Unreleased) setting, changing or clearing a ticket's `vm` link, its own included, or its `pipeline` link, changing a workspace's title or key, making a workspace for a checkout of the host that has none, and starting the document of one that has none yet. The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change the vm of a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` ``a machine cannot create a workspace (`runy workspace create`): do it on the host`` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
+- The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, (Unreleased) setting, changing or clearing a ticket's `vm` link, its own included, or its `pipeline` link, adding a ticket with one, changing a workspace's title or key, making a workspace for a checkout of the host that has none, and starting the document of one that has none yet. The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change the vm of a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` ``a machine cannot create a workspace (`runy workspace create`): do it on the host`` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
 - The CLI in a vm refuses `runy workspace create`, `trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
 - Errors that start with `this vm keeps no workspace documents (its board is the host's), and `: `the host's runy <version> does not serve them to its machines: upgrade runy on the host`; `it has no link to the host: <path> is missing; the vm needs `daemon: true` on the host`; `the host could not be asked: <why>`. A machine that is not a vm gets `the host does not serve its workspace documents to this machine`.
 
@@ -454,13 +471,14 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - A ticket can be dragged within a column and between columns, and a new one is made in the composer, see [The composer](#the-composer). Several tickets can be selected to move or archive together. There are text and label filters and a list view. The text filter matches titles, the start of a stable key, or a whole number.
 - A ticket opens as its own page, at `/board/<workspace>/<identifier>`. Other forms that name the ticket are replaced by the identifier. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with an Add sub-ticket button that opens the composer, the tickets that mention this one under Mentioned in when there are any, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, (Unreleased) VM, links, holder and creator. The description is edited in place and saved when the editor is left, and an archived ticket's description is read only; see [The editor](#the-editor). Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
 - (Unreleased) A ticket card with a `vm` link shows a small server mark, whose tooltip names the vm.
+- (Unreleased) A card shows the name of the pipeline its ticket names, in the row of its labels; the computer is in the tooltip.
 - Undo and redo, a command menu and keyboard shortcuts are available.
 - The board shows how many pages have it open. It does not show who they are.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
 
 ### The Pipeline property
 
-(Unreleased) The ticket page's Pipeline property, beside VM, shows the ticket's `pipeline` link and changes it: a picker of this hub's routing pipelines, with None. A routed ticket's vm is shown as `dsk-57 (routed)`. The board marks a ticket that several routing pipelines select.
+(Unreleased) The ticket page's Pipeline property, beside VM, shows the ticket's `pipeline` link and changes it. The picker offers this computer's routing pipelines, each with its number of vms or `stopped`, those the other computers publish in the document, each with `on <computer>`, and None. While a pipeline holds the ticket for a vm the picker's entries are off, and it says which vm holds the ticket. A routed ticket's vm is shown as `dsk-57 (routed)`. The board marks a ticket that several routing pipelines select.
 
 ### The VM property
 
@@ -481,6 +499,8 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - Create more keeps the properties for the next ticket and clears the title and description.
 - Creating waits for the uploads to finish, and closing cancels them.
 - A board that takes no writes (a workspace in the trash, or written by a newer runy) has no openers. Its address still opens the composer, which says why a ticket cannot be created.
+
+(Unreleased) The composer has the same Pipeline picker as the ticket page. The picked pipeline is kept in the draft and with Create more.
 
 A draft is kept for each workspace in that browser only, while there is a title or a description. Closing the composer keeps it, Discard drops it and closes, and creating drops it. What the button that opened the composer sets, or the address, wins over the draft.
 
