@@ -643,7 +643,7 @@ spec:
 | `approve` | none | the name of an artifact of the ticket. A person has to approve its latest version before the ticket goes on |
 | `back.to` | none | the name of an earlier stage, where a ticket goes when it is sent back |
 | `back.rounds` | none | how often the stage's agent may send a ticket back before a person decides, 1 to 100. Only for a stage with an `agent` |
-| `waits` | none | the pipeline that acts there from outside, `<name>` or `<namespace>/<name>`. It is only shown |
+| `waits` | none | the pipeline whose turn it is there, `<name>` or `<namespace>/<name>`, see [Handing a ticket to another pipeline](#handing-a-ticket-to-another-pipeline) |
 
 A stage has at most one of `agent`, `approve` and `waits`. A stage with none of them is one where a person acts.
 
@@ -703,6 +703,44 @@ stages:
 
 - `It is yours to work on. When it is ready to go on (to Human Review): runy ticket mv DSK-57 next -w ws_... --as reviewer`
 - `To send it back to Work, round 1 of 2: runy ticket mv DSK-57 back -w ws_... --as reviewer`
+
+### Handing a ticket to another pipeline
+
+(Unreleased) A stage with `waits` hands its tickets to another pipeline for one step, such as the one that lands approved changes. The ticket stays with its own pipeline: its `pipeline` link, its claim and its vm do not change. Only the stage says that the next move is the other pipeline's.
+
+```yaml
+kind: pipeline
+name: tickets
+spec:
+  template: devbox
+  group: { by: item.key }
+  max_vms: 4
+  feed: { board: { assigned: true } }
+  stages:
+    - { name: work, title: Work, status: doing, agent: { template: coder } }
+    - { name: approval, title: Human Review, status: review, approve: change.diff, back: { to: work } }
+    - { name: merge, title: Ready to Merge, status: review, waits: ops/landing, back: { to: work } }
+```
+
+**The name.** `<name>` is a pipeline of the namespace of the pipeline that writes it, `<namespace>/<name>` one of that namespace, and `_/<name>` one of the top level. It is a pipeline of the same computer. The document has the name as it was written, and every reader completes it by this rule. A stage that names its own pipeline is an error. `runy check` warns when no pipeline of that name is declared: ``stage merge: `waits: landing`: no pipeline `_/landing` is declared, so nobody asks for its tickets``.
+
+**Asking for the tickets.** The other pipeline is not told of a ticket. It asks, for example in the task of its feed, with `runy ticket ls --waits ops/landing`. Several pipelines can wait for the same one, and their tickets are in one list. A stopped pipeline moves nothing by itself, but its tickets that wait are still in the list.
+
+**Giving the result.** The other pipeline moves the ticket with a task of the hub:
+
+- `runy ticket mv DSK-57 next --from merge` when it is done. After the last stage the ticket goes to the first column of kind `done`.
+- `runy ticket mv DSK-57 back --from merge` when it could not do it, with a comment that says why. The ticket goes to the stage `back.to` names, and its agent is told.
+
+With `--from` a ticket that somebody moved after the list was read stays where it is. No move goes past a missing approval, with `--from` or without.
+
+**After a return.** The approval of the last version still stands when a ticket comes back, so `next` alone would send the same change there again. The agent in the ticket's vm can therefore move it on only when, after the return,
+
+- there is a new version of an artifact that a stage on the way there again has in `approve`. A version that keeps the approval counts too. Or
+- a person approved that artifact again.
+
+Otherwise its `next` is refused: `DSK-57 was sent back from Ready to Merge: hand in a new version of change.diff first, or say on the ticket why nothing has to change, and a person moves it on`. This holds in every stage with an agent on the way, until a person moves the ticket on or it is in a stage with `waits` again. It holds however the ticket left the stage with `waits`, also when it was moved by its column. A person can always move the ticket on, as far as the approvals allow. Without a stage with `approve` on the way there is no such rule.
+
+For a ticket that came back from a stage with `waits` the message also says what it needs: `It came back from Ready to Merge: it goes on only with a new version of change.diff. Where nothing has to change, say on the ticket why, and a person moves it on.` It is there until the condition is met.
 
 ### When the stages change
 

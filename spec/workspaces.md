@@ -130,7 +130,7 @@ A ticket is named in a command by its stable key, by its identifier in any case 
 
 (Unreleased) The document keeps a ticket's stage as one plain value that is written whole:
 
-`stage: { of, name, column, at, by, from?, seen? }`
+`stage: { of, name, column, at, by, from?, seen?, rounds?, returned? }`
 
 - `of` is the pipeline link the ticket had, `name` the stage, and `column` the id of the column the ticket was put into with it.
 - `at` and `by` say when and by whom, as for other changes.
@@ -144,6 +144,10 @@ A person moves a ticket to any stage, with `runy ticket mv`, the picker on its p
 (Unreleased) A published stage can have `rounds`, the number of `back.rounds`.
 
 (Unreleased) The value of `stage` can have `rounds`, a map from the name of a stage that counts rounds to how often the ticket came into it. It is kept while the ticket is back in the earlier stage. It is written anew when a person sends the ticket back.
+
+- `returned` is `{ from, at }`: the name of the stage with `waits` that the ticket last came back from, and when. It is kept while the ticket goes through the stages before that one, and removed when a person moves the ticket on or it is in a stage with `waits` again. Where a writer that does not know it left it out, `from` says the same as long as it names a stage with `waits`.
+
+(Unreleased) `waits` of a published stage is the name as the pipeline's file has it. `<name>` is read in the namespace of the pipeline whose entry it is in, and the computer is the one in that entry's link.
 
 ### Ticket identifiers
 
@@ -463,6 +467,7 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
 - The host refuses, with exit 1 and nothing changed: deleting a ticket, archiving or restoring an archived ticket, (Unreleased) setting, changing or clearing a ticket's `vm` link, its own included, or its `pipeline` link, adding a ticket with one, changing a workspace's title or key, making a workspace for a checkout of the host that has none, and starting the document of one that has none yet. The messages are `a machine cannot delete a ticket: do it on the host`, `a machine cannot archive a ticket: do it on the host`, `a machine cannot change the vm of a ticket: do it on the host`, `a machine cannot change a workspace's title: do it on the host` ``a machine cannot create a workspace (`runy workspace create`): do it on the host`` and `a machine cannot start a workspace's document: do it on the host`. Each is journaled on the vm as `machine <vm> asked to <what> over the hub (<host>): refused`.
 - (Unreleased) While its pipeline has stages, a vm moves a ticket that the pipeline holds for it only with `runy ticket mv <ticket> next` and `back`. `next` is for a stage with an agent, `back` for a stage that has `back`. A move to a column is refused with the commands to use: ``DSK-57 moves by the stages of tickets: `runy ticket mv DSK-57 next` (to Human Review)``.
+- (Unreleased) `next` is refused for a ticket that was sent back from a stage with `waits`, until there is a new version or a new approval by a person, see [Handing a ticket to another pipeline](kinds/pipeline.md#handing-a-ticket-to-another-pipeline).
 - The CLI in a vm refuses `runy workspace create`, `trash`, `restore`, `sync` and `id --write`, with exit 1 and ``` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link```.
 - Errors that start with `this vm keeps no workspace documents (its board is the host's), and `: `the host's runy <version> does not serve them to its machines: upgrade runy on the host`; `it has no link to the host: <path> is missing; the vm needs `daemon: true` on the host`; `the host could not be asked: <why>`. A machine that is not a vm gets `the host does not serve its workspace documents to this machine`.
 
