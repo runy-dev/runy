@@ -2,7 +2,7 @@
 
 ## Summary
 
-An artifact is a named thing with versions that people read and judge: a plan an agent wants approved, a report, a log. It belongs to a workspace and is attached to the tickets it is for. An agent adds a plan to its ticket with one command and waits for the verdict with another. The user reads it, comments on it, and approves it or asks for changes. The agent's next version asks for a review again. Short texts are kept in the workspace's document, so they can be added and read while every other computer is away. Anything else is a file of the workspace.
+An artifact is a named thing with versions that people read and judge: a plan an agent wants approved, a report, a log. It belongs to a workspace and is attached to the tickets it is for. An agent adds a plan to its ticket with one command and waits for the verdict with another. The user reads it, comments on it, and approves it or asks for changes. The agent's next version asks for a review again. Its versions are files of the workspace.
 
 ## Motivation
 
@@ -30,9 +30,8 @@ With an artifact, `plan.md` on `DSK-12` is one thing. Its versions are kept, eac
 
 ### Where the content is kept
 
-- **A text** is kept in the workspace's document: a name ending in `.md`, `.markdown` or `.txt`, valid UTF-8, at most 256 KiB. A later version is kept as its changed lines where that is shorter. It needs no file host.
-- **Everything else** is a file of the workspace, under the rules of [proposal 0002](0002-workspace-files.md). So is a text of an artifact whose texts already take 2 MiB of the document.
-- A text stays in the history of the document after its artifact is removed, on every computer that has the workspace. Secrets must not be written into an artifact, as into a ticket.
+- Every version is a file of the workspace, under the rules of [proposal 0002](0002-workspace-files.md). The file host has to be reachable to add one, and to read one on a computer that has not read it before.
+- A removed artifact's files are deleted once nothing refers to them. Secrets must not be written into an artifact, as into a ticket.
 - A version that cannot be read (the version it builds on is missing, or its content does not match its sha256) is reported when it is asked for, and leaves everything else readable.
 
 ### Commands
@@ -62,13 +61,13 @@ A vm works on the artifacts of its host. It adds artifacts and versions to the t
 
 - Existing workspaces, tickets and files do not change. A workspace that has no artifact is written as before.
 - A computer on an older runy keeps the artifacts of a document it syncs and does not show them.
-- **Upgrade the computer that stores a workspace's files first.** An older runy does not know that an artifact refers to a file, and deletes a file that only an artifact refers to a week after it was added. Artifacts that are texts are not affected.
-- Proposal 0002 says that file bytes never enter the document. That stays true of files. A text artifact is not a file.
+- **Upgrade the computer that stores a workspace's files first.** An older runy does not know that an artifact refers to a file, and deletes a file that only an artifact refers to a week after it was added.
+- Proposal 0002 says that file bytes never enter the document. That holds for artifacts too. Texts that an earlier runy put into the document stay there and are read from it.
 
 ## Alternatives
 
 - **A list of versions on the ticket.** Simpler, and wrong for a plan that two tickets share.
-- **Every version a file.** One rule for all content, at the price that a plan cannot be read or added while the file host is away, which for the plan of an agent is the common case.
+- **Short texts in the document.** This was built first, so that a plan could be read and added while the file host is away. The document keeps all it ever held and every computer and page loads it whole, and texts soon were most of it.
 - **A text that people edit together.** A verdict has to be about something that does not change after it was given.
 - **A verdict per ticket.** An artifact on two tickets would be approved and not approved at once.
 - **Approving moves the ticket.** What an approval means differs from board to board. The agent that waited for it knows what to do next.
