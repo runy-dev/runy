@@ -10,11 +10,15 @@ Documentation: [Workspaces](https://runy.dev/concepts/workspaces/), [Board and t
 
 A workspace has an id, `ws_` followed by 12 characters, such as `ws_4k7m2q3xpabc`. The id names the workspace's document. Its [checkouts](resources.md#checkouts) are the folders on one computer that belong to it: the repository, its clones and its git worktrees, each with its own resources, namespaces and journals. A document belongs to the id, so every checkout on the daemon shares it.
 
-Only `runy workspace create` makes a workspace. It is run in a checkout and
+Only `runy workspace create` and the console's [New workspace](#a-new-workspace-in-the-console) make a workspace. The command is run in a checkout and
 
 - makes an id and writes it as the `id` key of the checkout's config file, the first key. A root with no config file gets a `.runy.json`. The id then travels with the repository, so every clone of it is the same workspace on any daemon;
 - starts the document with a title, `--title` or else the folder's name, and with `--key` a key (see [Ticket identifiers](#ticket-identifiers));
 - refuses in a checkout that has a workspace, by its own id or as a worktree of one, with exit 1: `<checkout> belongs to the workspace <id> (<title>) already: ` and where the id comes from. A title or a key that is not valid makes nothing.
+
+(Unreleased) `runy workspace create --no-checkout --title <TITLE>` makes a workspace without a checkout: the document alone, with its board and files. It needs a title, as there is no folder to take one from, and it touches no folder. Such a workspace is listed, synced, given a file host, removed and restored as any other, and is named by its id or its title.
+
+A checkout joins a workspace that exists, with a checkout or without, when its config names the id: the key `id` in the config file it has, whichever of the names that file has, or a new `.runy.json` with `{ "id": "ws_..." }` when it has none. The settings of a workspace in the console say so, with that file's content to copy.
 
 Nothing else makes one. In a checkout without a workspace every write is refused with exit 1 and nothing written, from the command line and from a console page alike: adding a ticket, a file or an artifact, setting the key or the file host, `runy workspace id --write`. The message is ``<checkout> has no workspace yet: run `runy workspace create` in it first``. Reads show an empty board that says so.
 
@@ -490,6 +494,18 @@ A daemon inside a vm refuses to start a document of its own. `runy -m <vm> ticke
 
 There is no per-vm grant yet: every vm with `daemon: true` reads every workspace its host holds, adds tickets and comments in any of them, and claims tickets in any of them.
 
+## A new workspace in the console
+
+(Unreleased) New workspace… in the board's workspace menu, and on the board page while there is no workspace, opens a dialog with
+
+- the name;
+- the key of the tickets, which is the one the name gives until another is typed;
+- the folder: one of this computer's checkouts that have no workspace, or none. For a repository and its git worktrees, which share one workspace, it is the repository.
+
+Choosing a checkout without a workspace in the workspace menu opens the dialog with that folder picked. The workspace is made as `runy workspace create` makes it, recorded as the page's user, and its board opens. A refusal is said in the dialog.
+
+Only the daemon's own console may make a workspace: a page opened at `runy.localhost` (the console's name under the daemon's base domain) or at a loopback address, which calls the address it was served from. On any other page the entry is not shown and the daemon refuses the call: on the console of a paired computer, of a vm or a dev server, and at the daemon's API name. The call writes a file that is committed with the repository. It names a registered checkout, never a path, writes only an id the daemon made, and never replaces one.
+
 ## The console board
 
 (Unreleased) The console has a board page for a workspace's tickets, reached from the Stacks, Board and Mesh selector in the top bar. It shows the same board as `runy board`.
@@ -586,7 +602,7 @@ A description saved in the console is the change from the text as it was when ed
 (Unreleased) The settings of a workspace are at `/board/<workspace>/settings`, opened from Settings in the workspace menu and Workspace settings in the command menu. The top bar steps back to the board, and so does Escape. A workspace in the trash, or written by a newer runy, has its controls disabled. Edits go through the board's changes, so undo and the save state work as on the board.
 
 - **General:** the title, the ticket key with the key the title gives while none is stored, and the workspace id with a copy action.
-- **Folders on this computer:** the folders whose commands use this board, read only. Each shows its path, with the name `-w` takes under it, or the name alone when the daemon gives no path. With no folder the section says so; the board can still be read and edited there. The section is titled `Folders on <host>`, with the host label of the computer that serves the page, unless the page is opened at `runy.localhost` or a loopback address.
+- **Folders on this computer:** the folders whose commands use this board, read only. Each shows its path, with the name `-w` takes under it, or the name alone when the daemon gives no path. With no folder the section says so; the board can still be read and edited there. (Unreleased) It says how another folder joins the workspace, with the id for its config file and the content of a `.runy.json` for a folder without one, which has a copy action. The section is titled `Folders on <host>`, with the host label of the computer that serves the page, unless the page is opened at `runy.localhost` or a loopback address.
 - **Sync:** whether this computer syncs the workspace and the state of each paired computer, read only, with the command that changes it.
 - **Files:** the file host, as a choice between this computer, each paired computer and none, the usage of the files, and the list of files, see [Attaching files](#attaching-files).
 - **Danger zone:** move the workspace to the trash, and restore it.
