@@ -71,17 +71,31 @@ Its environment is the daemon's, with the spec's `env` over it. Variables that b
 |---|---|
 | `starting` | its program is downloaded, started or resumed, or will be soon |
 | `running` | a turn runs |
+| `waiting` | (Unreleased) no turn runs, and work the agent started still runs in the background. It goes on by itself when some of it ends |
 | `idle` | it waits for a message |
 | `limited` | the usage limit of the account's plan is reached. It goes on by itself at `limit.resets_at` |
 | `done` | a limit of the spec is reached |
 | `failed` | its program cannot run, or its turns kept failing (Unreleased) |
 
 - `${ agent.instance.<name> }` reads `status.state`.
-- `reason` says what a person has to know about the state: which limit was reached, why it failed, what is being waited for, or that the last turn failed.
+- `reason` says what a person has to know about the state: which limit was reached, why it failed, what is being waited for, or that the last turn failed. While it is `waiting` it names the first piece of the work and counts the others: `runs in the background: Build the release (and 1 more)`.
 - Times are in milliseconds since 1970, except `limit.resets_at`, which is as the provider says it.
 - `turn` is `null` while none runs, and until the agent has taken the message that opens one. `last` is what the agent said last, at most 1 KiB of it.
 - `usage` counts the whole conversation. `usage.turns` has the turns that ended.
 - `limit` is the fullest limit of the account's plan that the harness reported, or `null`.
+
+### Work in the background
+
+Unreleased (nightly).
+
+An agent can start a command, or another agent, that runs beside its turns, and end its turn meanwhile. The harness says what runs so and when it goes on by itself, and runy goes by that.
+
+- While any of it runs and no turn does, the state is `waiting`. A message sent then opens a turn at once, as in `idle`.
+- When some of it ends, the agent usually goes on without a message. That is a turn like any other: the state is `running`, `turn` has its number and start, and it counts in `usage.turns`, towards `limits.turns` and for `limits.turn_time`. An `interrupt` ends it. When it fails, it goes on as in [When a turn fails](#when-a-turn-fails). A message sent into it joins it.
+- When the last of it ended and the agent does not go on within two seconds, the state is `idle`.
+- When the agent's program ends, what it had started is waited for no more.
+- Work that never ends, such as a server started in the background, keeps the agent `waiting`.
+- An agent whose program was started by an earlier runy says nothing of this until its program is started again: it is `idle` meanwhile.
 
 ## Messages
 
