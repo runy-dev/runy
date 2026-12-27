@@ -265,6 +265,7 @@ A workspace holds at most 20,000 live records.
 ### Who may write what
 
 - A console page may set or clear the file host. It never writes a record: it sends the file to its daemon, which stores it and writes the record.
+- (Unreleased) A console page may delete files, by asking its daemon, which marks the record deleted as `runy file rm` does. The deletion is recorded as the page's user, whatever author the request names. A page of another site cannot ask for it, and the page of a vm is refused as the vm is.
 - A vm may not set or clear the file host: `a machine cannot change a workspace's file host: do it on the host`. It may add and read files through its host, see [Files from a vm](#files-from-a-vm). It may not delete a file.
 - An update from a paired computer may add records and mark them deleted. It may not remove a record, restore a deleted one or rewrite one.
 - A workspace in the trash takes none of these changes.
@@ -324,7 +325,7 @@ Known gaps: on a third computer a record can arrive before the file host has the
 - **A reference.** A ticket refers to a file when its description or one of its comments refers to it in either form, see [References](#references). Archived tickets count. An artifact that is not removed refers to the file of each of its versions, and to those its comments refer to, whether or not it is attached to a ticket. The daemon and the console use the same rule.
 - **Upgrade the file host first.** A file host on an earlier nightly that already deletes unreferred files does not know `runy://file/` and would delete a file that only a new reference names. One that does not know artifacts would delete a file that only an artifact refers to.
 - **Files nothing refers to.** A live file that no ticket and no artifact refers to is deleted by its file host 7 days after the host first saw it unreferred, and never before the file is 7 days old. The host keeps that clock itself, across restarts. It starts over when the file is referred to again, when the host has not looked for more than a day, and when its clock went back. Deleting marks the record deleted, by `runy@<host>`, and removes the bytes unless another live record names them.
-- **Bytes no live record names**, after `runy file rm` or for an upload whose record was never written, are removed 24 hours after the later of when they were stored and that deletion. Bytes removed by the sweep of unreferred files go with their record.
+- **Bytes no live record names**, after a deletion with `runy file rm` or in the console, or for an upload whose record was never written, are removed 24 hours after the later of when they were stored and that deletion. Bytes removed by the sweep of unreferred files go with their record.
 - **Never deleted or counted:** the files of a workspace in the trash (restoring it starts the clocks again), the files of a workspace a newer runy wrote, and an upload in flight.
 - **A workspace dropped** after its trash grace takes its stored files with it, and every computer drops its cached copies of it.
 - **When.** The file host checks everything when it starts and every hour, and a changed workspace a second after it changes. Each deletion is written to the daemon's log.
@@ -486,7 +487,7 @@ A daemon inside a vm refuses to start a document of its own. `runy -m <vm> ticke
 (Unreleased) The console served by the daemon inside a vm run with `daemon: true` shows the host's boards, through the vm's link, so the board looks as it does on the host.
 
 - Its board page lists the workspaces the host holds and follows the host's document of the one it shows, updates included. The checkouts are named without their folders.
-- The page writes as the vm itself, `agent:vm@<machine>.<host>`, whatever user runs the browser. Every write is checked by the host as a write of the vm from the command line is: the refusals and messages above apply unchanged, the page shows the host's message, and each refusal is journaled on the vm. A page in a vm cannot take over a claim, archive, restore or delete a ticket, or change the workspace's title, key or file host.
+- The page writes as the vm itself, `agent:vm@<machine>.<host>`, whatever user runs the browser. Every write is checked by the host as a write of the vm from the command line is: the refusals and messages above apply unchanged, the page shows the host's message, and each refusal is journaled on the vm. A page in a vm cannot take over a claim, archive, restore or delete a ticket, or change the workspace's title, key or file host, or delete a file.
 - A change shows on the page once the host has stored it. There is no undo or redo on such a page.
 - Moving a workspace to the trash or restoring it is refused with `a machine cannot move a workspace to the trash or restore it: do it on the host`.
 - Files uploaded on the page go to the host, as `runy file add` in the vm does: added by the vm and counted towards its allowance, see [Files from a vm](#files-from-a-vm). The page reads files from the host, by the rules of [How the console reads files](#how-the-console-reads-files).
@@ -510,7 +511,7 @@ Only the daemon's own console may make a workspace: a page opened at `runy.local
 
 (Unreleased) The console has a board page for a workspace's tickets, reached from the Stacks, Board and Mesh selector in the top bar. It shows the same board as `runy board`.
 
-- The board takes the whole page: the resource tree is not shown, and the breadcrumb's first crumb leads back to it. The top bar holds the workspace switcher and the sync state after the breadcrumb, and undo, redo, the command menu, the shortcuts and New ticket before the page links. One row under the bar holds the view, the text filter, labels and archived.
+- The board takes the whole page: the resource tree is not shown, and the breadcrumb's first crumb leads back to it. The top bar holds the workspace switcher and the sync state after the breadcrumb, and undo, redo, the command menu, the shortcuts and New ticket before the page links. One row under the bar holds the view (Board, List or [Files](#the-files-tab)), the text filter, labels and archived.
 - Columns show their ticket counts and the column's kind as a status circle. A ticket shows its id, an avatar of the holder or else the creator (square for an agent), its title, priority bars, labels and the number of comments. The list view is flat rows in groups, each with a button to add a ticket.
 - A ticket can be dragged within a column and between columns, and a new one is made in the composer, see [The composer](#the-composer). Several tickets can be selected to move or archive together. There are text and label filters and a list view. The text filter matches titles, the start of a stable key, or a whole number.
 - A ticket opens as its own page, at `/board/<workspace>/<identifier>`. Other forms that name the ticket are replaced by the identifier. The top bar names the workspace and the ticket and has undo, redo, copy id, copy link, archive and delete. The page has the title as an editable heading, the description, the sub-tickets with an Add sub-ticket button that opens the composer, the tickets that mention this one under Mentioned in when there are any, and one timeline of comments and activity in time order with the comment box under it. Beside them are the properties: status, priority, labels, parent, blocked by, (Unreleased) VM, links, holder and creator. The description is edited in place and saved when the editor is left, and an archived ticket's description is read only; see [The editor](#the-editor). Below 900 px it is one column. Escape or the workspace crumb goes back to the board, which keeps its filter and scroll, and `j` and `k` step through the tickets of the column.
@@ -521,7 +522,7 @@ Only the daemon's own console may make a workspace: a page opened at `runy.local
 - The board shows how many pages have it open. It does not show who they are.
 - (Unreleased) The browser keeps a copy of a board it opened, unencrypted, for each address of the console apart. The next visit shows the board from it at once and downloads only what changed. The page takes no changes until the daemon has answered. While the daemon cannot be reached, the board, its tickets and its artifacts say that they are the ones last saved and may be old.
 - (Unreleased) A copy is dropped, and the board loaded whole, when the daemon lacks something of it (it was restored from a backup), when it holds no document of the workspace, or when the copy does not read. It is deleted when the daemon says that the workspace is gone, also after it dropped the workspace at the end of its time in the trash, and when the board was not opened in that browser for 30 days, which is looked at when a board is opened there. A change that the daemon has not stored is never in a copy. A browser that keeps nothing loads the board whole each time.
-- On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
+- On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone and no list view. The bar there has the choice of Board and Files in a row of its own, and under it the filter, a button that opens the other filters, undo, redo and the command menu.
 
 ### The Pipeline property
 
@@ -604,7 +605,7 @@ A description saved in the console is the change from the text as it was when ed
 - **General:** the title, the ticket key with the key the title gives while none is stored, and the workspace id with a copy action.
 - **Folders on this computer:** the folders whose commands use this board, read only. Each shows its path, with the name `-w` takes under it, or the name alone when the daemon gives no path. With no folder the section says so; the board can still be read and edited there. (Unreleased) It says how another folder joins the workspace, with the id for its config file and the content of a `.runy.json` for a folder without one, which has a copy action. The section is titled `Folders on <host>`, with the host label of the computer that serves the page, unless the page is opened at `runy.localhost` or a loopback address.
 - **Sync:** whether this computer syncs the workspace and the state of each paired computer, read only, with the command that changes it.
-- **Files:** the file host, as a choice between this computer, each paired computer and none, the usage of the files, and the list of files, see [Attaching files](#attaching-files).
+- **Files:** the file host, as a choice between this computer, each paired computer and none, and one line with the number and the size of the files, which opens [the Files tab](#the-files-tab).
 - **Danger zone:** move the workspace to the trash, and restore it.
 
 ### Attaching files
@@ -613,17 +614,30 @@ A description saved in the console is the change from the text as it was when ed
 
 - Each file is sent to the workspace's file host through this computer's daemon, at most two at a time, with its name, its size and a cancel button. A failure shows the daemon's message with a retry. A file over 50 MiB, and an empty one, is refused before it is sent.
 - The reference is inserted at the caret, or appended.
-- A comment shows the images it refers to in place and other files as chips with a download link. The description shows its files in its text only, as images and chips. A removed file shows as removed. The properties list every file the ticket refers to. Each file in that list, and in the settings' list of files, has a tile of one size before its name: a small preview of an image, an icon for any other file. The tile opens the file like the name does.
+- A comment shows the images it refers to in place and other files as chips with a download link. The description shows its files in its text only, as images and chips. A removed file shows as removed. The properties list every file the ticket refers to. Each file in that list, and in the Files tab, has a tile of one size before its name: a small preview of an image, an icon for any other file. The tile opens the file like the name does.
 - (Unreleased) Two or more images that follow each other, with only spaces or line breaks between them, stand side by side in a grid of as many columns as fit, two on a phone. A single image shows as before.
 - The first upload says which computer now stores the workspace's files, with a link to the settings.
-- The Files section of the settings shows the usage, the list of files with the tickets that refer to them and a button that copies a reference, and the command that removes a file. A page cannot remove files.
+
+### The Files tab
+
+(Unreleased) The files of a workspace are a view of its board, beside Board and List, at `/board/<workspace>/files`. The workspace settings and the command menu lead there too. Back returns to what was shown before, and a ticket opened from the tab returns to the tab as it was left.
+
+- It lists the live files, the newest first. They can be sorted by date, size or name, each both ways. Numbers in a name are compared as numbers.
+- The bar has a search that matches a part of the name in either case, a filter by type (images, videos, text, other) and `Not used by a ticket`, which work together. Audio, and what the daemon serves only as a download, is among the others. A file only an artifact on no ticket refers to counts as not used by a ticket.
+- Above the list stand the number and the size of the files the filters leave.
+- A row has the file's tile, its name, its size, who added it and when, and the tickets that use it, as links; past three, the others are counted. A click on the name or the tile opens the file as on a ticket, in [the viewer](#the-file-viewer) where it can show it.
+- A file's actions are Copy reference, Download and Delete. On a narrow screen they are in a menu, and the details stand under the name.
+- Files are selected with the box of their row, a range with Shift, and all that the filters leave with the box above the list. Only files that are shown count as selected. Escape clears the selection.
+- Delete asks first. The question says how many of the files a ticket still uses, and names the tickets of a single file. It also says when an artifact that is on no ticket uses one. Files are deleted one after the other, with the progress shown, also while another view or a ticket of the board is open. Leaving the board of the workspace stops it. When the daemon refuses one, the page says how many were deleted and why it stopped. A deletion cannot be undone, and the bytes go as in [Deleting files](#deleting-files).
+- In a workspace that takes no changes the files can be read, and nothing can be selected or deleted.
+- The tickets' keyboard shortcuts do nothing there. `/` goes to the search and `c` opens the composer.
 
 ### The file viewer
 
-(Unreleased) A plain click on an attached image, video or audio file opens it in a viewer over the page. This works on an image shown in a comment, a video or audio chip, the ticket's attachment list and the file list in the workspace settings. A click with a modifier key or the middle button opens a new tab as before. Files the daemon does not show inline (text, SVG, HTML and anything unrecognised) keep their download.
+(Unreleased) A plain click on an attached image, video or audio file opens it in a viewer over the page. This works on an image shown in a comment, a video or audio chip, the ticket's attachment list and [the Files tab](#the-files-tab). A click with a modifier key or the middle button opens a new tab as before. Files the daemon does not show inline (text, SVG, HTML and anything unrecognised) keep their download.
 
 - The viewer shows the file fitted to the window, an image never larger than its own size, with its name, size, who added it and when, Download, Open in new tab, and a position such as `2 of 5`.
-- Left and Right, or the buttons, step through the ticket's viewable files in the order the ticket shows them: the description first, then the comments in order, each file once. They stop at the ends. In the settings they step through the list there. While a video or audio has focus the arrow keys seek it instead.
+- Left and Right, or the buttons, step through the ticket's viewable files in the order the ticket shows them: the description first, then the comments in order, each file once. They stop at the ends. In the Files tab they step through the viewable files of the list, as it is filtered and sorted. While a video or audio has focus the arrow keys seek it instead.
 - Escape, a click on the backdrop and the close button close the viewer, and focus returns to what opened it. The address of the page does not change.
 - Video and audio play from the file's address with the browser's controls, never on their own, and pause when stepped away from or closed.
 - A file that fails to load says so with a download link. A file removed while the viewer is open shows as removed.
