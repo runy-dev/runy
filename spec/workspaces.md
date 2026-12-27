@@ -503,6 +503,8 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 - (Unreleased) A card names the stage of its ticket after the pipeline.
 - Undo and redo, a command menu and keyboard shortcuts are available.
 - The board shows how many pages have it open. It does not show who they are.
+- (Unreleased) The browser keeps a copy of a board it opened, unencrypted, for each address of the console apart. The next visit shows the board from it at once and downloads only what changed. The page takes no changes until the daemon has answered. While the daemon cannot be reached, the board, its tickets and its artifacts say that they are the ones last saved and may be old.
+- (Unreleased) A copy is dropped, and the board loaded whole, when the daemon lacks something of it (it was restored from a backup), when it holds no document of the workspace, or when the copy does not read. It is deleted when the daemon says that the workspace is gone, also after it dropped the workspace at the end of its time in the trash, and when the board was not opened in that browser for 30 days, which is looked at when a board is opened there. A change that the daemon has not stored is never in a copy. A browser that keeps nothing loads the board whole each time.
 - On a phone the board shows one column at a time under column tabs, and each ticket has a Move to control. There is no dragging on a phone. The top bar there has the filter, a button that opens the other filters, undo, redo and the command menu.
 
 ### The Pipeline property
