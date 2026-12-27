@@ -517,6 +517,18 @@ There is no per-vm grant yet: every vm with `daemon: true` reads every workspace
 
 (Unreleased) Below the stage the property names the agent that works in it and the round: `reviewer works in it, round 2 of 2`, or `its 2 rounds are used up`. The picker names the agent of each stage.
 
+### Factories
+
+(Unreleased) A factory is a workspace with the pipelines and machines of its checkouts, on this computer and on every paired one, and the tickets of its board. A pipeline or a machine belongs to the workspace its checkout is bound to. A checkout without a workspace is a factory of its own, named `<checkout> on <computer>`. A workspace is listed as a factory while it has a pipeline, a machine, or a ticket the page says something of.
+
+(Unreleased) The Factory page shows one factory. Its address is `/factory/<factory>`: a workspace's id, or `<checkout>@<computer>` for a checkout without a workspace. `/factory` opens the factory of what `?show=` names, else the one shown last in that browser, else the first that needs the person, else the first. With several factories the page then puts the factory in the address. With one factory the address stays `/factory`.
+
+(Unreleased) The page's bar names the factory that is shown, after `Factory`, and opens a menu of all of them, workspaces first, each with how many of its pieces need the person (`2 need you`) or else how many agents work (`3 at work`). Choosing one opens its address, so Back returns to the one before. The count in the bar and the lists of the page are of the shown factory only.
+
+(Unreleased) What needs the person in a factory that is not shown is not hidden: the name in the bar carries a dot, the page has a link for each such factory (`2 need you in Notes`), and the number on the Factory's icon counts every factory.
+
+(Unreleased) A paired computer that is being connected to or cannot be read is a row of the menu that cannot be chosen (`Connecting to studio…`, `studio cannot be read`), and the page says why its work is not shown. While a computer has not answered, the page says `Reading the pipelines…` where it would say that there is no pipeline, and it waits for that computer before it opens another factory than the one the address names or the one shown last. When the address names a factory that is not known and a computer cannot be reached, the page says `Nothing of this factory can be read now.` and keeps the menu; when every computer answered, it opens the default factory.
+
 ### Stages on the Factory page
 
 (Unreleased) A pipeline with stages is drawn as them, after the columns its tickets are taken from. Each heading says who acts: the agent, `you approve <artifact>`, or `waits for <pipeline>`. A ticket says how long it is in the stage and whether it was sent back. A ticket with no stage stands in the first stage of its column. A pipeline without stages is drawn as the columns of the board.
