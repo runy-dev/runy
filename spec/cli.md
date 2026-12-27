@@ -155,6 +155,21 @@ runy get <ID> [-o yaml|json]
 
 Prints the resource's source (a file path or `applied`), its condition, its one-line status and its document. An idle resource shows `idle` in place of the condition and, when it left something behind, `Status: stopped` or `Status: kept`. A document with `autorun: false` shows that line. A document with `children` prints them under `children`. A child prints flattened, with `parent: <kind>/<name>`. `-o yaml|json` prints the whole record as one object: the id, kind, source, document, `autorun`, `idle`, condition, rendered spec, status and `summary`. (Unreleased) A resource that took over from other ids on this daemon has them under `was`: `[{ "id": "_/port/cache", "at": "2026-12-22T10:41:07Z" }]`, also after the key is deleted from its document.
 
+## `runy log`
+
+Unreleased (nightly).
+
+```sh
+runy log <ID> [-q <QUERY>] [-f] [--format text|json]
+```
+
+Prints the resource's [journal](journals.md), oldest line first: `10:41:07  error  fatal: no route to the forge`, the time, the level and the text. The time has the day in front when it is not today. A text of several lines is indented below its first.
+
+- `-q` prints only the lines that match, in the journal's [query language](journals.md#queries): `runy log vm.instance/sandbox -q 'hook: release'` is what the release hooks printed. A query that cannot be read is an error, and the exit code is 1.
+- `-f` goes on with new lines until it is interrupted.
+- `--format json` prints an object on each line: `at` (RFC 3339, in UTC), `level`, `text` and `fields`.
+- An idle resource has its journal still. An id that does not exist is an error, and so is a resource that never ran (`<id> has no journal: it never ran`); the exit code is 1.
+
 ## `runy build`
 
 ```sh

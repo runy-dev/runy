@@ -22,7 +22,7 @@ spec:
 
 ## Queries
 
-The console's filter box and the API's journal call take the same query language. Every condition in a query must hold. Several values of one field are alternatives.
+The console's filter box, the API's journal call and (Unreleased) [`runy log`](cli.md#runy-log) take the same query language. Every condition in a query must hold. Several values of one field are alternatives.
 
 | query | matches |
 |---|---|
