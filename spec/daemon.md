@@ -1,8 +1,8 @@
 # The daemon
 
-Scope: the lifecycle of the daemon, how a new build of the CLI upgrades a running daemon in place, the daemon's folders, and disk use. The command grammar is in [cli.md](cli.md#runy-daemon).
+Scope: the lifecycle of the daemon, how a new build of the CLI upgrades a running daemon in place, the daemon's folders, disk use, and the notifications it sends to phones and browsers. The command grammar is in [cli.md](cli.md#runy-daemon).
 
-Status: Released in 0.7.0 for the lifecycle and the in-place upgrade. The folder layout (state apart from cache), `runy gc`, the base domain and the host label are (Unreleased).
+Status: Released in 0.7.0 for the lifecycle and the in-place upgrade. The folder layout (state apart from cache), `runy gc`, the base domain, the host label and notifications are (Unreleased).
 
 Documentation: [The daemon](https://runy.dev/guides/daemon/).
 
@@ -46,7 +46,7 @@ Calls made during the adoption wait for it. `runy ps` answers once it is done. A
 
 | folder | default | holds |
 |---|---|---|
-| state | `~/.config/runy` (`$XDG_CONFIG_HOME/runy`) | what cannot be regenerated: `state.sqlite` (the workspace list, each workspace's applied documents, enabled namespaces, `runy start` and `runy stop` overrides, loaded sources, and the records of its resources), `secrets.key`, `secrets.revision`, `daemon.json` (the host label and the base domain), the mesh identity and peers and the UDP ports it bound last, and `ssh/config`. (Unreleased) `docs.sqlite` holds the workspace documents (boards, tickets, artifacts, file records), and on a file host `files.sqlite` holds the clock of each file no ticket refers to, see [workspaces.md](workspaces.md#deleting-files) |
+| state | `~/.config/runy` (`$XDG_CONFIG_HOME/runy`) | what cannot be regenerated: `state.sqlite` (the workspace list, each workspace's applied documents, enabled namespaces, `runy start` and `runy stop` overrides, loaded sources, and the records of its resources), `secrets.key`, `secrets.revision`, `daemon.json` (the host label and the base domain), the mesh identity and peers and the UDP ports it bound last, and `ssh/config`. (Unreleased) `push.json` holds the key and the subscriptions of [notifications](#notifications), readable by its owner alone. (Unreleased) `docs.sqlite` holds the workspace documents (boards, tickets, artifacts, file records), and on a file host `files.sqlite` holds the clock of each file no ticket refers to, see [workspaces.md](workspaces.md#deleting-files) |
 | cache | `~/.cache/runy` (`$XDG_CACHE_HOME/runy`) | what can be regenerated: journals, `folder` resources with `cache: true`, template builds, worktrees, the guest runy binaries a vm downloads and the handover record. (Unreleased) Also the coding agents' adapter and the copies of workspace files this computer fetched or sent to another file host. The daemon's own logs, when daemonized, go to `runy.out.log` and `runy.err.log` there |
 | data | `~/.local/share/runy` (`$XDG_DATA_HOME/runy`) | the installed release channels, see [releases.md](releases.md). (Unreleased) On a file host, the workspaces' files, see [workspaces.md](workspaces.md#files) |
 
@@ -62,6 +62,32 @@ runy gc --apply    # remove it
 ```
 
 The report lists template builds no instance uses any more, machines with runy's labels that no resource holds, the cache folders of workspaces the daemon does not know, guest binaries of other versions, the vm driver's cache of unpacked packs and (Unreleased) workspace files: stored files due for deletion and cached copies no live record needs. See [cli.md](cli.md#runy-gc).
+
+## Notifications
+
+(Unreleased) The daemon tells a phone or a browser what needs a person, also while no page of the console is open. It sends the message itself, as Web Push, through the push service of the browser. The message is encrypted for that browser, and the push service cannot read it. An account or a server of runy is not involved.
+
+What is sent is what `runy attention` lists, each once, when it begins:
+
+| what | title | text | a tap opens |
+|---|---|---|---|
+| an agent's question | `ACME-12 asks` | the ticket's title and the question | the ticket |
+| an artifact that waits for a review | `ACME-12 is ready for review` | the ticket's title, the artifact, its version and note | the artifact |
+| a vm or an agent that failed a minute ago or more | `ACME-12 stopped`, or `box-1 stopped` without a ticket | the ticket's title and what failed | the ticket, or the Factory page |
+
+- Questions and reviews are those of every board the daemon has. Failures are those on its own computer: a paired computer's are not sent.
+- What needs a person already when a device is added is not sent to it.
+- A new version of an artifact takes the place of the older one's notification. A long text is cut.
+- What could not be sent is tried again every minute for as long as it needs a person. The push service keeps a message for a device that is off for 12 hours.
+- A restart or an upgrade of the daemon sends nothing twice, and the devices stay.
+- A notification whose need is over goes away when the console is next opened on that device.
+- A tap goes to the page in a console that is open, without loading it anew, and opens one otherwise.
+
+A device is added and taken off on the device itself, under Notifications… in the menu of the console's top bar. The menu has the entry on pages of the daemon that serves the console, and that daemon sends. A device whose browser gave the subscription up is forgotten when the next message to it is refused. The Mac app has no such entry.
+
+The console can be put on a Home Screen as an app. There it offers notifications once, under the top bar, until they are turned on or declined. On an iPhone or iPad the browser allows notifications only to such an app, from iOS 16.4 on, and the dialog says so in a browser tab. Every browser asks for an https address, or an address of the computer itself such as `http://localhost`.
+
+A daemon in a vm whose host keeps the workspace documents sends nothing and refuses a subscription: its host sends.
 
 ## Open questions
 
