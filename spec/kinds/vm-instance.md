@@ -375,6 +375,8 @@ They run after the runy binary was copied in, when the machine was newly created
 
 A failing create hook stops the sequence. The machine keeps running, `ready` is `false` and the resource is `Error` with "create hook N failed: ...". `state` is left alone. The journal numbers hooks from 1. The `setup` signal retries.
 
+(Unreleased) The error of a failed hook, of any list, has what the command printed last on standard error after its exit status: ``release hook 1 failed: exit status 1: Errors during submodule fetch: spec``. These are the last 4 lines that are not empty, each cut after 200 characters, joined with `; ` (with a space after a line that ends in `:`), with secrets [masked](../journals.md#masking) as in the journal. A hook that printed nothing there has the exit status alone. The journal has the whole output.
+
 ### Create hooks of a pipeline
 
 (Unreleased) `hooks.create` of a pipeline's `vm` runs once on each of its vms, to set it up for the role. A template's own create hooks are never run in its instances, so the pipeline's are the only create hooks a vm of a pipeline has. They SHOULD be idempotent: `setup` runs them again, and a list that failed runs again whole.
