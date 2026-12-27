@@ -1,10 +1,10 @@
 # Releases, channels and installation
 
-Scope: how runy is distributed: the two release channels, version numbering, signed manifests, the install script, and `runy self`, which upgrades and switches channels.
+Scope: how runy is distributed: the two release channels, version numbering, signed manifests, the install script, `runy self`, which upgrades and switches channels, and `runy app`, which installs the Mac app.
 
-Status: Unreleased (nightly) for channels and `runy self`. The install script and the binary download are Released in 0.7.0. The newest stable release when this spec was written is 0.7.0.
+Status: Unreleased (nightly) for channels, `runy self` and the Mac app. The install script and the binary download are Released in 0.7.0. The newest stable release when this spec was written is 0.7.0.
 
-Documentation: [Installation](https://runy.dev/start/installation/), [Changelog](https://runy.dev/changelog/), [CLI reference](https://runy.dev/reference/cli/#runy-self).
+Documentation: [Installation](https://runy.dev/start/installation/), [Changelog](https://runy.dev/changelog/), [The Mac app](https://runy.dev/start/mac-app/), [CLI reference](https://runy.dev/reference/cli/#runy-self).
 
 ## Channels and versions
 
@@ -70,6 +70,29 @@ The commands run in the CLI and need no daemon, except for the last step of `use
 - A runy installed with Homebrew is refused by `upgrade`, `use` and `remove`: `brew upgrade runy` upgrades it.
 
 Upgrading peers over the mesh with `runy self upgrade --host <label>` or `--all` (Unreleased): see [mesh.md](mesh.md#upgrading-a-peer).
+
+## The Mac app
+
+Status: Unreleased (nightly).
+
+`runy.app` shows the console that the daemon serves in a window of its own. It holds no daemon and no console, needs macOS 26 or newer and loads `http://runy.localhost` unless its settings name another address. `runy://open/<path>` opens a page of that console, and never another address.
+
+Only nightly releases have it, until it is signed with a Developer ID and notarized. A release has it as `<version>/runy-app-darwin-aarch64.tar.gz` and `runy-app-darwin-x86_64.tar.gz`, each holding the folder `runy.app`, with a `.sha256` beside it and a line in `SHA256SUMS`. The manifest names them in `files` under `app-darwin-aarch64` and `app-darwin-x86_64`. A key that begins with `app-` is no runy binary: a client ignores keys it does not know, and a list of platforms MUST leave these out.
+
+```sh
+runy app install [--channel stable|nightly] [--dir <folder>]
+runy app status [--format text|json]
+runy app remove
+```
+
+The commands work on macOS only and need no daemon.
+
+- `install` takes the app of a channel's latest release: by default the active channel, else the one the running binary is a release of. A release without the app is an error. It goes to `/Applications` when that can be written, else `~/Applications`, or to `--dir`. An app that is installed is replaced where it is. To move it, remove it first.
+- Before the app takes its place, the manifest's signature, the archive's size and sha256, the app's code signature, its identifier (`dev.runy.desktop`) and its version are checked, and that this macOS is new enough. When anything fails, the app that was there stays.
+- A `runy.app` that is not runy's is never replaced or removed. The commands never open or quit the app, and never change its quarantine flag. A running app has the new version after it was quit and opened again.
+- `<data root>/app.json` remembers where the app was installed and from which channel. `remove` deletes that app only, and leaves its settings.
+- `status` prints the path, the channel, the version and the latest one. With `--format json` it is `{"app": null}` when no app is installed.
+- `runy self upgrade` upgrades the app after runy, when it upgrades the app's channel and that did not fail, and prints one line that begins with `app:`. A failure exits 1 and keeps the upgrade of runy. An app that was deleted from the disk is forgotten and not installed again. `--host` and `--all` leave a peer's app as it is.
 
 ## Ports and watchman
 

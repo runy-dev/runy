@@ -1,6 +1,6 @@
 # runy
 
-runy is a service runner for development workspaces. A daemon reconciles resources declared in YAML (processes, ports, folders, files, worktrees, microVMs, ssh machines, watchers, secrets, tasks, coding agents, pipelines of vms) and keeps them running; it also keeps each workspace's board of tickets, files and artifacts. One binary: CLI, daemon, web console.
+A daemon reconciles resources declared in YAML (processes, ports, folders, files, worktrees, microVMs, ssh machines, watchers, secrets, tasks, coding agents, pipelines of vms) and keeps them running, and each workspace's board of tickets, files and artifacts. One binary: CLI, daemon, web console.
 
 Condensed from https://runy.dev, which wins where they disagree.
 
@@ -10,6 +10,7 @@ Condensed from https://runy.dev, which wins where they disagree.
 curl -fsSL https://setup.runy.dev | sh   # stable; `sh -s -- --channel nightly` or `--version 0.7.0`
 runy self upgrade [stable|nightly] [--daemon]
 runy self use <stable|nightly> [--daemon] | status | remove <stable|nightly>
+runy app install [--channel nightly] | status | remove   # Mac app, nightly only
 ```
 
 - API on `127.0.0.1:4122` (`--port`); proxy on `0.0.0.0:80`, loopback clients only (`--proxy-addr`, `RUNY_PROXY_ADDR`). Without `watchman`, files are read at start and on `runy signal workspace restart`.

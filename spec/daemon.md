@@ -18,7 +18,7 @@ runy daemon stop       # stop it and everything it runs
 runy daemon restart    # a full stop and start
 ```
 
-`runy daemon start` takes `--addr` for the API, `--proxy-addr` for the proxy (or `RUNY_PROXY_ADDR` in the environment, which also reaches the daemon any CLI call starts), `--stdout`, `--stderr` and `--pidfile` for where a daemonized process writes, and `--daemonize false` to stay in the foreground (for a service manager). `--no-daemon` on any command runs it against a daemon in the same process, for debugging. `runy check`, `runy schema`, `runy ssh-config` and `runy self` run in the CLI alone and start no daemon.
+`runy daemon start` takes `--addr` for the API, `--proxy-addr` for the proxy (or `RUNY_PROXY_ADDR` in the environment, which also reaches the daemon any CLI call starts), `--stdout`, `--stderr` and `--pidfile` for where a daemonized process writes, and `--daemonize false` to stay in the foreground (for a service manager). `--no-daemon` on any command runs it against a daemon in the same process, for debugging. `runy check`, `runy schema`, `runy ssh-config`, `runy self` and `runy app` run in the CLI alone and start no daemon.
 
 A daemon stop leaves a vm machine stopped and kept, and a worktree in place.
 
