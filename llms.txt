@@ -257,7 +257,7 @@ spec:
   sleep: { after: 30m, how: pause, wake: [feed, routes, ssh], hold: 20s }   # after: duration|never; how: pause|stop
   agent: worker         # an agent.instance in each vm, or { template, model, limits, env }: delivered by the hub
   # routing, optional; needs agent:
-  feed: { board: { labels: [agent] } }     # default { board: true }; also workspace, columns
+  feed: { board: { labels: [agent] } }    # default { board: true }; also workspaces, columns
   group: { by: item.parent ?? item.key }   # JavaScript without ${ }, or a constant: one vm per value
   max_vms: 6            # required with group
   retire: 1d            # default; or never

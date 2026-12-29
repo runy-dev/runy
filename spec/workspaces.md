@@ -111,12 +111,12 @@ Limits: a title is one line of at most 200 characters, a description at most 64 
 - The hub writes it, once, when one of its pipelines takes a ticket that names none, in the same write as the claim. A ticket that a pipeline already holds and that names none gets it at the pipeline's next look. The hub never replaces a link that is there.
 - While a pipeline holds the ticket for a vm (the holder is `agent:runy@<vm>.<host>`), changing or clearing the link is refused, on the command line and in the console: ``pool-1@desk holds DSK-57 for its pipeline: release it first (`runy ticket claim DSK-57 --steal`, then `runy ticket release DSK-57`)``. Writing the link that is there already is allowed.
 - When the claim ends, the link stays. A ticket that becomes ready again goes back to the pipeline it names.
-- A link to a pipeline that has no `group`, whose feed is a task, or whose filter reads another workspace is refused when the hub that runs the pipeline writes it, and is a diagnostic on the ticket otherwise.
+- A link to a pipeline that has no `group`, whose feed is a task, or whose filter does not read the ticket's workspace is refused when the hub that runs the pipeline writes it, and is a diagnostic on the ticket otherwise.
 - A routing pipeline takes a ticket by claiming it for a vm, see [Claims](#claims): the principal is `agent:runy@<vm>.<host>`, the custodian is the hub, and the note is `routed by pipeline tickets`. The vm then holds the ticket and may edit, move, link and finish it.
 - A ticket whose `vm` link is set is pinned to that vm and is not selected by any pipeline, whatever its `pipeline` link says. Clearing the `vm` link lets it be selected again.
 - `runy ticket show` has a line `pipeline: tickets@desk, held by its vm dsk-57`. On the hub that runs the pipeline it also says ``queued for pipeline tickets on desk: max_vms (6 of 6)`` for a ticket whose group waits for a vm, and ``selected by the pipelines tickets and review on desk: name one with `runy ticket link DSK-57 --pipeline <name>` `` for one that several routing pipelines select; the board marks such a ticket. A ticket a pipeline selects but someone else holds says so.
 
-**Publishing.** A daemon publishes in a workspace's document the pipelines that route its tickets: those with `group`, fed by the board, whose filter reads that workspace. A stopped pipeline stays published. A pipeline fed by a task is not published. The daemon compares the document with what its checkouts declare every few seconds and writes only a difference. It takes an entry out when the pipeline is gone, once every checkout of the workspace on that computer has read its files, so a daemon that is starting takes nothing out.
+**Publishing.** A daemon publishes in a workspace's document the pipelines that route its tickets: those with `group`, fed by the board, whose filter reads that workspace. A stopped pipeline stays published. A pipeline fed by a task is not published. The daemon compares the document with what its checkouts declare every few seconds and writes only a difference. It takes an entry out when the pipeline is gone, once every checkout on that computer that may declare it has read its files, so a daemon that is starting takes nothing out.
 
 **When the pipeline cannot take the ticket.** The console says why a ticket that names a pipeline is not taken, on the ticket's page while nobody holds it, and on the Factory page under Needs you once it is ready and nothing blocks it:
 
@@ -163,6 +163,10 @@ A person moves a ticket to any stage, with `runy ticket mv`, the picker on its p
 - While none is stored, the key comes from the workspace title: the ASCII letters and digits of the title, leading digits dropped, the first three, in upper case. A title with fewer than two such characters gives `TKT`. A key derived from the title follows a rename of the title. `runy workspace show` prints the key and says when it comes from the title.
 - Changing the key changes every identifier at once. The old prefix no longer names anything.
 - A vm cannot change the key: `a machine cannot change a workspace's key: do it on the host`.
+
+**One workspace per key.** Two workspaces of a daemon cannot be given the same key. Creating a workspace, setting or clearing a key, changing a title the key comes from and restoring a workspace from the trash are refused when another workspace has the key, on the command line and in the console, with the name of that workspace. A workspace in the trash holds no key; when another took it, `runy workspace restore <workspace> --key <KEY>` restores it with a new one. Two computers that were apart can still give one key twice. Both workspaces keep working then, and `runy workspace show` and the workspace settings say so for both until one gets another key.
+
+**The board of a ticket.** Without `-w`, a ticket written `<KEY>-<number>` is of the folder's workspace when that has the key, and else of the one workspace outside the trash that has it, from any folder. A command that writes to another workspace than the folder's names it. When several workspaces have the key, or one that may have it cannot be read, the command is refused and asks for `-w`. A bare number and a stable key are of the folder's workspace. One command is about the tickets of one workspace.
 
 **Numbers.** The creator of a ticket gives it the next number, the highest number ever given plus one, in the same commit that creates it. The document keeps the highest number given, so normally the number of a deleted ticket is not used again.
 
@@ -224,12 +228,12 @@ A daemon sends an edit once to each peer when all the computers are paired with 
 
 ```sh
 runy workspace trash [<workspace>] [--as <name>]
-runy workspace restore [<workspace>] [--as <name>]
+runy workspace restore [<workspace>] [--key <KEY>] [--as <name>]
 ```
 
 - `trash` marks the workspace removed, with the time and who did it. The first mark is kept: trashing a removed workspace changes nothing.
 - While a workspace is removed its board still reads. Every write is refused with a message naming `runy workspace restore`: from the command line, from a console page, from a vm and from a checkout whose config names the id. A console page may trash and restore a workspace, recorded as the page's user. It cannot change sync.
-- `restore` takes the mark out.
+- `restore` takes the mark out. With `--key` the workspace gets that ticket key, which it needs when another workspace has its own by now, see [Ticket identifiers](#ticket-identifiers).
 - A removal and an edit made at the same time both stand: the edit is kept.
 - A restore made after seeing the removal wins. When a restore and a removal are made without either having seen the other, every computer resolves them the same way.
 - A removed document keeps syncing for 30 days. After that each daemon drops its own copy, and no snapshot is kept. A computer offered a document whose removal is older than 30 days does not keep it.

@@ -506,7 +506,7 @@ A board pipeline with `group` selects the tickets it routes. `feed.board` is `tr
 
 | field | default | meaning |
 |---|---|---|
-| `workspace` | the workspace of the pipeline's checkout | the workspace whose board is read, by name or id, as `-w` takes it. Which hub takes a ticket is decided by claims, see [Taking a ticket](#taking-a-ticket) |
+| `workspaces` | the workspace of the pipeline's checkout | (Unreleased) the workspaces whose boards are read, a list of names or ids as `-w` takes them, see [Several boards](#several-boards). It replaces `workspace`, which named one and is refused now: `` `feed.board.workspace` is `feed.board.workspaces` now, a list: write `workspaces: [<id>]` ``. Which hub takes a ticket is decided by claims, see [Taking a ticket](#taking-a-ticket) |
 | `labels` | `[]` | labels a ticket must all have |
 | `columns` | every column of kind `ready` | the columns a ticket must be in, by id or title. A column of another kind is refused |
 | `assigned` | `false` | (Unreleased) `true`: only the tickets whose `pipeline` link names this pipeline. Refused together with `labels` |
@@ -515,12 +515,30 @@ A ticket is selected when the board calls it ready (in a column of kind `ready`,
 
 A ticket's `pipeline` link (see [workspaces.md](../workspaces.md#a-tickets-pipeline)) only selects: a ticket that names a pipeline is selected by that pipeline without its labels, and by no other, and it obeys the same column rule.
 
-(Unreleased) With `assigned: true` the pipeline selects no ticket that names no pipeline, so it is in no conflict with another over one. `columns` and `workspace` keep their meaning. `runy check` reports `assigned` with `labels` as ``` `feed.board.assigned` takes only the tickets that name the pipeline, so `feed.board.labels` selects none: keep one of the two ```.
+(Unreleased) With `assigned: true` the pipeline selects no ticket that names no pipeline, so it is in no conflict with another over one. `columns` and `workspaces` keep their meaning. `runy check` reports `assigned` with `labels` as ``` `feed.board.assigned` takes only the tickets that name the pipeline, so `feed.board.labels` selects none: keep one of the two ```.
 
 ```yaml
 feed:
   board: { assigned: true }
 ```
+
+#### Several boards
+
+(Unreleased) A pipeline takes tickets from every board that `workspaces` lists, and from no other: the board of its own checkout is read when it is in the list. An empty list and a name written twice are errors.
+
+```yaml
+feed:
+  board:
+    workspaces: [ws_k3v9q2m7xw4p, ws_b6t2n8r5yc3h]
+    assigned: true
+```
+
+- `labels`, `columns` and `assigned` hold for all the boards.
+- The boards share one queue: the more urgent priority first, then the group that has waited longest, then the order of the list. `max_vms`, `awake` and the pool's `min` and `max` count over all of them.
+- A board needs no checkout on the hub. The pipeline and its stages are published on each board it reads, with that board's columns.
+- A board is skipped, and the others go on, when it is not found, not synced to this computer yet, cannot be read or is in the trash, when it lacks a column that a stage or `columns` names, when it is in the list already under another name, or when an earlier board of the list has its ticket key. Nothing new is taken from it. The tickets the pipeline holds there keep their vms, and what is published there stays. It is read again once the reason is gone.
+- The status lists `boards`, each with its `name`, `workspace`, `title`, `key`, `state` (`read` or `skipped`) and `why`. A skipped board is a warning of the pipeline; when all are skipped it is its error.
+- A board that is taken out of the list gives no more tickets. Those the pipeline holds there stay with their vms until they end.
 
 ### Taking a ticket
 
