@@ -766,7 +766,7 @@ A ticket keeps its stage by name. When its stage has another column now, the tic
 
 A pipeline may go from `agent` to `stages`, and back, while its vms work. With the same agent template each vm keeps its machine, its agent and the conversation. A ticket in work gets the first stage of its column, and one in a column without a stage none. Without `stages` a ticket's stage no longer counts.
 
-An agent that a running vm has stays with its conversation when another stage with an agent is added or taken out. A new agent is delivered at once and is told of tickets that come into its stage. An agent whose stage is gone is taken away when the vm is idle. A ticket that was in that stage goes to the next stage of the old list that the new one still has, as described above.
+An agent that a running vm has stays with its conversation when another stage with an agent is added or taken out. A new agent is delivered at once and is told of tickets that come into its stage. An agent whose stage is gone is taken away when the vm is idle. A ticket that was in that stage goes to the next stage of the old list that the new one still has, as described above. (Unreleased) When no agent acts in that next stage, neither the agent whose stage is gone nor one that had moved the ticket on is told, whether the stages or the vm's agents change first. An agent that acts there is told that the ticket came, and one that still has another stage that its ticket left.
 
 ## The limit
 
