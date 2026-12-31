@@ -128,6 +128,7 @@ Unreleased (nightly).
 - A turn that fails (an error of the model or of its gateway) goes on after a pause with one message from runy that says it failed and why. The pauses are 30 seconds, 1 minute and 2 minutes. While it waits the state is `starting`, the message is `queued`, and `reason` says `the turn failed: <error>; it goes on in 30s (try 1 of 3)`.
 - A turn that runs longer than `limits.turn_time` (one hour unless the template says otherwise) is ended as an `interrupt` ends it, and goes on the same way, with a message that says it ran over the limit and that a tool it ran was stopped.
 - After the fourth such turn in a row the instance is `failed`, its `reason` the last error with `(4 turns in a row)` and that a `restart` tries again. It stays so until a `restart` or a changed spec. A turn that ends well counts the row from zero.
+- In a vm whose host cannot be reached a failed turn does not count in that row: no turn is tried until the host is back, however long that takes, and then it goes on with the same message. `reason` says that it waits for the host.
 - An `interrupt` while it waits drops the message that goes on.
 - Deleting the conversation deletes what runy keeps of it. The harness's own record of it, in the harness's folder, is not touched.
 

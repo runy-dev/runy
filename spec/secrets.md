@@ -113,7 +113,7 @@ Besides the host's own responses the gateway answers:
 | status | when |
 |---|---|
 | `403` | the request is from a browser, or, from a machine, the vm does not grant the secret with `proxy: true` |
-| `503` | the secret has no value yet: it is resolving, or its source failed. The body names the secret |
+| `503` | the secret has no value yet: it is resolving, or its source failed. The body names the secret. From a machine also: its host cannot be reached |
 | `502` | the host cannot be reached. The body has the error |
 | `500` | the value cannot be sent in a header |
 | `400` | a bad request target |
@@ -153,7 +153,7 @@ The guest gets a stand-in in a variable, and the driver replaces it with the val
 
 A process in the vm calls the secret's gateway at the same URL as on the host, on the machine's own proxy. The daemon inside carries the request over its link to the host, which forwards it to the secret's host with the header set. The vm sends only the secret's name and the path, never a host. Everything in [Rules](#rules) applies. Any process in the vm can spend the credential while the entry is there.
 
-- When the host refuses (no entry with `proxy: true`), the guest answers `403` with one fixed message that does not say which check failed. (Unreleased) When the entry is there but the host's gateway does not serve the secret now (it does not run with `inject`, or is stopped), the guest answers `503` with the host's reason; a host of an older version answers that case with the `403` too, and a machine of an older version answers the newer host's reason with `502`. A host the guest cannot reach within 15 seconds is `502`. A machine that is not linked yet answers `404` for the name.
+- When the host refuses (no entry with `proxy: true`), the guest answers `403` with one fixed message that does not say which check failed. (Unreleased) When the entry is there but the host's gateway does not serve the secret now (it does not run with `inject`, or is stopped), the guest answers `503` with the host's reason; a host of an older version answers that case with the `403` too, and a machine of an older version answers the newer host's reason with `502`. A host the guest cannot reach within 15 seconds is `502`. (Unreleased) A machine that is not linked, because its host is away or has not linked it yet, answers `503` and says that the host cannot be reached; before, it answered `404`.
 - The machine's daemon serves a gateway name itself only for a secret it resolved by itself, from its own key, `command`, `file` or `env`. A secret whose value came from the host (`source: hub`) leaves its name to the host, so its requests go out from the host with the host's value, and only with `proxy: true` on the entry. `resource: true` alone gives the value to the resources inside and the gateway answers `403`.
 
 ### resource: the value, for the resources inside
