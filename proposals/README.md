@@ -78,5 +78,6 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | [0020](0020-live-activity.md) | What an agent is doing now | Accepted |
 | [0021](0021-vm-pool.md) | A pool of vms that serve one ticket after another | Accepted |
 | [0022](0022-agent-transcripts.md) | Transcripts of agents on their tickets | Discussion |
+| [0023](0023-console-through-its-address.md) | The console reaches machines through its own address | Accepted, in the nightly channel |
 
 The numbers 0007 and 0008 are taken: one by a draft that is not published yet, one by a draft that was withdrawn before it was published.

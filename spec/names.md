@@ -142,6 +142,24 @@ The API answers a browser only for the console's pages. A request with an `Origi
 
 Anything else gets `403`, and so does every name routed into a machine, on this daemon or a peer: a machine is untrusted, and a page it serves MUST NOT drive the daemon.
 
+### Through the console's own address
+
+(Unreleased) The console calls the daemons of machines and of paired computers at their API names when its page is at a local name: a loopback host, `runy.localhost`, `dev.runy.localhost` or an API name under `localhost`. A page at any other address, such as a URL in a port's `domains` or a port's default name, sends these calls to its own address, and the daemon that serves it passes them on over the machine's link or the mesh. So a console behind a tunnel, or opened on a phone, shows the same as one on the computer itself.
+
+- The path is `/to/<api name>/`, followed by the call: `/to/api.sandbox.localhost/`. The name is one that `runy mesh ls` lists as `daemon/api`, of a linked machine or a paired computer. No other name is reached this way.
+- Only a page of the same address may use it, and only if the API answers that page at all. Any other gets `403`, and so does a request without `Origin`: the command line has `-m` and `--host`.
+- Only calls that a web page may make are passed on. The admin calls, calls the daemon does not know, and everything that is not gRPC-Web get `403`.
+- The other daemon sees a page's call and refuses by its own rules too. It gets no cookie, no `Authorization` and no other header that says who the person is.
+- The page gets the answer of the call and nothing else. A machine that answers with a page, a script, a redirect or a cookie has none of it passed on: the call fails.
+- A daemon of an older version has no such path. The console then says to update it.
+- A browser opens six connections to a host over HTTP/1.1, and here the streams of all machines share one. A tunnel SHOULD serve browsers over HTTP/2 or newer.
+
+### A console at a public address
+
+runy asks nobody who they are: a tunnel's requests come from the computer itself, and the origin rule only keeps other web pages out. Whoever can open a console controls its daemon: they can start processes there, and so run commands on that computer, on its machines and on its paired computers. A console with a public address MUST have a sign-in in front of it, at the tunnel, that covers every path of the address.
+
+### Calls no page may make
+
 A page also may not make the daemon's admin calls: terminate, upgrade, host and domain settings, workspace removal, garbage collection, mesh invite, join, forget and configure, and machine connect. A browser gets `403` with `<call> is not callable from a web page; use the runy CLI`. A request without `Origin`, such as the CLI's, is answered and may make every call.
 
 ## The gateway names

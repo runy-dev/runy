@@ -97,6 +97,8 @@ For a remote domain the proxy opens a stream to the peer and the peer connects t
 
 A peer announces the routes it serves itself and answers tunnels only for those, never for routes it learned from a third daemon.
 
+(Unreleased) One path leads further: a daemon passes the calls of a console on to its own paired computers too, see [Through the console's own address](names.md#through-the-consoles-own-address), and a peer can call that path as it can the whole API. A peer gains nothing by it, since it controls this daemon already. The console never goes this way.
+
 ### Secrets
 
 A peer sees a secret as its placeholder and cannot ask any daemon for a value. The gateway's names are not announced, so a peer cannot reach them.
@@ -158,6 +160,7 @@ A peer is a key paired by hand. An endpoint that is not a peer can do nothing ex
 Pairing grants control. A daemon's API is one of the domains it serves, at `api.<host>.localhost`, so a paired peer can call every API of that daemon: start and stop processes, apply documents, and run commands in its machines. That is remote command execution between the paired computers, in both directions, and there is no separate setting for it. Pair only computers whose users you trust with this.
 
 - The console uses this access to show a peer's workspaces. The CLI's `--host <label>` runs a command against the peer's daemon.
+- (Unreleased) A console at a public address reaches the paired computers and their machines too, [through its own address](names.md#through-the-consoles-own-address). Whoever can open it controls all of them, so it MUST have a sign-in in front of it, see [A console at a public address](names.md#a-console-at-a-public-address).
 - The API answers web pages only for the console's origins and refuses the admin calls from a page, see [names.md](names.md#which-web-pages-the-api-answers).
 - A tunnel also reaches the backend of every published route. Every running `port` resource is published by its default name. `routes: false` on a port keeps it from peers.
 

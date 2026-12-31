@@ -146,13 +146,15 @@ The hub's proxy can serve the ports a machine runs, through the link it already 
 
 Anyone with root in a machine can replace its runy binary. The hub builds every name from parts it checks to be single lowercase DNS labels and skips an entry that fails, loses its name to a local route or to another machine, or is a top-level port called `ssh`, with one warning in the declaring resource's journal. A machine that announces more than 256 ports routes none of them and the declaring resource is `Error`. At most 64 tunnels are open into one machine. A new one waits up to 10 seconds for a slot, then the request is a 502.
 
+(Unreleased) A console that is not at a local name gets a machine's answers through the hub, at the console's own address. The hub passes on only the answer of a call, never a page, a script, a redirect or a cookie, and tells the machine nothing of who the person is, see [Through the console's own address](names.md#through-the-consoles-own-address).
+
 A vm with a network refuses private destinations by default, so a process in it does not reach the host's daemon API or the host's other ports over the network; the link is its way to the hub, see [vm-instance.md](kinds/vm-instance.md#private-destinations).
 
 A machine MUST NOT be named like the hub's host label, a mesh peer's host label, or `ssh`, `api`, `secret`, `runy` or `localhost`. The declaring resource is `Error` with a message naming the clash.
 
 ## In the console
 
-The console lists each machine in its Machines section under the host that holds it. Selecting one shows the machine's workspaces with their namespaces and resources, read from the machine's own daemon at `api.<machine>.localhost`, and switches, menus, journals and metrics run on that daemon. A machine's pages are at `/~<machine>/workspace/<workspace>/...`. The journals of what runs inside stay on the remote. The Output of the vm or box resource that declares the machine has only that resource's own lines: its lifecycle, hooks, the link and the bridge's messages, and for a vm the machine's console and metrics.
+The console lists each machine in its Machines section under the host that holds it. Selecting one shows the machine's workspaces with their namespaces and resources, read from the machine's own daemon at `api.<machine>.localhost`, and switches, menus, journals and metrics run on that daemon. (Unreleased) A console at another address than a local name, such as a tunnel's or one opened on a phone, reaches it [through its own address](names.md#through-the-consoles-own-address) instead. When no answer comes, the page says from which address, and what to do. A machine's pages are at `/~<machine>/workspace/<workspace>/...`. The journals of what runs inside stay on the remote. The Output of the vm or box resource that declares the machine has only that resource's own lines: its lifecycle, hooks, the link and the bridge's messages, and for a vm the machine's console and metrics.
 
 ## Limits
 

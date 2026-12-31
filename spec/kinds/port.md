@@ -12,7 +12,7 @@ Documentation: [port](https://runy.dev/kinds/port/), [Domains and the proxy](htt
 |---|---|---|---|
 | `preferred` | integer | none | the port to try first |
 | `range` | `[lo, hi]` | `[3000, 3999]` | searched when `preferred` is taken or absent |
-| `domains` | list | `[]` | hosts the proxy serves this port at: a bare host (`web.localhost`) or a URL (`https://web.example.com`) |
+| `domains` | list | `[]` | hosts the proxy serves this port at: a bare host (`web.localhost`) or a URL (`https://web.example.com`). A console at a public URL needs a sign-in in front of it, see [names.md](../names.md#a-console-at-a-public-address) |
 | `domain` | string | none | one entry, sugar for `domains: [x]`. Not together with `domains` |
 | `routes` | boolean | `true` | `false` keeps the port out of the daemon's default names for its own ports and out of what a hub following this daemon routes. `domains` are served either way. (Unreleased) |
 
