@@ -487,7 +487,7 @@ Global: `--port` (4122), `-w`, `-m`, `--host <LABEL>`, `--json`, `--verbose`, `-
 ```sh
 runy ns [enable|disable <NAMES>... | create <NAME> | delete <NAME>]
 runy load|unload [--ns <NAME>] <DIR>...|--context <NAME>... | sources
-runy start|stop <ID>...                          # <ns>/<kind>/<name> or <kind>/<name>
+runy start|stop <ID>...  # <ns>/<kind>/<name> or <kind>/<name>
 runy ps
 runy apply -f <FILE|-> [-n <NS>] [--enabled] [--dry-run]
 runy delete <ID>... [--purge] | -f <FILE|-> [-n <NS>]
@@ -495,7 +495,7 @@ runy get <ID> [-o yaml|json]
 runy build <TEMPLATE> [-n <NS>] [--clean] [--wait]
 runy vm run <TEMPLATE> --name <N> [-e K=V]... [--memory <MIB>] [--cpus <N>] [-n <NS>] [--wait]
 runy vm run [<TEMPLATE>] --ticket <T> [--pipeline <P>|--no-pipeline]
-runy vm branch <SOURCE> --name <N>               # options as run
+runy vm branch <SOURCE> --name <N>  # options as run
 runy vm rm <NAME>... [--purge]
 runy vm recreate <NAME> [--force] | stock
 runy vm sleep <NAME> [--stop] | wake <NAME> [--force] [--no-wait] | keep <NAME> [--for 4h|--off]
@@ -506,7 +506,7 @@ runy checkout ls | rm <NAME> [--purge]
 runy workspace|board|ticket|artifact|file|secret|mesh ...   # see their sections
 runy gc [--apply]
 runy signal <ID> <SIGNAL>
-runy connect <host> <port>                       # ssh ProxyCommand
+runy connect <host> <port>  # ssh ProxyCommand
 runy ssh-config [--install | --path]
 runy daemon start|stop|restart|host [<label>|--clear]|domain [<base>|--clear]
 runy info folder|host
@@ -516,7 +516,7 @@ Full page: https://runy.dev/reference/cli/
 
 ## Full documentation
 
-Every page is at https://runy.dev/<path>/:
+Pages: https://runy.dev/<path>/, as Markdown at `<path>/index.md` or with `Accept: text/markdown`:
 
 - `start/`: `installation`, `getting-started`
 - `concepts/`: `workspaces`, `resources`, `expressions`, `machines`, `mesh`, `secrets`, `board`, `files`
