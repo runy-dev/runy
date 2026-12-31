@@ -15,8 +15,8 @@ An artifact covers a plan that wants approval. A question of one line should not
 ### Asking
 
 ```
-runy ticket ask <TICKET> <QUESTION>|- [--choice <TEXT>]... [--wait [--timeout <DURATION>]]
-runy ticket ask --new <TITLE> <QUESTION>|- [--choice <TEXT>]...
+runy ticket ask <TICKET> <QUESTION>|- [--choice <TEXT>]... [--several] [--wait [--timeout <DURATION>]]
+runy ticket ask --new <TITLE> <QUESTION>|- [--choice <TEXT>]... [--several]
 runy ticket ask <TICKET> --withdraw
 ```
 
@@ -27,6 +27,7 @@ DSK-57: asked. End your turn: the answer comes as a message.
 
 - It takes `--as`, `-w` and `--format` as the other `ticket` commands do, and `@DSK-12` in the question is a mention. In a vm it acts on the host's board.
 - A question is at most 4 KiB. It has no choices, or 2 to 6, each one line of at most 200 characters. Anything else is refused and names the limit: `a question has 2 to 6 choices, or none`.
+- `--several` says that the answer may be several of the choices. It needs choices.
 - **Who may ask.** An agent that works on the ticket: it holds it, or the ticket's `vm` link names its vm. In a vm, a claim of any principal of the vm counts. Otherwise it is refused with ``the ticket DSK-57 is not this vm's: a question is asked on a ticket you work on``, or on a host with `the ticket DSK-57 is not claimed: claim it first`. A person is refused: `a question is asked by an agent: comment instead, or give --as <name>`. A closed ticket is refused: `the ticket DSK-57 is closed`.
 - **One question at a time.** A ticket has at most one open question. Asking again replaces it, and the command says so: `DSK-57: asked, in place of "Where should the setting be kept?"`. Several things to decide go into one question.
 - `--withdraw` ends the question without an answer. Only the vm or the agent that asked may. Without an open question it fails with `the ticket DSK-57 has no open question`.
@@ -34,7 +35,7 @@ DSK-57: asked. End your turn: the answer comes as a message.
 
 ### What a question is
 
-A question is a comment of the ticket with a field `question`, `{ text, choices }`. Its text has the question and the numbered choices, so it reads well wherever comments are shown.
+A question is a comment of the ticket with a field `question`, `{ text, choices }`, and `several: true` when it takes several of them. Its text has the question and the numbered choices, and then `Pick one or more.` when it takes several, so it reads well wherever comments are shown.
 
 Whether it is open is read from the ticket and stored nowhere. A question is open when all of these hold:
 
@@ -59,7 +60,7 @@ So it ends by itself:
 
 ### Answering
 
-- **Any person may answer,** on any computer that has the workspace: with `runy ticket comment DSK-57 "In the profile"`, in the comment box, or with a click on a choice in the console, which writes the choice's text as a comment by that person. The answer is free text also when there are choices.
+- **Any person may answer,** on any computer that has the workspace: with `runy ticket comment DSK-57 "In the profile"`, in the comment box, or with a click on a choice in the console, which writes the choice's text as a comment by that person. The answer is free text also when there are choices. Of a question with `--several` the console shows a box to tick for each choice, and sends the ticked ones as one comment: a single one as its text, several as a list with a line for each, in the order of the question.
 - **Any comment by a person answers.** `human:` principals are persons. A comment that only says "tomorrow" is told to the agent, which can ask again.
 - **Computers that are apart.** A comment that was written before the question arrived on that computer can come after it once they sync, and then counts as the answer. The agent is told it and asks again.
 - **An agent's comment does not answer,** be it another vm's, one on a host, or a pipeline's note. It is told as a comment, and the question stays open. A console served by a daemon in a vm writes as the vm, so nobody answers there.
@@ -90,8 +91,8 @@ Every pipeline with an `agent` tells a vm the answers to its own questions, also
 |---|---|
 | `runy board`, `runy ticket ls` | the row ends with `asks: Where should the setting be kept?`, cut to the line. `ticket ls --asking` lists only tickets with an open question |
 | `runy ticket show` | the open question with its choices, who asked and since when, above the description |
-| JSON | the ticket has `"question"`: `{ "id", "by", "at", "text", "choices" }` while one is open, else `null`. A comment that is a question has `"question"`: `{ "text", "choices" }` |
-| the console | a mark on the card and the row, a filter Needs an answer, and on the ticket's page the question with its choices as buttons over the comment box |
+| JSON | the ticket has `"question"`: `{ "id", "by", "at", "text", "choices", "several" }` while one is open, else `null`. A comment that is a question has `"question"`: `{ "text", "choices", "several" }` |
+| the console | a mark on the card and the row, a filter Needs an answer, and on the ticket's page the question over the comment box with its choices as buttons, or as boxes to tick when it takes several |
 | the pipeline's status | `vms[].asks`: `[{ "ticket", "key", "question", "since", "text" }]`, else `[]` |
 | `runy ps` | the pipeline's summary ends with `· 1 question` |
 | the pipeline's history ([0018](0018-pipeline-events.md)) | `asked` and `answered` |
@@ -124,6 +125,7 @@ Workspace documents are shared by computers that run different versions.
 
 - **An older daemon** takes the comment, keeps the field it does not know and shows the text with its choices. It marks nothing. A comment written there by a person answers.
 - **An older host** of a vm with this version posts the question as a plain comment. The command says so and exits 0: `DSK-57: the host's runy does not know questions: it was posted as a comment`. `--new`, `--withdraw` and `--wait` fail there and ask for an upgrade of the host.
+- **An older host that knows questions but not `--several`** is asked without it, and the question ends with `Several choices may be picked: name them in a comment.` An older console shows the choices as buttons, and a click answers with that one.
 - **A withdrawal** is a line of the ticket's activity, `withdrew`. An older version shows the word.
 - **An older vm** has no `ticket ask` and is not told of it. Its agent comments, as today.
 - **An older console** shows questions as comments and can answer them. A newer console with an older daemon reads them from the document by itself.

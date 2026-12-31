@@ -345,7 +345,7 @@ runy ticket release <TICKET> [--outcome <TEXT>] [--claim <TOKEN>]
 runy ticket next [--label <LABEL>]... [--claim] [--wait] [--note <TEXT>]
 runy ticket work <TICKET>|--next [--label <LABEL>]... [--wait] [--done] [--note <TEXT>] -- <COMMAND>...
 runy ticket comment <TICKET> <TEXT>|- [--no-mentions]
-runy ticket ask <TICKET> <TEXT> [--choice <TEXT>]...   # (Unreleased) an agent asks a person
+runy ticket ask <TICKET> <TEXT> [--choice <TEXT>]... [--several]   # (Unreleased) an agent asks a person
 runy ticket now <TICKET> <TEXT>|--clear                 # (Unreleased) an agent says what it does now
 runy ticket mine                                        # (Unreleased) the open tickets the caller works on
 runy ticket link <TICKET> [--branch <BRANCH>] [--pr <URL>] [--worktree <NAME>] [--vm <VM>@<COMPUTER>|<NAME>] [--pipeline <NAME>[@<COMPUTER>]]
