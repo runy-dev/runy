@@ -77,5 +77,6 @@ Review is by the maintainers of runy and anyone who comments. It is best effort 
 | [0019](0019-ask-a-person.md) | An agent asks a person | Accepted |
 | [0020](0020-live-activity.md) | What an agent is doing now | Accepted |
 | [0021](0021-vm-pool.md) | A pool of vms that serve one ticket after another | Accepted |
+| [0022](0022-agent-transcripts.md) | Transcripts of agents on their tickets | Discussion |
 
 The numbers 0007 and 0008 are taken: one by a draft that is not published yet, one by a draft that was withdrawn before it was published.

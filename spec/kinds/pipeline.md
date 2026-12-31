@@ -46,6 +46,7 @@ spec:
 | `retire` | `1d` | (Unreleased) with `group`, how long a vm the pipeline made may have no item, once its last item left while still open, before it is deleted: a number with `s`, `m`, `h` or `d`, or `never`. A vm whose last items closed does not wait for it, see [Retiring](#retiring) |
 | `pool` | none | (Unreleased) the vms the pipeline makes serve one group after another, see [The pool](#the-pool). `{ min }`. It needs `group: { by }` and an `agent` the hub delivers |
 | `pool.min` | `0` | (Unreleased) how many machines it keeps without work. A whole number, 0 to `max_vms` |
+| `transcripts` | `false` | (Unreleased) what its agents did on a ticket is put on the ticket, see [Transcripts](#transcripts). It needs an agent and a feed from the board |
 
 A key that is not in the table, a `template` that is empty, `awake: 0` and a duration that does not parse are errors when the spec is checked. (Unreleased) So are a `feed` that is not a mapping, a key of it the [feed table](#its-feed) does not have, both `board: true` and `task`, a `task` that is not one reference to a task, `args` the task refuses, an `every` that does not parse or is under `30s`, a task feed without `agent`, and, without `group`, a task feed that more than one declared vm names. (Unreleased) For routing: a `group` that is neither a string nor `{ by }`, an expression that does not parse, holds `${` or throws a `ReferenceError` on sample items (a ticket with a parent, one without, and a task item when the feed is a task), `feed.board` keys not in the [filter table](#selecting-tickets), a `columns` entry that names a column of a kind other than `ready`, `group` without `max_vms` (``pipeline tickets: `group` needs `max_vms`, the most vms it keeps (for instance `max_vms: 4`, twice `awake: 2`)``), `max_vms` or `retire` without `group`, a `max_vms` that is not a whole number of 1 or more, a `retire` that does not parse, and a template or `vm` that gives `persistent: true` (``pipeline tickets: a vm it makes would be persistent and could never be retired; drop `persistent` from the template devbox or the pipeline's vm``). Another exception of the expression is a warning, as is reading a field the item does not have (``group: `item.id` is not a field of a ticket; route by `item.key` ``) and a workspace or column the board does not have. So is an `agent` of another form: `` `agent: a/b/c` names the agent.instance in each vm, as `<name>` or `<namespace>/<name>` ``. Where the pipeline names the agent, in its status, its journal and the note it writes on a ticket, it writes the form it was given (`integrator/integrator`). An agent in a namespace that is disabled in the guest is not found, and the vm's status says `no agent`. (Unreleased) For `agent` as a mapping the errors are those of [its checks](#checks-of-a-delivered-agent). The workspace is not a key: a pipeline belongs to its checkout, as its vms do. (Unreleased) So are, for `pool`: a `pool` with a constant `group` (`` `pool` needs `group: { by: <expression> }`: with a constant group the pipeline has one vm, which nothing else could use ``), one without `agent: { template }` (`` `pool` needs `agent: { template: <name> }`: an agent of the vm's own files keeps its conversation from one group to the next ``), a key of it other than `min`, and a `min` that is no whole number from 0 to `max_vms`.
 
@@ -298,6 +299,21 @@ Unreleased (nightly). An agent that is `failed` (its turns kept failing, its pro
 - The pipeline's status says it per vm in `stuck`, and the journal has `<vm>: the agent <agent> is failed: <reason>; said on DSK-57` once.
 
 The journal has `<vm> sent to <agent>: DSK-57 assigned, comment on DSK-57` per message and `<vm>: sending to <agent> failed: <reason>` once per reason.
+
+### Transcripts
+
+Unreleased (nightly). See [0022](../../proposals/0022-agent-transcripts.md).
+
+With `transcripts: true`, each time a turn of an agent ended, however it ended, its conversation is added to the board's tickets it had in that turn, by `agent:runy@<host>`.
+
+- **The artifact** is a [log](../workspaces.md#the-review) called `transcript-<agent>.txt`, a `/` in the agent's name being a `-`. The first turn makes it and each later one adds a version, with a note such as `turn 3 ended after 4m 38s`. Each agent of a vm has its own.
+- **A version** has the conversation since the agent first had the ticket, as far as the agent's [journal](agent-instance.md#journal) goes back, with what it did for other tickets in between. A ticket that goes to another vm gets that vm's conversation as the next version. Of a conversation over 2 MiB the end is kept.
+- **Its top** lists the turns with how long they took, how many tools ran and how they ended; the 15 longest steps of 10 seconds or more, a step being a tool or a while in a turn in which no tool ran; and up to 5 tools that ran 3 times or more under the same title. Times are UTC.
+- **Left out** are the input and output of tools and the agent's reasoning. A text is cut at 4 KiB. Live secret values are masked by the vm and by the host.
+- **A failure** is tried again up to 5 times. Then the pipeline's journal says `<vm>: the transcript of <agent> is not on DSK-57: <reason>`, and the next turn's version has what is missing.
+- A turn that still runs is in no transcript.
+
+`transcripts` without an agent, with a task feed, or with another value than `true` and `false` is an error when the spec is checked.
 
 ## Its feed
 
