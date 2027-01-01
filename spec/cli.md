@@ -406,7 +406,7 @@ With `--format json`, a ticket has `"ready"`, `"open_blockers"`, `"holder"?`, `"
 
 ### In a vm
 
-(Unreleased) Inside a vm run with `daemon: true`, `runy board`, `runy ticket ls|show|add|edit|mv|done|cancel|duplicate|comment|link|claim|release|next|work` and `runy workspace ls|show|id` act on the host's documents, see [workspaces.md](workspaces.md#from-a-vm). `-w` names any workspace the host holds. `runy workspace create`, `trash`, `restore`, `sync` and `id --write` are refused in a vm with exit 1 and `` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link``. The host refuses a vm deleting or archiving a ticket, restoring an archived one, changing a workspace's title, and making a workspace or starting its document, with exit 1 and nothing changed. A vm may edit, move, link or finish only a ticket it holds and cannot steal a claim. A vm without a link, or with a host that does not serve documents, is told so and is not given a board of its own.
+(Unreleased) Inside a vm run with `daemon: true`, `runy board`, `runy search`, `runy ticket ls|show|add|edit|mv|done|cancel|duplicate|comment|link|claim|release|next|work` and `runy workspace ls|show|id` act on the host's documents, see [workspaces.md](workspaces.md#from-a-vm). `-w` names any workspace the host holds. `runy workspace create`, `trash`, `restore`, `sync` and `id --write` are refused in a vm with exit 1 and `` `runy workspace trash` is run on the host: this vm works on the host's workspaces through its link``. The host refuses a vm deleting or archiving a ticket, restoring an archived one, changing a workspace's title, and making a workspace or starting its document, with exit 1 and nothing changed. A vm may edit, move, link or finish only a ticket it holds and cannot steal a claim. A vm without a link, or with a host that does not serve documents, is told so and is not given a board of its own.
 
 ## `runy artifact`
 
@@ -458,6 +458,22 @@ All take `-w`, `-m` and `--host` as `runy ticket` does, and all but `get` take `
 With `--format json`, `ls` prints `{ "artifacts": [ <artifact> ] }`, `comments`, `show` and `wait` print `{ "ticket"?, "artifact": <artifact>, "comments": [ <comment> ] }` (`show` and `wait` the open ones), and the others print `{ "ticket"?, "artifact": <artifact> }`. An artifact is `{ "id", "name", "state": "requested"|"approved"|"changes"|"none", "version" (the latest number), "review"?: { "state", "version"?, "at", "by" }, "open_comments", "approval"?: { "version", "version_id", "at", "by", "kept" } (while the state is `approved`), "tickets": [ { "id", "key", "title", "column", "kind", "held_by"? } ], "versions": [ { "number", "id", "kind": "text"|"file"|"newer", "file"?, "sha256", "size", "at", "by", "note"?, "diff"?: { "base", "head", "base_ref"?, "head_ref"? }, "keeps_approval"?: { "version", "version_id", "why" } } ], "created": { "at", "by" }, "removed"?: { "at", "by" } }`. A comment is `{ "id", "at", "by", "text", "open", "on"?: { "version"?, "version_id"?, "lines"?: [<first>, <last>], "quote"?: { "exact", "prefix", "suffix" } } }`.
 
 Refusals exit 1, those of `wait` 77. Inside a vm run with `daemon: true` every command acts on the host's artifacts, see [workspaces.md](workspaces.md#from-a-vm).
+
+## `runy search`
+
+(Unreleased) Finds words in a workspace's tickets, comments and artifacts, see [workspaces.md](workspaces.md#search).
+
+```
+runy search <WORD>... [--open] [--label <LABEL>]... [--in tickets|comments|artifacts]... [--limit <N>] [--format text|json]
+```
+
+- A line `<id>  <column>  <title>` for each ticket, the best first, and under it where it was found: the text around it, `comment by <who>: ` before that of a comment, and `<name> v<N>: ` before that of an artifact. `and <N> more artifacts` stands for those left out after three. An artifact on no ticket has the line `<name> v<N>  on no ticket`. What was found is bold on a terminal.
+- `--open` prints only what is on an open ticket. `--label` only what is on a ticket with that label, repeated with all of them. `--in` only what was found in tickets (title, description, labels), comments (on tickets and on artifacts) or artifacts (name, content), repeated in any of them.
+- `--limit` is 1 to 100, by default 20. With more results stderr says `20 of 34 results: --limit`.
+- It takes `-w`, `-m` and `--host` as `runy ticket` does. In a vm of a host it searches the host's board.
+- It waits up to 5 seconds for the contents of artifacts that were not read yet. stderr then says `the content of 2 artifacts is still being read: search again for more`, or `the content of 2 artifacts could not be read and was not searched` when the computer that has them does not answer.
+- Exit code 0, also when nothing is found, with `nothing found` on stderr. Exit code 1 for a search without a letter or a digit (`a search needs a word: a letter or a digit`), for one over 500 bytes, and for a daemon or a host of an older version, which does not search.
+- JSON: `{ "hits": [ { "ticket": { "id", "key", "title", "column", "kind", "archived" } or null, "matches": [ { "in": "ticket"|"comment"|"artifact"|"artifact_comment", "artifact"?: { "id", "name", "version" }, "comment"?: { "id", "at", "by" }, "text" } ], "more_artifacts" } ], "total", "reading", "unread" }`. `total` is without the limit. `reading` and `unread` are the numbers of artifacts whose content is still being read and could not be read.
 
 ## `runy file`
 

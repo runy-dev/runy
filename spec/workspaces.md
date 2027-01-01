@@ -425,6 +425,18 @@ A workspace holds at most 5,000 artifacts that are not removed. An artifact has 
 - A vm works on its host's artifacts, see [From a vm](#from-a-vm).
 - A workspace in the trash takes none of these changes.
 
+## Search
+
+(Unreleased) The words of a workspace's tickets, comments and artifacts can be searched, with [`runy search`](cli.md#runy-search) and in the board's command menu. [Proposal 0025](../proposals/0025-search.md) has the reasons.
+
+- Searched are the id, title, description and labels of every ticket, closed and archived ones too; every comment on a ticket; the name of every artifact that is not removed, the content of its latest version when that is text, at most the first 1 MiB, and the comments on it. Of HTML it is the text without the tags. Mentions are searched as they are shown.
+- Every word has to match in one place: the ticket's own texts, one comment, or one artifact. Case does not matter.
+- A word matches its other English forms, and the words it begins. A number matches only itself. One wrong letter is forgiven in a word of five letters or more when the word as written is found nowhere.
+- What is written without a space, or between double quotes, is a phrase. A word in camelCase is found by its parts too. There are no operators.
+- The best result comes first. A ticket whose id or number is searched for comes before all others. The order is otherwise not guaranteed.
+- A search finds what is on the board when it is asked. The contents of artifacts are read by the first search that lacks them and may come after its answer, which says how many are missing. One that cannot be read, because the computer that has it does not answer, is tried again by a search at least 30 seconds later. Its artifact is found by name.
+- Each computer searches its own copy of the board. Nothing of a search is stored in the document or on a disk.
+
 ## Claims
 
 (Unreleased) A claim says who works on a ticket. It is a record on the ticket, not a lock.
@@ -471,7 +483,7 @@ The board marks tickets ready, or blocked with a count. A ticket's page has a Cl
 
 (Unreleased) A vm run with `daemon: true` works on the documents of its host, through its link to the host (see [machines.md](machines.md#what-the-remote-can-ask-of-the-hub)). The vm keeps no document of its own.
 
-- `runy board`, `runy ticket ls|show|add|edit|mv|done|cancel|duplicate|comment|link|claim|release|next|work` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
+- `runy board`, `runy search`, `runy ticket ls|show|add|edit|mv|done|cancel|duplicate|comment|link|claim|release|next|work` and `runy workspace ls|show|id` inside the vm act on the host's document for the workspace of the checkout that declares the vm. `-w` names any workspace the host holds. An unknown one fails with `Workspace not found: <name>`.
 - `runy workspace ls` lists checkouts by name only: their folders are the host's, so the JSON has `"cwd": ""`. `runy workspace id` prints the host's id, and its JSON is `{ "id", "config": null, "written": false }`.
 - A write is recorded as the vm, `agent:vm@<machine>.<host>`, or `agent:<name>@<machine>.<host>` with `--as`. The host decides the part after `@`, and records a `human:` author that a vm sends as the vm: a vm cannot write as a person. `runy ticket ls --mine` in a vm lists the tickets that principal holds at this vm.
 - A workspace in the trash refuses writes from a vm with the usual message naming `runy workspace restore`.
@@ -525,6 +537,7 @@ Only the daemon's own console may make a workspace: a page opened at `runy.local
 - (Unreleased) A card shows the name of the pipeline its ticket names, in the row of its labels; the computer is in the tooltip.
 - (Unreleased) A card names the stage of its ticket after the pipeline.
 - Undo and redo, a command menu and keyboard shortcuts are available.
+- (Unreleased) The command menu lists under `Found in tickets and artifacts` what a [search](#search) finds for what is typed, from two characters on, after its commands and the tickets whose title matches. A row has the text around what was found, with the words marked, and opens the ticket, or the artifact on its page, at the comment when it was found in a comment on it. With a daemon that does not search there are no such rows. The commands and tickets of the menu are those that have the words typed.
 - The board shows how many pages have it open. It does not show who they are.
 - (Unreleased) The browser keeps a copy of a board it opened, unencrypted, for each address of the console apart. The next visit shows the board from it at once and downloads only what changed. The page takes no changes until the daemon has answered. While the daemon cannot be reached, the board, its tickets and its artifacts say that they are the ones last saved and may be old.
 - (Unreleased) A copy is dropped, and the board loaded whole, when the daemon lacks something of it (it was restored from a backup), when it holds no document of the workspace, or when the copy does not read. It is deleted when the daemon says that the workspace is gone, also after it dropped the workspace at the end of its time in the trash, and when the board was not opened in that browser for 30 days, which is looked at when a board is opened there. A change that the daemon has not stored is never in a copy. A browser that keeps nothing loads the board whole each time.
