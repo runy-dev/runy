@@ -189,6 +189,7 @@ runy vm sleep <NAME> [-n <NAMESPACE>] [--stop]
 runy vm wake <NAME> [-n <NAMESPACE>] [--force] [--no-wait]
 runy vm keep <NAME> [-n <NAMESPACE>] [--for <DURATION> | --off]
 runy vm recreate <NAME> [-n <NAMESPACE>] [--force]
+runy vm rebuild <NAME> [-n <NAMESPACE>]
 runy vm stock
 ```
 
@@ -204,6 +205,7 @@ runy vm stock
   - `keep` keeps the vm awake: its pipeline does not put it to sleep, and a sleeper is woken. Without `--for` until `--off`; `--for` takes `30s`, `30m`, `4h` or `1d`.
 - (Unreleased) `recreate` sends the vm the `recreate` signal, which makes its machine again for a held change that waits for it, see [kinds/vm-instance.md](kinds/vm-instance.md#held-changes). It prints `<id>: made again`, or the refusal for a `persistent` vm. A machine still being set up is waited for, up to a minute, and a vm that is idle is refused with `<id> is not running: `runy start <id>` starts it`.
 - (Unreleased) `recreate --force` makes the machine again whatever it is doing: the create or start hooks that still run are stopped instead of waited for, and a vm that is idle (stopped with `runy stop`, or `autorun: false`) is started as `runy start` starts it, then made again; it prints `<id>: started and made again`. The vm's journal says ``recreate (forced): stopping its start hooks, then deleting machine sandbox with its disk and making it again``. A `persistent` vm is refused all the same, an idle one before it is started: ``<id>: the machine is persistent and is not made again, not even by a forced recreate; delete it to have it recreated``.
+- (Unreleased) `rebuild` sends the vm the `rebuild` signal, which gives a `hetzner` vm a new disk from its template's current build and keeps its server, see [kinds/vm-instance.md](kinds/vm-instance.md#the-hetzner-driver). It prints `<id>: being rebuilt`, or why it is refused; the vm is then as it was. A machine still being set up is waited for, up to a minute, and a vm that is idle is refused as for `recreate`.
 - (Unreleased) `stock` lists the Hetzner server types that fit the `hetzner` vms, with their price and where they are in stock, see [kinds/vm-instance.md](kinds/vm-instance.md#the-hetzner-driver). It covers the vms of every checkout of the daemon, whatever `-w` says; `-m` and `--host` pick the daemon. Each vm first reads its types, their stock and prices again, unless it read them in the last 10 seconds, and one that cannot keeps what it had.
   - It prints one line for each type, the cheapest first: its cores, memory and disk, its price for an hour without VAT (`-` when it is not known), the locations it is in stock in or `out of stock`, and the vms it fits.
 
