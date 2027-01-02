@@ -1,8 +1,8 @@
 # runy
 
-A daemon reconciles resources declared in YAML (processes, ports, folders, files, worktrees, microVMs, ssh machines, watchers, secrets, tasks, coding agents, pipelines of vms) and keeps them running, and each workspace's board of tickets, files and artifacts. One binary: CLI, daemon, web console.
+A daemon keeps resources declared in YAML running (processes, ports, folders, files, worktrees, microVMs, ssh machines, watchers, secrets, tasks, coding agents, pipelines of vms), and each workspace's board of tickets, files and artifacts. One binary.
 
-Condensed from https://runy.dev, which wins where they disagree.
+Condensed from https://runy.dev, which wins if they differ.
 
 ## Install and upgrade
 
@@ -19,7 +19,7 @@ Full page: https://runy.dev/start/installation/
 
 ## Checkouts, workspaces and namespaces
 
-**Checkout.** A folder this computer's daemon knows (repo, clone, git worktree) with its own resources, namespaces and journals. Root: nearest `.runy.json` (or `.yaml`, `.yml`, `.toml`) up from the cwd; `{}` is enough. Registered by the first command as `<folder>-<hash>`; `-w <name>` names one (unknown: error, nothing registered). Config keys: `sources`, `contexts`, `recipients`, `id`.
+**Checkout.** A folder the daemon knows (repo, clone, git worktree) with its own resources, namespaces and journals. Root: nearest `.runy.json` (or `.yaml`, `.yml`, `.toml`) up from the cwd; `{}` is enough. Registered by the first command as `<folder>-<hash>`; `-w <name>` names one (unknown: error, nothing registered). Config keys: `sources`, `contexts`, `recipients`, `id`.
 
 ```json
 { "id": "ws_4k7m2q3xpabc", "sources": [".runy", { "path": "services/api/.runy", "namespace": "api" }], "recipients": { "alice": "age1..." } }
@@ -41,7 +41,7 @@ runy workspace trash|restore [<workspace>] # trashed: read-only; dropped by each
 - A write in a checkout without one exits 1: ``<checkout> has no workspace yet: run `runy workspace create` in it first``. The config `id` wins over the daemon's record.
 - `-w` on `board`, `ticket`, `file`, `artifact`, `workspace` also takes an id, a unique prefix or a title.
 
-**Sources.** Folders whose `*.yaml`/`*.yml` (any depth, no symlinks) hold resources. `runy load [--ns api] services/api/.runy` (watched, remembered), `runy unload <dir>`, `runy sources`. Config sources cannot be unloaded; sources may not overlap. Config `contexts` (named source lists) load only by `runy load --context <n>` or a vm's `contexts`. The config is watched too: an edit applies ~1 s later.
+**Sources.** Folders of `*.yaml`/`*.yml` resources (any depth, no symlinks). `runy load [--ns api] <dir>...` (watched, remembered), `runy unload <dir>`, `runy sources`. Config sources cannot be unloaded; sources may not overlap. Config `contexts` (named source lists) load only by `runy load --context <n>` or a vm's `contexts`. The config is watched too: an edit applies ~1 s later.
 
 **Namespaces.** A document's namespace is its `namespace:` key, else its source's default, else the top level `_`.
 - Ids are `<namespace>/<kind>/<name>`; top level `_/<kind>/<name>`, typed `<kind>/<name>`. `port/web` and `process/web` may coexist.
@@ -49,7 +49,7 @@ runy workspace trash|restore [<workspace>] # trashed: read-only; dropped by each
 
 **Autorun and idle.** Documents with `autorun: true` (default) and what they reference run; others are idle. `runy start|stop <id>...`; idle keeps what it made (a vm's machine, a worktree); only removing the document deletes.
 
-**Removing.** What a gone document made is deleted once every source was read and nothing changed for 1 s (at most 10 s). To move or rename instead, put `was: _/port/cache` (full id or a list) beside `kind` in the new document: records, journal, machine, builds and running processes pass on, without a restart when the spec is equal. For `process`, `port`, `folder`, `file`, `watcher`, `task`, `box`, `vm.instance`, `vm.template`; not on children. The old id stays until it is undeclared and the new one enabled and rendered. Edit the references yourself. A renamed smolvm or smolcloud vm needs `machine: <old name>` (else an `Error`).
+**Removing.** What a gone document made is deleted once all sources are read and quiet for 1 s (at most 10 s). To move or rename instead, put `was: _/port/cache` (full id or a list) beside `kind` in the new document: records, journal, machine, builds and running processes pass on, without a restart when the spec is equal. For `process`, `port`, `folder`, `file`, `watcher`, `task`, `box`, `vm.instance`, `vm.template`; not on children. The old id stays until undeclared and the new one rendered. Edit references too. A renamed smolvm or smolcloud vm needs `machine: <old name>` (else an `Error`).
 
 **Conditions.** `Resolved`, `Pending` (waits on a status or `needs`; see `waiting_on`), `Error`. After `Resolved`, it keeps running on its last spec.
 
@@ -204,8 +204,7 @@ Required: `driver` and one of `image`, `smolvm.smolfile`, `from`, `template`, `b
 - Instances: `spec: { template: sandbox, env: { REF: x } }` or `runy vm run sandbox --name t42`: no create hooks, `Pending` until a build; sets only `memory`, `cpus`, `routes`, `metrics`, `journal`, `persistent`, `machine`, `env`, `secrets`, `tasks`, `egress`, `branchable`, `reach`, `pipeline`, `contexts`, `namespaces`, `group`.
 - Branches: `spec: { branch: sandbox }` or `runy vm branch sandbox --name try`: copies a running `branchable` vm (memory, processes, disks); sizes only grow.
 - `runy vm run [tpl] --ticket DSK-12` makes `dsk-12` with `RUNY_TICKET`, `RUNY_TICKET_ID`, `RUNY_TICKET_BRANCH` and links it (`dsk-12@desk`); `vm rm` of a vm with an open ticket needs `--purge`.
-- Sleep (`runy vm sleep|wake|keep`): paused, names still served; pages, ssh and `-m` wake it.
-- `restart`, `stop`, `setup`, `sync` and `pack` are refused while it sleeps.
+- Sleep (`runy vm sleep|wake|keep`): paused, names still served; pages, ssh and `-m` wake it. Asleep it refuses `restart`, `stop`, `setup`, `sync`, `pack`.
 
 `driver: hetzner`:
 
@@ -223,7 +222,7 @@ spec:
 ```
 
 - Also `builder` (types of a template's build server, one or a list), `ipv4` (`true`), `ssh_from` (CIDRs; any), `url`. `image` defaults to `ubuntu-24.04`. Errors: `cmd`, `ports`, `volumes`, `branch`, `branchable`, `egress`, `net: false`, `credential` secrets.
-- It never sleeps and is billed while it exists, stopped too: `runy vm rm` ends the bill. `move: cheapest` makes an idle vm with no open ticket or unpushed work again on a cheaper type, its disk lost; `never` keeps it. Out of stock: `Error`, tried again after 1 to 30 min; `runy vm stock` shows prices and stock.
+- It never sleeps and is billed until `runy vm rm`, stopped too. `move: cheapest` makes an idle vm with no open ticket or unpushed work again on a cheaper type, its disk lost; `never` keeps it. Out of stock: `Error`, tried again after 1 to 30 min; `runy vm stock` shows prices and stock.
 - A template's build is a snapshot, and its builder is deleted. Instances need a disk as large as the builder's, so keep `builder` small.
 
 ### vm.template
@@ -261,16 +260,22 @@ spec:
   group: { by: item.parent ?? item.key }   # JavaScript without ${ }, or a constant: one vm per value
   max_vms: 6            # required with group
   retire: 1d            # default; or never
+  # or pools: [{ pool: big, labels: [gpu] }, { pool: small }], for template, max_vms, awake, sleep, retire
+---
+kind: vm.pool           # of one pipeline; nightly
+name: small
+spec: { template: devbox, max_vms: 4 }   # awake, sleep, retire, slots: { min: 2 }, vm
 ```
 
 - Its vms say `pipeline: <name>`; `runy vm run --ticket` joins the one no declared vm names. `vm` takes what an instance sets, except `persistent` with `group`, plus `hooks`, and is a layer between template and vm; its names are read in the pipeline's namespace.
 - A vm is idle with no ssh, `runy -m`, page, busy cpu (over 5 % of capacity) or working agent for `sleep.after`; at the limit the idlest sleeps for the waker or it waits (`waits for a slot: ...`).
-- With `agent`, each vm's agent gets one message `[tickets of <vm>@<host>]`: its tickets and what others change on them, once each. When the agent is `failed` or `done`, each open ticket gets a comment, and a person's comment restarts a failed one.
-- With `group` it claims ready tickets, makes a vm per group and deletes it, disk and unpushed work included, once it is idle after its tickets closed (after `retire` when they left open). `runy ticket link <t> --pipeline <name>` picks the pipeline.
-- `feed: { task: "${ task.prs }", args: {}, every: 5m }` (30 s or more; needs `agent`) takes items from a task instead: it prints one JSON line each, `{"id":"pr-5","version":"3f9c","title":"...","text":"...","url":"..."}`, the whole list every run, and must exit non-zero when it cannot read its source, since a missing item is closed. `runy feed [<pipeline>] [<id>]` prints them, in a vm its own.
+- With `agent`, each vm's agent is told its tickets and what others change on them, once each (`[tickets of <vm>@<host>]`). When it is `failed` or `done`, each open ticket gets a comment; a person's comment restarts a failed one.
+- With `group` it claims ready tickets, makes a vm per group and deletes it, unpushed work included, once its tickets closed and it is idle (after `retire` when they left open). `runy ticket link <t> --pipeline <name>` picks the pipeline.
+- `pools` (needs `group`): a ticket that has an entry's `labels` gets the first such pool not full or sold out. `slots`: reused vms, cleaned by `vm.hooks.release`. A pool's `vm`: `memory`, `cpus`, `hetzner.server_type`, `hooks`.
+- `feed: { task: "${ task.prs }", args: {}, every: 5m }` (30 s or more; needs `agent`) takes items from a task: it prints a JSON line each, `{"id":"pr-5","version":"3f9c","title":"...","text":"...","url":"..."}`, the whole list every run, and must fail when it cannot read its source, since a missing item is closed. `runy feed` prints them, in a vm its own.
 - Status `summary` (`2 of 2 awake, 1 asleep`), `vms[]` with `state` (`awake`, `sleeping`, `asleep`, `waiting`, `waking`).
 
-Full page: https://runy.dev/kinds/pipeline/
+Full pages: https://runy.dev/kinds/pipeline/ https://runy.dev/kinds/vm-pool/
 
 ### agent.template and agent.instance
 
@@ -468,7 +473,7 @@ Full page: https://runy.dev/guides/journals/
 
 ## The daemon
 
-- Any CLI call starts the daemon if none answers. A client of another build upgrades it in place, processes handed over; `runy daemon restart` is a full restart.
+- Any CLI call starts the daemon if none answers; a CLI of another build upgrades it in place, processes kept; `runy daemon restart` is a full restart.
 - `runy daemon start [--addr] [--proxy-addr] [--mesh on|off] [--mesh-addr]`, `stop`, `restart`; `-n` runs it in the CLI.
 - `runy info folder`: state `~/.config/runy` (databases, `secrets.key`), cache `~/.cache/runy` (journals, builds, worktrees), data `~/.local/share/runy` (a file host's files). Console: `http://runy.localhost` (release builds).
 
@@ -485,31 +490,25 @@ Full page: https://runy.dev/guides/checking/
 Global: `--port` (4122), `-w`, `-m`, `--host <LABEL>`, `--json`, `--verbose`, `-n/--no-daemon`, `--daemonize`. `checkout` and `gc` take no `-w`; `secret`, `mesh`, `info`, `daemon`, `connect` none of `-w`, `-m`, `--host`. `check`, `schema`, `ssh-config` and `self` start no daemon. Most take `--format text|json`.
 
 ```sh
-runy ns [enable|disable <NAMES>... | create <NAME> | delete <NAME>]
-runy load|unload [--ns <NAME>] <DIR>...|--context <NAME>... | sources
-runy start|stop <ID>...  # <ns>/<kind>/<name> or <kind>/<name>
 runy ps
 runy apply -f <FILE|-> [-n <NS>] [--enabled] [--dry-run]
 runy delete <ID>... [--purge] | -f <FILE|-> [-n <NS>]
 runy get <ID> [-o yaml|json]
 runy build <TEMPLATE> [-n <NS>] [--clean] [--wait]
 runy vm run <TEMPLATE> --name <N> [-e K=V]... [--memory <MIB>] [--cpus <N>] [-n <NS>] [--wait]
-runy vm run [<TEMPLATE>] --ticket <T> [--pipeline <P>|--no-pipeline]
+runy vm run [<TEMPLATE>] --ticket <T> [--pipeline <P>|--no-pipeline] [--pool <N>]
 runy vm branch <SOURCE> --name <N>  # options as run
 runy vm rm <NAME>... [--purge]
 runy vm recreate <NAME> [--force] | stock
 runy vm sleep <NAME> [--stop] | wake <NAME> [--force] [--no-wait] | keep <NAME> [--for 4h|--off]
-runy agent run|ls|show|log|send|interrupt|rm ...   # see agent.template
 runy feed [<PIPELINE>] [<ID>] [--json]
 runy task ls | run <NAME> [-p K=V]... [--detach] [--hub] | runs [<NAME>] | cancel <NAME> <RUN>
-runy checkout ls | rm <NAME> [--purge]
-runy workspace|board|ticket|artifact|file|secret|mesh ...   # see their sections
+runy ns|load|unload|sources|start|stop|agent|checkout|workspace|board|ticket|artifact|file|secret|mesh|daemon|info ...   # see their sections
 runy gc [--apply]
 runy signal <ID> <SIGNAL>
 runy connect <host> <port>  # ssh ProxyCommand
 runy ssh-config [--install | --path]
-runy daemon start|stop|restart|host [<label>|--clear]|domain [<base>|--clear]
-runy info folder|host
+runy daemon host [<label>|--clear] | domain [<base>|--clear]
 ```
 
 Full page: https://runy.dev/reference/cli/
