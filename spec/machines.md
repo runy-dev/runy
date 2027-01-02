@@ -52,7 +52,7 @@ The hub runs a child process whose stdio is a byte stream to `runy daemon bridge
 
 The remote can call back these things only:
 
-1. a greeting that answers the hub's version and host label;
+1. a greeting that answers the hub's version and host label, and (Unreleased) the machine's name on the hub;
 2. the value of a secret that the machine's vm grants with `resource: true`;
 3. a request through the hub's gateway for a secret that the vm grants with `proxy: true`;
 4. (Unreleased) the host's workspace documents: a vm with `daemon: true` lists and reads the workspaces its host holds, adds tickets and comments, reads artifacts and adds them to the tickets it holds, claims and works on tickets, and edits, moves, links or finishes only the tickets it holds, see [workspaces.md](workspaces.md#from-a-vm). (Unreleased) The same goes for a console page served by the vm's daemon, which follows the host's document as the vm, see [The console in a vm](workspaces.md#the-console-in-a-vm). There is no per-vm grant yet. Machines that are not vms are not served;

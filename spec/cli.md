@@ -602,7 +602,7 @@ runy daemon domain [<base>]
 runy daemon domain --clear
 ```
 
-`--addr` is the API (default `127.0.0.1:4122`). `--proxy-addr` (env `RUNY_PROXY_ADDR`) is the proxy (default `0.0.0.0:80`). `--mesh` (env `RUNY_MESH`) turns the mesh endpoint on or off (default `on`). `--mesh-addr` is the UDP address it binds (default `0.0.0.0:0`). `start --adopt <record>` is what an upgrading daemon passes to its successor and is not for hand use. `host` and `domain` are described in [names.md](names.md). Each `host` command prints `<label> (<source>)`, the source being `override`, `mesh name` or `host name`.
+`--addr` is the API (default `127.0.0.1:4122`). `--proxy-addr` (env `RUNY_PROXY_ADDR`) is the proxy (default `0.0.0.0:80`). `--mesh` (env `RUNY_MESH`) turns the mesh endpoint on or off (default `on`). `--mesh-addr` is the UDP address it binds (default `0.0.0.0:0`). `start --adopt <record>` is what an upgrading daemon passes to its successor and is not for hand use. `host` and `domain` are described in [names.md](names.md). Each `host` command prints `<label> (<source>)`, the source being `override`, `mesh name`, `machine name` or `host name`.
 
 ## `runy mesh`
 

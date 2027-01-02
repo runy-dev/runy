@@ -349,7 +349,7 @@ Full page: https://runy.dev/guides/health-checks/
 
 The proxy routes by `Host` (HTTP/1.1, WebSockets, `CONNECT`; 404 unknown host, 502 dead backend). For https use a tunnel and the URL form (`https://app.example.dev`) in `domains`.
 
-`<host>` is the host label: `runy daemon host <label>` (`--clear`), else the mesh name, else the OS host name's first component; `runy info host`. Reserved: `ssh`, `api`, `secret`, `runy`, `localhost`. Names end in the base domain, `localhost` unless `runy daemon domain <base>` (needs your own wildcard DNS).
+`<host>` is the host label: `runy daemon host <label>` (`--clear`), else the mesh name, else in a vm its `<machine>` name, else the OS host name's first label; `runy info host`. Reserved: `ssh`, `api`, `secret`, `runy`, `localhost`. Names end in `localhost` unless `runy daemon domain <base>` (needs wildcard DNS).
 
 | name | reaches |
 |---|---|

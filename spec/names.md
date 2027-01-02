@@ -48,9 +48,12 @@ The host label is the first of:
 
 1. the override set with `runy daemon host <label>`;
 2. the mesh name, when it is set and is a DNS label;
-3. the OS host name's first component, lowercased and reduced to a label (`My-Desk.local` becomes `my-desk`).
+3. (Unreleased) in a vm with `daemon: true`, the vm's machine name on its host, once the host said it;
+4. the OS host name's first component, lowercased and reduced to a label (`My-Desk.local` becomes `my-desk`).
 
-`runy info host` prints it with where it comes from (`override`, `mesh name` or `host name`). The override is kept in the daemon's state. `runy daemon host --clear` drops it. A new label renames the daemon's routes and announces them to its peers.
+`runy info host` prints it with where it comes from (`override`, `mesh name`, `machine name` or `host name`). The override is kept in the daemon's state. `runy daemon host --clear` drops it. A new label renames the daemon's routes and announces them to its peers.
+
+With the vm's machine name as its label, the daemon in a vm shows its ports under the short names of [machines.md](machines.md#machine-routes), so a link it prints opens on the host too. This does not hold for a port the vm's `routes` leaves out, for a machine name that two computers of the mesh have, and for a host with another base domain.
 
 A label MUST be one DNS label other than the reserved labels below. No machine of the daemon may have that name, and no known mesh peer may have announced it as its own, so `runy daemon host` refuses such a label.
 
