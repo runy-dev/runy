@@ -368,7 +368,7 @@ An artifact belongs to the workspace and has an id (a UUID, version 7), a name, 
 
 - A version is added and never changed or removed. It has an id (`v-` and 8 characters), its author and time, the sha256 and size of its content, and an optional note of one line, at most 200 characters.
 - A version's number is its place in the list, from 1. When two computers that were apart both added a version, both are kept in one order, the same everywhere. A number can then change. An id does not, and comments and verdicts name a version by it.
-- Adding content equal to the latest version is refused: `plan.md: nothing changed since v1`. A diff of other commits is a new version even when its text is the same.
+- Adding content equal to the latest version is refused: `plan.md: nothing changed since v1`. A diff of other commits is a new version even when its text is the same. (Unreleased) So is the same content when a file of the latest version was deleted: adding it again brings the content back.
 - (Unreleased) A version can be the diff of two commits, which `runy artifact add --diff` makes. It records both by their full ids, the base being their merge base, and the branches or tags they were named by. The daemon records the commits it is told and does not check them.
 - `runy artifact add` with a ticket adds a version to the artifact of that name attached to the ticket, or creates and attaches a new artifact. When two artifacts of that name are attached, which two computers apart can cause, it is refused and names their ids.
 
