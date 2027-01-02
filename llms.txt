@@ -456,7 +456,7 @@ runy artifact comment <a> <text> [--version N] [--quote <passage>]
 runy artifact ls|show|get|comments|attach|detach|rm [--restore]
 ```
 
-A new version asks for review again; an agent (`--as`) cannot approve. `--quote` must match exactly once. A text (`.md`, `.txt`, ≤256 KiB) lives in the document, anything else is a file. `--ticket` defaults to `RUNY_TICKET`.
+A new version asks for review again; an agent (`--as`) cannot approve. `--quote` must match exactly once. Every version is a file; texts of an older runy stay in the document. `--ticket` defaults to `RUNY_TICKET`.
 
 Full page: https://runy.dev/concepts/files/
 
