@@ -672,7 +672,7 @@ A description saved in the console is the change from the text as it was when ed
 
 (Unreleased) A ticket's page has an Artifacts section while the ticket has [artifacts](#artifacts) attached. Each row shows the name, the latest version's number, the state, the number of open comments, and who added the latest version and when. The row opens the artifact.
 
-An artifact has a page of its own at `/board/<workspace>/artifact/<id>`. `?v=2` shows version 2, and without it the page shows the latest. `#<comment id>` opens the page at that comment. Back and Escape return to the ticket it was opened from, or to the first ticket that has it attached.
+An artifact has a page of its own at `/board/<workspace>/artifact/<id>`. `?v=2` shows version 2, and without it the page shows the latest. `#<comment id>` opens the page at that comment. Back and Escape return to the ticket it was opened from, or to the first ticket that has it attached. (Unreleased) Opened from the Factory page they return there, and the breadcrumb has the ticket as a step between: `Factory / ACME-12 / change.diff`.
 
 - The page shows the name, the state with who gave the verdict and when, the version shown with its author, time and note, and the tickets that have the artifact attached. A menu lists every version and switches to it.
 - A Markdown text is shown formatted, and any other text as it is. An image, a video or an audio file is shown in the page. Anything else, HTML included, shows its name and a download with its size. A text over 1 MiB is a download too.
