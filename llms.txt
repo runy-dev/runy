@@ -25,15 +25,15 @@ Full page: https://runy.dev/start/installation/
 { "id": "ws_4k7m2q3xpabc", "sources": [".runy", { "path": "services/api/.runy", "namespace": "api" }], "recipients": { "alice": "age1..." } }
 ```
 
-- A git worktree (also `git worktree add`) is a child of its source checkout and has its workspace. A folder or config missing 30 s: resources go idle, nothing is removed.
-- `runy checkout ls`; `runy checkout rm <name|folder part> [--purge]` (name required, `-w` refused) forgets state and cache, never the folder or workspace. Refused without `--purge` while it runs resources or holds anything (applied documents, machines, written files, worktrees).
+- A git worktree is a child of its source checkout and has its workspace. A folder or config missing 30 s: resources go idle, nothing is removed.
+- `runy checkout ls`; `runy checkout rm <name|folder part> [--purge]` (name required, `-w` refused) forgets state and cache, never the folder or workspace. Refused without `--purge` while it runs resources or holds anything.
 
 **Workspace.** A shared id (`ws_` + 12 chars) with one document: board, file records, artifacts. Every paired daemon keeps a copy; edits merge.
 
 ```sh
 runy workspace create [--title] [--key]   # the only way; writes id into the config
 runy workspace id [--write] | ls | show [--document]
-runy workspace key [<KEY>] [--clear]      # 2-5 chars, letter first; default from title (desk → DES, else TKT)
+runy workspace key [<KEY>] [--clear]      # 2-5 chars, letter first; default from title
 runy workspace sync [on|off]
 runy workspace trash|restore [<workspace>] # trashed: read-only; dropped by each daemon after 30 days
 ```
@@ -44,12 +44,12 @@ runy workspace trash|restore [<workspace>] # trashed: read-only; dropped by each
 **Sources.** Folders of `*.yaml`/`*.yml` resources (any depth, no symlinks). `runy load [--ns api] <dir>...` (watched, remembered), `runy unload <dir>`, `runy sources`. Config sources cannot be unloaded; sources may not overlap. Config `contexts` (named source lists) load only by `runy load --context <n>` or a vm's `contexts`. The config is watched too: an edit applies ~1 s later.
 
 **Namespaces.** A document's namespace is its `namespace:` key, else its source's default, else the top level `_`.
-- Ids are `<namespace>/<kind>/<name>`; top level `_/<kind>/<name>`, typed `<kind>/<name>`. `port/web` and `process/web` may coexist.
+- Ids are `<namespace>/<kind>/<name>`; top level `_/<kind>/<name>`, typed `<kind>/<name>`.
 - The top level is always enabled (`runy ns enable _` is an error). Others run only when enabled; the set persists. `runy ns`; `runy ns enable|disable <names>...` (names required; disabling stops resources, readers elsewhere go `Pending` and keep running); `runy ns create|delete <name>`.
 
 **Autorun and idle.** Documents with `autorun: true` (default) and what they reference run; others are idle. `runy start|stop <id>...`; idle keeps what it made (a vm's machine, a worktree); only removing the document deletes.
 
-**Removing.** What a gone document made is deleted once all sources are read and quiet for 1 s (at most 10 s). To move or rename instead, put `was: _/port/cache` (full id or a list) beside `kind` in the new document: records, journal, machine, builds and running processes pass on, without a restart when the spec is equal. For `process`, `port`, `folder`, `file`, `watcher`, `task`, `box`, `vm.instance`, `vm.template`; not on children. The old id stays until undeclared and the new one rendered. Edit references too. A renamed smolvm or smolcloud vm needs `machine: <old name>` (else an `Error`).
+**Removing.** What a gone document made is deleted once all sources are read and quiet for 1 s. To move or rename instead, put `was: _/port/cache` (full id or a list) beside `kind` in the new document: records, journal, machine, builds and running processes pass on, without a restart when the spec is equal. For `process`, `port`, `folder`, `file`, `watcher`, `task`, `box`, `vm.instance`, `vm.template`; not on children. The old id stays until undeclared and the new one rendered. Edit references too. A renamed smolvm or smolcloud vm needs `machine: <old name>` (else an `Error`).
 
 **Conditions.** `Resolved`, `Pending` (waits on a status or `needs`; see `waiting_on`), `Error`. After `Resolved`, it keeps running on its last spec.
 
@@ -268,12 +268,13 @@ spec: { template: devbox, max_vms: 4 }   # awake, sleep, retire, slots: { min: 2
 ```
 
 - Its vms say `pipeline: <name>`; `runy vm run --ticket` joins the one no declared vm names. `vm` takes what an instance sets, except `persistent` with `group`, plus `hooks`, and is a layer between template and vm; its names are read in the pipeline's namespace.
-- A vm is idle with no ssh, `runy -m`, page, busy cpu (over 5 % of capacity) or working agent for `sleep.after`; at the limit the idlest sleeps for the waker or it waits (`waits for a slot: ...`).
+- A vm is idle with no ssh, `runy -m`, page, busy cpu or working agent for `sleep.after`; at the limit the idlest sleeps for the waker or it waits.
 - With `agent`, each vm's agent is told its tickets and what others change on them, once each (`[tickets of <vm>@<host>]`). When it is `failed` or `done`, each open ticket gets a comment; a person's comment restarts a failed one.
 - With `group` it claims ready tickets, makes a vm per group and deletes it, unpushed work included, once its tickets closed and it is idle (after `retire` when they left open). `runy ticket link <t> --pipeline <name>` picks the pipeline.
 - `pools` (needs `group`): a ticket that has an entry's `labels` gets the first such pool not full or sold out. `slots`: reused vms, cleaned by `vm.hooks.release`. A pool's `vm`: `memory`, `cpus`, `hetzner.server_type`, `hooks`.
-- `feed: { task: "${ task.prs }", args: {}, every: 5m }` (30 s or more; needs `agent`) takes items from a task: it prints a JSON line each, `{"id":"pr-5","version":"3f9c","title":"...","text":"...","url":"..."}`, the whole list every run, and must fail when it cannot read its source, since a missing item is closed. `runy feed` prints them, in a vm its own.
-- Status `summary` (`2 of 2 awake, 1 asleep`), `vms[]` with `state` (`awake`, `sleeping`, `asleep`, `waiting`, `waking`).
+- `feed: { task: "${ task.prs }", args: {}, every: 5m }` (30 s or more; needs `agent`) takes items from a task: it prints a JSON line each, `{"id":"pr-5","version":"3f9c","title":"...","text":"..."}`, the whole list every run, and must fail when it cannot read its source: a missing item is closed. `runy feed` prints them.
+- `stages` (nightly; in place of `agent`, needs `group`): `[{ name, title, status: doing|review, back: { to, rounds } }]`, each with at most one of `agent: { template, fresh }`, `approve: change.diff` (a person's approval moves the ticket on), `waits: <pipeline>`. Agents run `runy ticket mv <t> next|back --as <agent>`. The pipeline waited for lists `runy ticket ls --waits <p>`; a hub task gives the result: `mv <t> next|back --from <stage> --as <name>` (75: not there any more).
+- `transcripts: true`: after each turn `transcript-<agent>.txt` on the ticket.
 
 Full pages: https://runy.dev/kinds/pipeline/ https://runy.dev/kinds/vm-pool/
 
@@ -296,8 +297,8 @@ spec: { template: builder, task: "...", cwd: ., env: {}, labels: {}, model: ...,
 ```
 
 - `env` and `limits` merge over the template's. `runy agent run builder --name icons --task "..." [--worktree <branch>]` applies one; `send`, `log [-f]`, `ls`, `show`, `interrupt`, `rm` (with its conversation; `runy stop` keeps it).
-- States `starting`, `running`, `idle`, `limited`, `done`, `failed`. A message is kept until the agent has it; the conversation survives crashes, upgrades and reboots. A failed turn goes on after 30 s, 1 and 2 min, the fourth makes it `failed` until `restart`. `mode: all` runs only in a vm its host confirms.
-- The first agent downloads the pinned adapter (about 190 MB). The daemon's `CLAUDE*` variables are dropped except `CLAUDE_CONFIG_DIR` and the token.
+- States `starting`, `running`, `idle`, `limited`, `done`, `failed`. A message is kept until the agent has it; the conversation survives crashes, upgrades and reboots. The fourth failed turn in a row makes it `failed` until `restart`. `mode: all` runs only in a vm its host confirms.
+- The daemon's `CLAUDE*` variables are dropped except `CLAUDE_CONFIG_DIR` and the token.
 
 Full pages: https://runy.dev/kinds/agent-template/ https://runy.dev/kinds/agent-instance/
 
@@ -335,7 +336,7 @@ Names: ASCII letters, digits, `.`, `_`, `-`; DNS labels with `inject`. Status `{
 
 ### task
 
-`kind: task`: a fixed program run on request, never at start. Spec: `cmd` (required, no shell), `args` (strings, `{ param: p }`, `{ param: p, flag: --f }`), `params` (each `enum` or `pattern`, `required` (true), `default`), `cwd`, `env`, `timeout` (3600 s), `concurrency` (1; a run past it is refused as busy), `output` (`status`|`full`), `description`. A value over 256 bytes, with a control character or starting with `-` is refused. Status `{ ref, state, concurrency, runs }` (last 20). A vm grants host tasks with `tasks: [{ task: ${ task.deploy } }]` (needs `daemon: true`): `runy task run deploy` in it runs the hub's unless it has its own; `--hub` always.
+`kind: task`: a fixed program run on request, never at start. Spec: `cmd` (required, no shell), `args` (strings, `{ param: p }`, `{ param: p, flag: --f }`), `params` (each `enum` or `pattern`, `required` (true), `default`), `cwd`, `env`, `timeout` (3600 s), `concurrency` (1; a run past it is refused as busy), `output` (`status`|`full`), `description`. A value over 256 bytes, with a control character or starting with `-` is refused. Status `{ ref, state, runs }`. A vm grants host tasks with `tasks: [{ task: ${ task.deploy } }]` (needs `daemon: true`): `runy task run deploy` in it runs the hub's unless it has its own; `--hub` always.
 
 Full pages: https://runy.dev/kinds/<kind>/
 
@@ -377,7 +378,6 @@ A machine is another runy daemon the hub links to: a `vm.instance` with `daemon:
 `runy apply -m sandbox -f x.yaml`; `runy get -m sandbox --host desk demo/process/api` when two mesh computers hold that name.
 
 - With `-m`, without `-w`: the machine's default checkout (first of `workspaces`; a vm's is `workdir`), else `machine sandbox has no default workspace; pass -w <name>`.
-- Link states `connecting`, `connected`, `disconnected` (retried), `incompatible` (versions differ).
 
 Full page: https://runy.dev/concepts/machines/
 
@@ -520,6 +520,6 @@ Pages: https://runy.dev/<path>/, as Markdown at `<path>/index.md` or with `Accep
 - `start/`: `installation`, `getting-started`
 - `concepts/`: `workspaces`, `resources`, `expressions`, `machines`, `mesh`, `secrets`, `board`, `files`
 - `kinds/`: one per kind above, the dot as a dash (`kinds/vm-instance`)
-- `guides/`: `health-checks`, `domains`, `journals`, `secrets-team`, `secrets-gateway`, `secrets` (in machines), `console`, `daemon`, `checking`
+- `guides/`: `health-checks`, `domains`, `journals`, `secrets-team`, `secrets-gateway`, `secrets` (in machines), `pipeline-stages`, `console`, `daemon`, `checking`
 - `recipes`, and in it `cloud-vm`, `cloud-template`, `cloud-secrets`, `pipelines` (a vm per ticket)
 - `reference/cli`, `changelog`
