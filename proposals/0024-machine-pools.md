@@ -87,6 +87,17 @@ Each of these means what it means in a pipeline, counted over the vms of the poo
 | `pool` | required | the `vm.pool`, `<name>` in the pipeline's namespace or `<namespace>/<name>`, with `_` for the top level |
 | `labels` | `[]` | the entry is open only to tickets that have all of these labels. Without them it is open to every ticket |
 
+A pool may have several entries with different labels, and is one pool all the same: its limits, slots and status are counted once. So a pool can be the first choice of some tickets and the last one of all others:
+
+```yaml
+pools:
+  - { pool: cloud/sandboxes, labels: [sandbox] }
+  - { pool: servers }
+  - { pool: cloud/sandboxes }
+```
+
+A ticket with the label `sandbox` tries `cloud/sandboxes` and then `servers`. Every other ticket tries `servers`, and goes on to `cloud/sandboxes` when `servers` is full or sold out.
+
 With `pools`, the keys `template`, `max_vms`, `awake`, `sleep`, `retire` and `pool` of the pipeline are refused: they are the pools'. Without `pools` they work as before.
 
 **Which tickets are selected.** The feed's filter selects as before, and a ticket that no entry is open to is not selected. In the example a ticket with neither label is left alone. An entry without `labels` is how a pipeline says "any machine will do". A ticket with both labels is no conflict: the first entry with room takes it.
@@ -140,7 +151,7 @@ The pool that was found for a vm without the key is kept with its machine, for a
 | what | new groups | its vms |
 |---|---|---|
 | `runy stop vm.pool/servers` | go to the other pools | none is made and none is deleted, and `slots.min` is not kept up. Those there are go on with their tickets, sleep and wake. A slot whose group is over is released and waits |
-| its entry is taken out of `pools` | go to the other pools | finish their tickets and are retired, idle slots at once, whatever `slots.min` and `retire` say. A server billed by the hour still goes at the end of its hour, and an unclean slot waits for a person |
+| no entry of `pools` names it any more | go to the other pools | finish their tickets and are retired, idle slots at once, whatever `slots.min` and `retire` say. A server billed by the hour still goes at the end of its hour, and an unclean slot waits for a person |
 | its namespace is disabled | go to the other pools | are stopped and kept, as every vm of a disabled namespace. Their tickets wait for them and do not move to another pool |
 | its document is removed | go to the other pools | are `Pending` with their last applied settings: `vm.pool servers is not declared`. They go on with their tickets, do not sleep and are not deleted |
 
@@ -155,7 +166,8 @@ A pipeline that is stopped stops the work in all its pools, as today. So does on
 | `pools` beside a key that is the pools' | the pipeline | ``pipeline tickets: `awake` is a key of each vm.pool when the pipeline has `pools` `` |
 | neither `template` nor `pools` | the pipeline | ``pipeline tickets: `template` or `pools` is required`` |
 | `pools` without `group` | the pipeline | ``pipeline tickets: `pools` needs `group` `` |
-| an empty list, or one pool twice | the pipeline | ``pipeline tickets: `pools` names servers twice`` |
+| an empty list | the pipeline | ``pipeline tickets: `pools` is a list of 1 or more`` |
+| an entry whose pool has an earlier entry without labels, or with no label that this one has not | the pipeline | ``pipeline tickets: `pools[2]` is never used: `pools[0]` has servers for the same tickets`` |
 | a pool that is not declared | the pipeline | ``pipeline tickets: no vm.pool `_/servers` `` |
 | `labels` of an entry with a task feed | the pipeline | ``pipeline tickets: `pools[0].labels` needs a feed from the board: an item of a task has no labels`` |
 | a pool with `slots`, where `group` is constant or the agent is not delivered by the hub | the pipeline | as for `pool` today |
@@ -214,5 +226,7 @@ In the [history](0018-pipeline-events.md) every event that has a `vm` also has i
 ## Status
 
 Accepted (2027-01-01). Unreleased. Its behaviour is in [vm-pool.md](../spec/kinds/vm-pool.md).
+
+Changed after it was accepted: a list may name one pool several times, with different labels. The first text refused that.
 
 One thing differs from the text above: `runy vm recreate` of a vm with neither `pool` nor `template` in its document keeps the pool that was found for it and takes the template that pool has now.

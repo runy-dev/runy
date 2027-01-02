@@ -66,6 +66,17 @@ Each of these means what it means in a pipeline, counted over the vms of the poo
 | `pool` | required | the `vm.pool`, `<name>` in the pipeline's namespace or `<namespace>/<name>`, with `_` for the top level |
 | `labels` | `[]` | the entry is open only to tickets that have all of these labels. Without them it is open to every ticket |
 
+A pool may have several entries with different labels, and is one pool all the same: its limits, slots and status are counted once. So a pool can be the first choice of some tickets and the last one of all others:
+
+```yaml
+pools:
+  - { pool: cloud/sandboxes, labels: [sandbox] }
+  - { pool: servers }
+  - { pool: cloud/sandboxes }
+```
+
+A ticket with the label `sandbox` tries `cloud/sandboxes` and then `servers`. Every other ticket tries `servers`, and goes on to `cloud/sandboxes` when `servers` is full or sold out.
+
 With `pools`, the keys `template`, `max_vms`, `awake`, `sleep`, `retire` and `pool` of the pipeline are refused: they are the pools'. A pipeline without `pools` works as [pipeline.md](pipeline.md) says.
 
 ### Which tickets are selected
@@ -76,15 +87,15 @@ A ticket that names the pipeline in its `pipeline` link is selected without the 
 
 ### Which pool a group gets
 
-Groups are served in the order of the [queue](pipeline.md#how-many-vms). For each, the pipeline goes through `pools` in order and takes the first pool that is open to the group and has room.
+Groups are served in the order of the [queue](pipeline.md#how-many-vms). For each, the pipeline goes through `pools` in order and takes the first pool that is open to the group and has room. A pool with several entries is tried once, at the first of them that is open to the group.
 
-- **Open to a group** is a pool that is open to each of its tickets that wait. When each ticket has such a pool and the group has none, it is queued with `no pool is open to DSK-57 and DSK-58 together`.
+- **Open to a group** is a pool with an entry that is open to each of its tickets that wait. When each ticket has such an entry and the group has none, it is queued with `no pool is open to DSK-57 and DSK-58 together`.
 - **Room** is an idle slot whose machine is there, or a place for a new vm under `max_vms` and `awake`. A place that the pool can free at once counts, by putting an idle vm to sleep or retiring one that has no item, is idle and would not be retained.
 - **While a machine is made** the group waits for it and does not go to another pool, also when one gets room. Its reason in `queued` is `servers: its machine is being made`. Only when the making fails does the group go on.
 - **Sold out.** When the provider cannot make the machine, for whatever reason, the pool has no room for one minute, and the group goes on to the next pool at once. The vm that could not be made is taken away, or is an idle slot again. This never happens to a vm whose machine exists or that holds a ticket.
 - **Trying again.** After that minute the next group the pool is open to tries it, and until the outcome is known no other group is sent there for a new machine. A pool that no group needs is not tried. The tries for `slots.min` go on by themselves, and one that fails does not close the pool to groups.
 - **Over a restart.** That a pool was sold out is not kept: a daemon that starts may try it at once. A machine that was being made for a group when the daemon stopped is made on for that group, and no second one is.
-- **None has room.** The group is queued with the reason of each pool that is open to it: `servers: no cx33 in stock; cloud/sandboxes: max_vms (4 of 4)`. The first that gets room takes it.
+- **None has room.** The group is queued with the reason of each pool that is open to it, each once: `servers: no cx33 in stock; cloud/sandboxes: max_vms (4 of 4)`. The first that gets room takes it.
 - **A group that waits does not hold up the others.** A later group that another pool is open to gets its vm.
 
 A ticket is claimed once the group's machine exists. Until then it is queued and stays in its column. When somebody else takes it in the meantime, the machine serves the next group or is retired.
@@ -122,7 +133,7 @@ In each case new groups go to the other pools.
 | what | its vms |
 |---|---|
 | `runy stop vm.pool/servers` | none is made and none is deleted, and `slots.min` is not kept up. Those there are go on with their tickets, sleep and wake. A slot whose group is over is released and waits |
-| its entry is taken out of `pools` | finish their tickets and are retired, idle slots at once, whatever `slots.min` and `retire` say. A server billed by the hour still goes at the end of its hour, and an unclean slot waits for a person |
+| no entry of `pools` names it any more | finish their tickets and are retired, idle slots at once, whatever `slots.min` and `retire` say. A server billed by the hour still goes at the end of its hour, and an unclean slot waits for a person |
 | its namespace is disabled | are stopped and kept, as every vm of a disabled namespace. Their tickets wait for them and do not move to another pool |
 | its document is removed | are `Pending` with their last applied settings: `vm.pool servers is not declared`. They go on with their tickets, do not sleep and are not deleted |
 
@@ -137,7 +148,8 @@ A pipeline that is stopped stops the work in all its pools.
 | `pools` beside a key that is the pools' | the pipeline | ``pipeline tickets: `awake` is a key of each vm.pool when the pipeline has `pools` `` |
 | neither `template` nor `pools` | the pipeline | ``pipeline tickets: `template` or `pools` is required`` |
 | `pools` without `group` | the pipeline | ``pipeline tickets: `pools` needs `group` `` |
-| an empty list, or one pool twice | the pipeline | ``pipeline tickets: `pools` names servers twice`` |
+| an empty list | the pipeline | ``pipeline tickets: `pools` is a list of 1 or more`` |
+| an entry whose pool has an earlier entry without labels, or with no label that this one has not | the pipeline | ``pipeline tickets: `pools[2]` is never used: `pools[0]` has servers for the same tickets`` |
 | a pool that is not declared | the pipeline | ``pipeline tickets: no vm.pool `_/servers` `` |
 | `labels` of an entry with a task feed | the pipeline | ``pipeline tickets: `pools[0].labels` needs a feed from the board: an item of a task has no labels`` |
 | a pool with `slots`, where `group` is constant or the agent is not delivered by the hub | the pipeline | as for [`pool`](pipeline.md#spec) |
@@ -170,7 +182,7 @@ cloud/vm.pool/sandboxes  running  1 of 2 awake, 1 asleep, 2 of 4 vms
 
 In the status of a pipeline with `pools`:
 
-- `pools` lists `{ pool, labels, vms, max_vms, room }` in order, `pool` as `<namespace>/<name>` and `vms` as a number;
+- `pools` lists `{ pool, labels, vms, max_vms, room }` for each entry in order, `pool` as `<namespace>/<name>` and `vms` as a number;
 - `vms[].pool` is the vm's pool as `<namespace>/<name>`;
 - `template` and `pool` are `null`, and `awake` is the sum over the pools.
 
