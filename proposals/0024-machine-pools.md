@@ -213,4 +213,6 @@ In the [history](0018-pipeline-events.md) every event that has a `vm` also has i
 
 ## Status
 
-Discussion (2027-01-01)
+Accepted (2027-01-01). Unreleased. Its behaviour is in [vm-pool.md](../spec/kinds/vm-pool.md).
+
+One thing differs from the text above: `runy vm recreate` of a vm with neither `pool` nor `template` in its document keeps the pool that was found for it and takes the template that pool has now.

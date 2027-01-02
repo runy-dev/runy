@@ -51,6 +51,7 @@ Documentation: [vm.instance](https://runy.dev/kinds/vm-instance/). Related: [vm-
 | `reach` | none | (Unreleased) the host's ports the machine may call over its link, with the HTTP methods it may send, see [Reach](#reach). Needs `daemon: true`. A change touches neither the machine nor its link |
 | `pipeline` | none | (Unreleased) the [pipeline](pipeline.md) that puts the vm to sleep when it is idle: `<name>` in the vm's namespace or `<namespace>/<name>`. A change touches neither the machine nor its link. A vm without it never sleeps by itself, see [Sleep](#sleep). (Unreleased) A vm made from a template also takes the pipeline's `vm` settings, and a vm that names nothing else its machine is made from is made from the pipeline's `template`, see [A vm of a pipeline](#a-vm-of-a-pipeline) |
 | `group` | none | (Unreleased) the group of a [routing pipeline](pipeline.md#the-vm-of-a-group) this vm serves; it also reaches the guest as `RUNY_GROUP` in `env`. It needs `pipeline`, and the pipeline must route. A change touches neither the machine nor its link |
+| `pool` | none | (Unreleased) the [vm.pool](vm-pool.md) of its pipeline the vm is of: `<name>` in the vm's namespace or `<namespace>/<name>`. It needs `pipeline`, whose `pools` must list it. Without it the pool is found by the template, see [The pool of a vm](vm-pool.md#the-pool-of-a-vm). The vm takes the settings of a new pool as any change of an [inherited layer](#held-changes) |
 | `smolvm` | none | options only the smolvm driver understands |
 | `smolcloud` | none | (Unreleased) options only the smolcloud driver understands, see [The smolcloud driver](#the-smolcloud-driver) |
 | `hetzner` | none | (Unreleased) options only the hetzner driver understands, see [The hetzner driver](#the-hetzner-driver) |
@@ -218,7 +219,7 @@ The machine is created with the labels `runy.workspace`, `runy.resource` and `ru
 | `kept` | (Unreleased) `{ until }` while a person keeps the vm awake (`until` unix ms, `null` until released), else `null` |
 | `pipeline` | (Unreleased) `{ id, state, note }` of the pipeline the spec names: `running`, `stopped` or `missing`, with `note` saying what that means for the vm (`pipeline tickets is not declared: never sleeps`), else `null` |
 | `note` | (Unreleased) a remark that is no error, such as that the vm ran an earlier list of its pipeline's create hooks, else `null` |
-| `blocked` | (Unreleased) `{ why, since }` of a slot of a pool whose machine cannot be made now |
+| `blocked` | (Unreleased) `{ why, since, slot }` of a vm of a pool whose machine cannot be made now. `slot` is the `since` of the slot it was last tried for, and absent for a vm that is no slot |
 | `release` | (Unreleased) `{ run, state, error }`, the last run of the release hooks: `running`, `passed` or `failed` |
 | `lease` | (Unreleased) of a machine billed by the started hour: `paid_until` (unix ms) and `stand_in` (it is not of the first type of its list), each `null` when not known. Absent for a driver that does not bill so |
 | `agent` | (Unreleased) `{ id, pipeline, note }` for a vm whose pipeline delivers its agent, see [pipeline.md](pipeline.md#an-agent-the-hub-delivers): the agent's id in the vm, the pipeline as `<namespace>/<name>`, and `note`, which is ``agent declared in the vm's files`` when a file of the vm's workspace declares that id and is the one that runs, else `null`. `null` for any other vm |
@@ -674,7 +675,7 @@ spec:
 
 ### A vm of a pipeline
 
-(Unreleased) An instance whose `pipeline` names a declared pipeline takes the pipeline's `vm` settings as a layer between the template and its own document, by the rules in [pipeline.md](pipeline.md#the-layers): its own keys win, the pipeline's go over the template's. While the pipeline is not declared, invalid or in a disabled namespace, the vm is `Pending` or `Error` and keeps its last applied settings, see [pipeline.md](pipeline.md#when-the-pipeline-cannot-give-its-settings). Removing `pipeline` from the vm's document takes the pipeline's layer away, by the rules of [Held changes](#held-changes) for the vm's own document.
+(Unreleased) An instance whose `pipeline` names a declared pipeline takes the pipeline's `vm` settings as a layer between the template and its own document, by the rules in [pipeline.md](pipeline.md#the-layers): its own keys win, the pipeline's go over the template's. The settings of its [vm.pool](vm-pool.md#a-vms-settings), if it has one, are between those two. While the pipeline is not declared, invalid or in a disabled namespace, the vm is `Pending` or `Error` and keeps its last applied settings, see [pipeline.md](pipeline.md#when-the-pipeline-cannot-give-its-settings). Removing `pipeline` from the vm's document takes the pipeline's layer away, by the rules of [Held changes](#held-changes) for the vm's own document.
 
 A vm that names a pipeline and none of `template`, `branch`, `from`, `image`, `smolvm.smolfile` and `driver` is made from the pipeline's `template`:
 

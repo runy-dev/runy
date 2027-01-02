@@ -12,7 +12,7 @@ A resource file is YAML. One file holds any number of documents separated by `--
 
 | field | type | meaning |
 |---|---|---|
-| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm.instance`, `vm.template`, `box`, `watcher`, `secret`, `task`, `agent.template`, `agent.instance`, `pipeline`. Required. Released in 0.7.0: `process`, `port`, `folder`, `worktree` and `watcher`; the others are (Unreleased) |
+| `kind` | string | one of `process`, `port`, `folder`, `file`, `worktree`, `vm.instance`, `vm.template`, `vm.pool`, `box`, `watcher`, `secret`, `task`, `agent.template`, `agent.instance`, `pipeline`. Required. Released in 0.7.0: `process`, `port`, `folder`, `worktree` and `watcher`; the others are (Unreleased) |
 | `name` | string | unique per kind within a namespace. Required |
 | `namespace` | string | optional. The document's namespace. Without it the default namespace of its source applies, else the top level |
 | `spec` | mapping | the kind's input. Any string in it may hold an [expression](expressions.md) |

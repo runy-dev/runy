@@ -31,7 +31,8 @@ spec:
 
 | field | default | meaning |
 |---|---|---|
-| `template` | required | the `vm.template` a new vm for a ticket is made from, `<name>` in the pipeline's namespace or `<namespace>/<name>`. (Unreleased) A vm that names the pipeline and nothing its machine is made from takes it too, see [Which vms take them](#which-vms-take-them) |
+| `pools` | none | (Unreleased) the [vm.pool](vm-pool.md)s its vms come from, in order of preference, each with the labels of the tickets it is for. It takes the place of `template`, `max_vms`, `awake`, `sleep`, `retire` and `pool`, which are then keys of each pool. See [`pools` of a pipeline](vm-pool.md#pools-of-a-pipeline) |
+| `template` | required without `pools` | the `vm.template` a new vm for a ticket is made from, `<name>` in the pipeline's namespace or `<namespace>/<name>`. (Unreleased) A vm that names the pipeline and nothing its machine is made from takes it too, see [Which vms take them](#which-vms-take-them) |
 | `vm` | `{}` | (Unreleased) the settings of the role, which every vm of the pipeline made from a template takes, see [Its vm settings](#its-vm-settings). Before, instance keys that were copied once into a new vm for a ticket where it did not set them |
 | `awake` | `2` | how many of its vms may be awake at once. A whole number, 1 or more |
 | `sleep.after` | `30m` | how long a vm is idle before it sleeps: a number with `s`, `m`, `h` or `d`, or `never`, which turns sleeping for idleness off |
@@ -115,7 +116,7 @@ A `vm.instance` made from a template whose `pipeline` names a declared pipeline 
 
 ### The layers
 
-A vm's spec is made of three layers, in order: the template, the pipeline, the vm's own document. A branch has two: its source's spec and its own. Each later layer goes over the earlier ones:
+A vm's spec is made of three layers, in order: the template, the pipeline, the vm's own document. With `pools` the vm's [pool](vm-pool.md#a-vms-settings) is a layer between the template and the pipeline. A branch has two: its source's spec and its own. Each later layer goes over the earlier ones:
 
 | key | rule |
 |---|---|
@@ -527,7 +528,7 @@ A board pipeline with `group` selects the tickets it routes. `feed.board` is `tr
 | `columns` | every column of kind `ready` | the columns a ticket must be in, by id or title. A column of another kind is refused |
 | `assigned` | `false` | (Unreleased) `true`: only the tickets whose `pipeline` link names this pipeline. Refused together with `labels` |
 
-A ticket is selected when the board calls it ready (in a column of kind `ready`, not archived, no holder, no open blocker), it is in one of `columns`, it has every label, and its group is not `null`. A ticket that a vm's principal created is not selected until a principal that is not a vm's has moved it, changed its labels or named its pipeline: a vm does not hand work to the pipelines.
+A ticket is selected when the board calls it ready (in a column of kind `ready`, not archived, no holder, no open blocker), it is in one of `columns`, it has every label, and its group is not `null`. A ticket that a vm's principal created is not selected until a principal that is not a vm's has moved it, changed its labels or named its pipeline: a vm does not hand work to the pipelines. With `pools`, a ticket that does not name the pipeline is selected only when an entry of the list [is open to it](vm-pool.md#which-tickets-are-selected).
 
 A ticket's `pipeline` link (see [workspaces.md](../workspaces.md#a-tickets-pipeline)) only selects: a ticket that names a pipeline is selected by that pipeline without its labels, and by no other, and it obeys the same column rule.
 
@@ -590,7 +591,7 @@ When a group with an item has no vm, the pipeline makes one:
 
 ### How many vms
 
-`max_vms` is required with `group`: a whole number, 1 or more, of the vms the pipeline keeps, made, declared and made by `runy vm run --ticket` alike. `awake` keeps its meaning.
+`max_vms` is required with `group`: a whole number, 1 or more, of the vms the pipeline keeps, made, declared and made by `runy vm run --ticket` alike. `awake` keeps its meaning. With `pools` both are limits of each [pool](vm-pool.md), a queued group has a reason for each pool that is open to it, and a pool whose provider cannot make a machine is passed over, see [Which pool a group gets](vm-pool.md#which-pool-a-group-gets).
 
 A group with an item and no vm is queued. The status's `queued` lists it with its items, since when, and why: `max_vms (6 of 6)`, `no awake slot`, `the name dsk-57 and tickets-dsk-57 are taken`, or `making the vm failed: <error> (next try in 4m)`, a failure being tried again after a minute, then twice as long each time up to an hour. On the hub that queues it, `runy ticket show` says ``queued for pipeline tickets on desk: max_vms (6 of 6)``. A queue is not written to the board. Queued groups are served in the order of `runy ticket next`, by each group's most urgent ticket: priority 1, 2, 3, then none, then column order, position and id.
 
@@ -826,6 +827,7 @@ When `awake` is lowered, or a new vm joins at the limit, the idle vms over the l
 | `vms[].slot` | (Unreleased) of a slot of the pool: `state`, `since` (unix ms), `end` (`closed` or `left`) and `why` from the release on, and `help`, how a person goes on, of an unclean one. Absent for another vm |
 | `vms[].retained` | (Unreleased) why it is retained past `retires_at` (a ticket that is not closed holds it), and since when, else `null` |
 | `queued` | (Unreleased) `[{ group, items, since, reason }]`, the groups waiting for a vm |
+| `pools`, `vms[].pool` | (Unreleased) with `pools`: each pool with its `labels`, `vms`, `max_vms` and `room`, and the pool of each vm, see [vm-pool.md](vm-pool.md#status). `template` and `pool` are then `null` |
 | `pool` | (Unreleased) with `pool`: `min`, `machines` (made), `idle`, `unclean`, `queued`, and `wants`, `{ count, why, since }`: the machines it would have now and has not, or `null`. `since` is `null` when it is not waited for something outside |
 | `held_elsewhere` | (Unreleased) the selected tickets held by someone else, with the holder |
 | `conflicts` | (Unreleased) the tickets another routing pipeline of this hub selects too |
@@ -892,7 +894,7 @@ The journal has one line per decision: `<vm> asleep after 30m idle (pause, 3s)`,
 
 ## New vms for tickets
 
-`runy vm run --ticket` and the console's New VM… on a ticket join the checkout's pipeline: the vm's spec gets `pipeline: <name>` and its `template` when the request names none. (Unreleased) The pipeline's `vm` keys are no longer copied into the document: the vm reads them from the pipeline at each render. A vm made before holds the copied keys as its own, which win over the pipeline's. With several pipelines in the checkout the command needs `--pipeline <name>`; `--no-pipeline` joins none. See [cli.md](../cli.md#runy-vm).
+`runy vm run --ticket` and the console's New VM… on a ticket join the checkout's pipeline: the vm's spec gets `pipeline: <name>` and its `template` when the request names none. (Unreleased) The pipeline's `vm` keys are no longer copied into the document: the vm reads them from the pipeline at each render. A vm made before holds the copied keys as its own, which win over the pipeline's. With several pipelines in the checkout the command needs `--pipeline <name>`; `--no-pipeline` joins none. See [cli.md](../cli.md#runy-vm). (Unreleased) In a pipeline with `pools` the vm gets a `pool`: the one the request names, else the first that is open to the ticket, whether it has room or not, else the first of the list. It is made in that pool's namespace unless the request names one.
 
 (Unreleased) A pipeline that a `vm.instance` declared in a resource file names in its `pipeline` key is that vm's home, such as an integrator's that holds one long-lived vm, and not a default for a ticket's vm: without `--pipeline` the command chooses among the other pipelines, and with exactly one it joins that one. When several remain, the refusal names only them (`this checkout has the pipelines <names>: name one with --pipeline, or none with --no-pipeline`). When every pipeline is such a home, the rule is the one above over all of them. A vm made for a ticket is an applied document and makes no pipeline a home. A home is still joined when named. The console's New VM… picks the first pipeline that is no home, else the first.
 
